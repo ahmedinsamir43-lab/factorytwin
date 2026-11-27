@@ -161,15 +161,17 @@ Der Kern ist **ereignisorientiert** (Event Scheduling) aufgebaut. Jede Komponent
 - Jede stochastische Quelle erhält einen eigenen Strom, etwa „Bearbeitungszeit Station ST-030“, „Ausfall Routenzug RZ-1“ oder „LKW-Verspätung Dock 2“. Fügt man in Variante B eine Station hinzu, verschieben sich deshalb nicht die Zufallszahlen aller übrigen Quellen. Das ist Voraussetzung für einen wirksamen CRN-Einsatz.
 - Folgende Verteilungen sind vorgesehen:
 
-| Verteilung       | Parameter                                  | Erzeugung                           |
-| ---------------- | ------------------------------------------ | ----------------------------------- |
-| konstant         | Wert                                       | –                                   |
-| gleichverteilt   | min, max                                   | Inversion                           |
-| Dreieck          | min, Modalwert, max                        | Inversion                           |
-| exponentiell     | Mittelwert                                 | Inversion                           |
-| Normal, gestutzt | μ, σ, min, max                             | Box-Muller mit Verwerfung           |
-| Lognormal        | Mittelwert _m_, Variationskoeffizient _cv_ | σ² = ln(1 + cv²), μ = ln _m_ − σ²/2 |
-| empirisch        | Stützstellen                               | Inversion                           |
+| Verteilung       | Parameter                                                      | Erzeugung                                              |
+| ---------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
+| konstant         | Wert                                                           | –                                                      |
+| gleichverteilt   | min, max                                                       | Inversion                                              |
+| Dreieck          | min, Modalwert, max                                            | Inversion                                              |
+| exponentiell     | Mittelwert                                                     | Inversion                                              |
+| Normal, gestutzt | μ, σ, min, max                                                 | Inversion (Acklam), gestutzt                           |
+| Lognormal        | Mittelwert _m_, Variationskoeffizient _cv_ (optional min, max) | Inversion über ln; σ² = ln(1 + cv²), μ = ln _m_ − σ²/2 |
+| empirisch        | Stützstellen                                                   | Inversion                                              |
+
+Alle Verteilungen werden per **Inversion** erzeugt und verbrauchen damit genau eine Zufallszahl je Ziehung. Die Quantilfunktionen sind monoton steigend. Bei gemeinsamen Zufallszahlen bleiben die Ströme zweier Varianten dadurch synchron, und Ziehungen gleicher Quellen sind positiv korreliert (Law 2015, Kap. 11.2). Gestutzte Normal- und Lognormalverteilungen werden ohne Verwerfung erzeugt, also mit deterministischem Rechenaufwand. Liegt das zulässige Intervall vollständig im oberen Ausläufer, wird gespiegelt gerechnet, um Auslöschung bei Φ ≈ 1 zu vermeiden. Für Φ⁻¹ wird die rationale Approximation nach Acklam verwendet (relativer Fehler < 1,15 · 10⁻⁹), für Φ die erfc-Approximation aus Press et al. (relativer Fehler < 1,2 · 10⁻⁷). Beide Fehlergrenzen sind gegen Referenzwerte getestet.
 
 Die Lognormalverteilung wird bewusst über Mittelwert und Variationskoeffizient parametriert. Planer kennen in der Regel die mittlere Zeit und die Streuung, nicht aber μ und σ der zugrunde liegenden Normalverteilung.
 

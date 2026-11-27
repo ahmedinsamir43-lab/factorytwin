@@ -17,6 +17,7 @@ Status: M0. Einträge mit `[prüfen]` werden vor M5 bibliografisch am Original v
 
 ## Fachliteratur
 
+- Acklam, P. J. (2003): _An algorithm for computing the inverse normal cumulative distribution function_. Unveröffentlichtes Manuskript, online. [prüfen: Fundstelle, Abrufdatum]
 - Blackman, D.; Vigna, S. (2021): Scrambled Linear Pseudorandom Number Generators. _ACM Transactions on Mathematical Software_ 47(4), Art. 36.
 - Buzacott, J. A.; Shanthikumar, J. G. (1993): _Stochastic Models of Manufacturing Systems_. Englewood Cliffs: Prentice Hall. [prüfen: Fundstelle Verfügbarkeit starr verketteter Linien]
 - Coffman, E. G.; Elphick, M. J.; Shoshani, A. (1971): System Deadlocks. _ACM Computing Surveys_ 3(2), 67–78.
@@ -28,5 +29,6 @@ Status: M0. Einträge mit `[prüfen]` werden vor M5 bibliografisch am Original v
 - Law, A. M. (2015): _Simulation Modeling and Analysis_. 5. Aufl. New York: McGraw-Hill.
 - Little, J. D. C. (1961): A Proof for the Queuing Formula: L = λW. _Operations Research_ 9(3), 383–387.
 - Monden, Y. (2012): _Toyota Production System: An Integrated Approach to Just-In-Time_. 4. Aufl. Boca Raton: CRC Press. [prüfen: Fundstelle Kanban-Formel]
+- Press, W. H.; Teukolsky, S. A.; Vetterling, W. T.; Flannery, B. P. (1992): _Numerical Recipes in C_. 2. Aufl. Cambridge: Cambridge University Press, Abschn. 6.2 (Funktion erfcc). [prüfen]
 - Rabe, M.; Spieckermann, S.; Wenzel, S. (2008): _Verifikation und Validierung für die Simulation in Produktion und Logistik_. Berlin, Heidelberg: Springer.
 - Welford, B. P. (1962): Note on a Method for Calculating Corrected Sums of Squares and Products. _Technometrics_ 4(3), 419–420.

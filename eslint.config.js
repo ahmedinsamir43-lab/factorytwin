@@ -67,6 +67,11 @@ export default tseslint.config(
     },
   },
   {
+    // Tests dürfen die Wanduhr für Leistungsmessungen nutzen, aber keine unkontrollierten Zufallszahlen.
+    files: ['src/sim/**/*.test.ts'],
+    rules: { 'no-restricted-properties': ['error', nondeterminism[0]] },
+  },
+  {
     files: ['src/sim/worker/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', simForbiddenImports] },
   },

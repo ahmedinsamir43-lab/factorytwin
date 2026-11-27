@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Formatierung
+        run: npm run format:check
+      - name: Lint (inkl. Abhängigkeitsregel src/sim)
+        run: npm run lint
+      - name: Typprüfung
+        run: npm run typecheck
+      - name: Tests mit Abdeckung
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build

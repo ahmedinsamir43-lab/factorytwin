@@ -85,10 +85,10 @@ flowchart TB
 | `domain/` | Datenvertrag (Zod-Schemas, abgeleitete TS-Typen), Einheiten, Schema-Migrationen, Layout-Regelprüfung (Kollision, Wegbreiten nach ASR A1.8) | nur `zod` |
 | `sim/core` | Simulationsuhr, Event-Queue, Zufallszahlenströme, Verteilungen, Statistikobjekte | nichts außerhalb `sim/core` |
 | `sim/model` | Kompilierung `Scenario → SimModel` (Wegegraph, Distanzmatrix, Komponenteninstanzen), Laufzeit-Entitäten | `domain`, `sim/*` |
-| `sim/components` | Station, Montagelinie, Puffer, Lager, Supermarkt, Linienregal, Dock, Fahrzeug | `sim/core`, `sim/routing`, `sim/calendar` |
+| `sim/components` | Station, Montagelinie, Puffer, Lager, Supermarkt, Linienregal, Dock, Fahrzeug, Personalpool je Rolle | `sim/core`, `sim/routing`, `sim/calendar` |
 | `sim/control` | Steuerungsprinzipien (Kanban, Bestellpunktverfahren, JIT, JIS), Disposition von Transportaufträgen, Routenzug-Fahrplan | `sim/core`, `sim/components` |
 | `sim/routing` | Wegegraph, Dijkstra, A*, Segmentreservierung, Deadlock-Erkennung | `sim/core` |
-| `sim/calendar` | Schichtmodell, Pausen, Umrechnung Simulationszeit ↔ Uhrzeit | `domain` |
+| `sim/calendar` | Schichtmodell (Schichtarten, Wochenplan, Zusatzschichten, Nachtarbeit), Pausen, Personalbesetzung je Schicht, Umrechnung Simulationszeit ↔ Uhrzeit | `domain` |
 | `sim/kpi` | Kennzahlenberechnung, Von-Nach-Matrix, Heatmap-Zähler, Little-Prüfung | `sim/core` |
 | `sim/experiment` | Replikationen, Einschwingphase, Konfidenzintervalle, Variantenvergleich mit gemeinsamen Zufallszahlen | `sim/*` |
 | `sim/worker` | Nachrichtenprotokoll und zeitliche Kopplung an die Wanduhr | `sim/*`, `domain` |
@@ -178,6 +178,7 @@ Die Lognormalverteilung wird bewusst über Mittelwert und Variationskoeffizient 
 - **Tally** (beobachtungsbasiert, z. B. Durchlaufzeit): Mittelwert und Varianz nach dem Verfahren von Welford (1962), dazu Minimum, Maximum und optional ein Histogramm für P95.
 - **Zeitgewichtete Statistik** (z. B. Bestand, WIP): Integral über die Zeit, Mittelwert = ∫ x(t) dt / T.
 - **Zustandszeiten je Ressource:** Arbeiten, Fahren beladen, Fahren leer, Laden/Entladen, Warten (unterversorgt), Blockiert, Gestört, Pause.
+- **Systemtyp und Auswertungshorizont:** Im Standardfall läuft der Betrieb rund um die Uhr in drei Schichten. Das System ist damit *nicht terminierend*, und eine Analyse des eingeschwungenen Zustands mit Einschwingphase ist angemessen (Law 2015, Kap. 9). Pausen, Schichtwechsel und betriebsfreie Wochenenden erzeugen jedoch eine periodische Instationarität. Der Auswertungszeitraum wird daher auf ganze Perioden gelegt: Vielfache von 24 h bzw. ganze Wochen, wenn das Schichtmodell nach Wochentagen variiert. Kennzahlen werden zusätzlich je Schicht und Schichtart ausgewiesen.
 - **Einschwingphase:** Bei `warmUpEnd` werden alle Statistiken zurückgesetzt, Bestände und Zustände bleiben erhalten. Die Länge der Einschwingphase lässt sich in M3 mit dem Verfahren nach Welch über gleitende Mittelwerte mehrerer Replikationen grafisch bestimmen (Law 2015, Kap. 9.5.1).
 
 ### 6.5 Fachliche Komponenten (Überblick)
@@ -202,7 +203,12 @@ flowchart LR
 - **Routenzug:** Er fährt nach Fahrplan mit fester Zykluszeit auf einer festen Route mit Haltestellen. Die bedarfsgesteuerte Abfahrt ist eine spätere Erweiterung.
 - **Stapler und FTS:** Sie bearbeiten Einzelaufträge (Transportaufträge). Die Disposition erfolgt in M2 nach FCFS mit Zuteilung an das nächstgelegene freie Fahrzeug.
 - **Störungen:** Die Zeit bis zum Ausfall wird in Betriebszeit gezählt (*busy-time based*), nicht in Kalenderzeit (Law 2015, Kap. 14.4). Die Reparaturdauer folgt einer parametrierten Verteilung. Die technische Verfügbarkeit ergibt sich als A = MTBF / (MTBF + MTTR).
+- **Schichtmodell:** Standard ist ein 3-Schicht-Betrieb mit Früh, Spät und Nacht à 8 h, also 24 h an Mo–Fr. Nachtschichten lassen sich je Wochentag abschalten und als Zusatzschichten für einzelne Wochen zuschalten. Gleiches gilt für Sonderschichten am Wochenende. Außerhalb aktiver Schichten sind alle Ressourcen im Zustand `offShift`; laufende Bearbeitungen werden wie bei Pausen unterbrochen und fortgesetzt.
 - **Pausen:** Zu Pausenbeginn werden laufende Bearbeitungen unterbrochen (*preempt-resume*) und nach der Pause mit der Restzeit fortgesetzt. Ob Logistikressourcen in den Pausen der Linie weiterarbeiten, ist je Ressource einstellbar. Standardmäßig pausieren sie mit, was eine **Annahme** ist.
+- **Personal:** Für jede Rolle gibt es einen Personalpool, dessen Kopfzahl beim Schichtbeginn aus der Besetzungstabelle gesetzt wird. Grundbesetzung und Zusatzpersonal werden je Schichtart, Wochentag und Woche festgelegt (ADR-0009).
+  - *Bindung je Schicht:* Werker:innen werden Stationen zugeordnet, Fahrerinnen und Fahrer den Fahrzeugen. Ohne Besetzung ist die Ressource `unstaffed`; an der Linie entsteht dann ein Stillstand mit der Ursache *Personalmangel*.
+  - *Bindung je Auftrag:* Kommissionierung und Wareneingang belegen eine Person je Auftrag und geben sie danach wieder frei. Weitere Aufträge warten in einer FIFO-Warteschlange.
+  - Zusätzliches Personal wirkt damit unmittelbar auf Kapazität, Wartezeiten und Kosten und ist in Missionen als Restriktion oder Kostenfaktor nutzbar.
 
 ## 7 Wegfindung und Blockierung
 
@@ -293,10 +299,10 @@ factorytwin/
 │  ├─ sim/
 │  │  ├─ core/                clock, event-queue, rng, distributions, stats
 │  │  ├─ model/               compile.ts, entities
-│  │  ├─ components/          station, line, buffer, storage, supermarket, line-rack, dock, vehicle
+│  │  ├─ components/          station, line, buffer, storage, supermarket, line-rack, dock, vehicle, personnel-pool
 │  │  ├─ control/             kanban, reorder-point, jit, jis, dispatcher, tugger-schedule
 │  │  ├─ routing/             graph, dijkstra, astar, reservation, deadlock
-│  │  ├─ calendar/            Schichtmodell
+│  │  ├─ calendar/            Schichtmodell, Personalbesetzung
 │  │  ├─ kpi/
 │  │  ├─ experiment/          replications, warm-up, confidence, compare
 │  │  └─ worker/              protocol.ts, sim.worker.ts, pool.ts

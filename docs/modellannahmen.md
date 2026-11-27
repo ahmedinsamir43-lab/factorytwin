@@ -21,6 +21,9 @@ Status: **Entwurf M0** · Stand: 2026-11-27 · Gepflegt durch den Subagenten `do
 | A-07 | Ausfallzeiten in Betriebszeit gezählt | Empfehlung für Maschinenausfälle bei Law (2015, Kap. 14.4) `[Quelle prüfen: Kapitelnummer]` | Ausfälle treten in Pausen nicht auf |
 | A-08 | Pausen unterbrechen laufende Bearbeitungen (preempt-resume) | Pausen sind in der Linie verbindlich | Ausprägung „Takt zu Ende arbeiten“ wird nicht abgebildet |
 | A-09 | Logistikressourcen pausieren mit der Linie | einfachster Fall, Standard `scope: 'all'` | versetzte Pausen sind über `scope: 'line'` einstellbar |
+| A-12 | Personal ist je Rolle einfach qualifiziert; keine Springer:innen | Komplexitätsreduktion | Flexibilitätseffekte durch Mehrfachqualifikation werden nicht abgebildet (Could) |
+| A-13 | Gleiche Leistung (Bearbeitungs- und Fahrzeiten) in allen Schichten einschließlich Nachtschicht | keine belastbaren Leistungsgradunterschiede als Standard ableitbar | schichtabhängige Leistungsgrade wären als Erweiterung je Schichtart parametrierbar |
+| A-14 | Neue Kopfzahl wird beim Schichtwechsel wirksam; laufende Einzelaufträge werden zu Ende geführt | vermeidet Auftragsabbrüche am Schichtwechsel | Übergabezeiten am Schichtwechsel werden nicht abgebildet |
 | A-10 | Supermarkt in M1 unbegrenzt nachversorgt | MVP-Abgrenzung | Ab M2 ersetzt durch Bestellpunktverfahren aus dem Lager |
 | A-11 | Auslastung bezogen auf Betriebszeit ohne Pausen | Konvention, im Dashboard erläutert | Vergleich mit Kennzahlen auf Kalenderzeitbasis nur nach Umrechnung |
 
@@ -30,9 +33,14 @@ Status: **Entwurf M0** · Stand: 2026-11-27 · Gepflegt durch den Subagenten `do
 |---|---|---|---|---|
 | Taktzeit Montagelinie | 72 | s | Projektvorgabe 60–90 s; 72 s entspricht 50 Einheiten/h | Annahme |
 | Bearbeitungszeit Station | Dreieck(0,80·T; 0,90·T; 1,02·T) | s | Austaktungsgrad um 90 % mit seltener Taktüberschreitung; typische Spannen der Austaktung `[Quelle erforderlich]` | Annahme |
-| Schichtmodell | 2 Schichten: 06:00–14:00, 14:00–22:00, Mo–Fr | – | verbreitetes Zweischichtmodell | Annahme |
+| Schichtmodell | 3 Schichten à 8 h: Früh 06:00–14:00, Spät 14:00–22:00, Nacht 22:00–06:00, Mo–Fr (24-h-Betrieb) | – | Projektvorgabe; Nachtschicht je Wochentag ab- und als Zusatzschicht zuschaltbar | Annahme |
 | Pausendauer je Schicht | 30 | min | ArbZG § 4: bei 6–9 h Arbeitszeit mindestens 30 min Ruhepause | belegt |
-| Pausenlage | 09:30 (15 min), 12:00 (15 min) bzw. analog in der Spätschicht | – | Aufteilung in Abschnitte von je mindestens 15 min nach ArbZG § 4 zulässig; Lage frei gewählt | Annahme |
+| Pausenlage | Früh 09:00 und 11:30, Spät 17:00 und 19:30, Nacht 01:00 und 03:30 (je 15 min) | – | Aufteilung in Abschnitte von je mindestens 15 min nach ArbZG § 4 zulässig; Lage frei gewählt | Annahme |
+| Nachtzeit / Nachtarbeit | 23:00–06:00; Nachtarbeit bei > 2 h Anteil an der Nachtzeit | – | ArbZG § 2 Abs. 3 und 4 | belegt |
+| Nachtzuschlag auf Personalkosten | 25 | % | ArbZG § 6 Abs. 5 verlangt einen angemessenen Ausgleich, ohne Höhe; tatsächliche Höhe tarif- bzw. betriebsabhängig `[Quelle erforderlich]` | Annahme |
+| Zuschlag Samstag / Sonntag | 25 / 50 | % | tarif- bzw. betriebsabhängig `[Quelle erforderlich]` | Annahme |
+| Grundbesetzung je Schicht | 1 Werker:in je Station; 1 Fahrer:in je Routenzug; 1 Staplerfahrer:in; 1 Kommissionierer:in; 1 Person Wareneingang | Personen | Mindestbesetzung des Demo-Szenarios, je Schicht erweiterbar | Annahme |
+| Personalkostensatz | offen | EUR/h | wird in M4 je Rolle mit Größenordnung und Status `Annahme` hinterlegt | offen |
 | Routenzug Geschwindigkeit leer / beladen | 1,7 / 1,4 | m/s | ≈ 6 / 5 km/h; Geschwindigkeit in Hallen mit Fußgängerverkehr i. d. R. betrieblich begrenzt `[Quelle erforderlich]` | Annahme |
 | Routenzug Kapazität | 3 Anhänger × 12 | KLT | typische Zugkonfiguration für KLT-Versorgung `[Quelle erforderlich]` | Annahme |
 | Routenzug Zykluszeit | 30 | min | in der Praxis verbreitete Fahrplantakte im Bereich 20–60 min `[Quelle prüfen: Günthner et al. 2012]` | Annahme |

@@ -10,5 +10,5 @@ Browserbasierte, spielerisch bedienbare Simulationsumgebung für die Layoutplanu
 | [docs/datenmodell.md](docs/datenmodell.md) | Szenario-Schema, Laufzeit-Entitäten, Ereignisse, Kennzahlendefinitionen |
 | [docs/backlog.md](docs/backlog.md) | User Stories M1–M5, Aufwand, Demo-Drehbuch |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter mit Quelle und Status |
-| [docs/adr/](docs/adr/) | Architekturentscheidungen |
+| [docs/adr/](docs/adr/) | Architekturentscheidungen (ADR-0001 bis ADR-0009) |
 | [docs/quellen.md](docs/quellen.md) | Literatur, Normen, Richtlinien |

@@ -32,6 +32,7 @@ interface Scenario {
   schemaVersion: 1;
   meta: ScenarioMeta;
   calendar: ShiftModel;
+  personnel: { roles: PersonnelRole[]; staffing: Staffing[] };
   layout: Layout;
   catalog: {
     containerTypes: ContainerType[];
@@ -77,18 +78,67 @@ type Dist =
 ### 1.2 Kalender und Schichtmodell
 
 ```ts
+type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;           // ISO 8601, 1 = Montag
 interface ShiftModel {
-  startWeekday: 1 | 2 | 3 | 4 | 5 | 6 | 7;       // ISO, 1 = Montag
-  days: Array<{ weekday: number; shifts: Shift[] }>;
+  startWeekday: Weekday;                           // Kalenderbeginn (t = 0)
+  horizonWeeks: number;                            // Länge des Kalenders
+  shiftTypes: ShiftType[];                         // Schichtarten
+  weekPlan: Array<{ weekday: Weekday; shiftTypeIds: string[] }>;  // Regelbetrieb
+  extraShifts: Array<{ week: number; weekday: Weekday; shiftTypeId: string }>;   // Zusatzschichten
+  cancelledShifts: Array<{ week: number; weekday: Weekday; shiftTypeId: string }>; // einzelne Ausfälle
 }
-interface Shift {
-  id: string; name: string;                    // z. B. „Frühschicht“
-  start: string; end: string;                  // "06:00", "14:00"
+interface ShiftType {
+  id: string; name: string;                        // „Frühschicht“, „Spätschicht“, „Nachtschicht“
+  start: string; end: string;                      // "22:00"–"06:00": endet am Folgetag
   breaks: Array<{ start: string; durationS: number; scope: 'all' | 'line' }>;
 }
 ```
 
+**Standard:** Drei Schichtarten (Früh 06–14, Spät 14–22, Nacht 22–06 Uhr), alle drei an Mo–Fr aktiv. Das ergibt einen 24-h-Betrieb an fünf Tagen.
+
+- **Nachtschicht abschalten:** Die Schichtart wird für einzelne Wochentage aus dem `weekPlan` entfernt. So entsteht ein 2-Schicht-Betrieb für diese Tage.
+- **Bei Bedarf zuschalten:**
+  - dauerhaft über den `weekPlan`
+  - für einzelne Wochen über `extraShifts`, z. B. Sonntag-Nacht als Wochenanlauf oder Samstag-Früh als Sonderschicht
+- **Schichten über Mitternacht** zählen zu dem Tag, an dem sie beginnen.
+- **Validierung:** Aktive Schichten dürfen sich nicht überlappen. Lücken zwischen Schichten sind zulässig und gelten als betriebsfreie Zeit.
+- **Nachtarbeit:** Eine Schicht gilt als Nachtschicht, wenn sie mehr als zwei Stunden der Nachtzeit von 23 bis 6 Uhr umfasst (ArbZG § 2 Abs. 3 und 4). Dieses Merkmal wird abgeleitet und steuert den Kostenzuschlag (s. 1.9).
+
 `scope = 'line'` heißt, dass nur die Montagelinie pausiert und die Logistik weiterarbeitet (versetzte Pausen). Der Standardwert ist `'all'`, eine **Annahme**.
+
+### 1.2a Personal je Schicht
+
+```ts
+type PersonnelRoleId = 'assembler' | 'tuggerDriver' | 'forkliftDriver' | 'picker' | 'receiving';
+interface PersonnelRole {
+  id: PersonnelRoleId; name: string;
+  costEurPerH: number;                             // Grundkosten je Personalstunde
+  binding: 'shift' | 'task';                       // Bindung je Schicht oder je Auftrag
+}
+interface Staffing {
+  shiftTypeId: string | '*';
+  weekday: Weekday | '*';
+  week?: number;                                   // gesetzt = gilt nur in dieser Woche
+  headcount: Partial<Record<PersonnelRoleId, number>>;
+}
+```
+
+**Auflösung der Kopfzahl:** Für jede konkrete Schicht (Woche, Wochentag, Schichtart) gilt je Rolle der *spezifischste* passende `Staffing`-Eintrag. Die Rangfolge ist Woche vor Wochentag vor Schichtart vor `'*'`.
+
+- Die Grundbesetzung wird mit `'*'` definiert.
+- **Zusätzliches Personal je Schicht** entsteht durch einen spezifischeren Eintrag. Beispiel: `{ shiftTypeId: 'N', weekday: '*', headcount: { picker: 2 } }` setzt in allen Nachtschichten zwei statt einer Kommissionierkraft ein.
+- Zusatzschichten aus `extraShifts` übernehmen die Besetzung ihrer Schichtart, sofern kein eigener Eintrag existiert.
+
+**Bindung an Ressourcen:**
+
+| Rolle | Bindung | Wirkung |
+|---|---|---|
+| `assembler` | je Schicht | Jede Station benötigt `requiredWorkers` Werker:innen (Standard 1). Stationen werden in Linienreihenfolge besetzt. Eine unbesetzte Station hat den Zustand `unstaffed`; die synchrone Linie steht dann mit der Ursache *Personalmangel*. |
+| `tuggerDriver`, `forkliftDriver` | je Schicht | Ein Fahrzeug mit `requiresDriver` ist nur mit zugeordneter Fahrerin oder zugeordnetem Fahrer einsatzfähig. Die Zuordnung erfolgt nach der Prioritätsliste der Fahrzeuge. Ein zusätzlicher Fahrer macht ein weiteres vorhandenes Fahrzeug einsatzfähig. |
+| `picker` | je Auftrag | Kommissionieraufträge im Supermarkt bzw. Sequenzierbereich laufen parallel bis zur Kopfzahl, weitere warten in einer FIFO-Warteschlange. |
+| `receiving` | je Auftrag | Entladung am Wareneingang parallel bis zur Kopfzahl |
+
+Beim Schichtwechsel werden Aufträge von Rollen mit Bindung je Auftrag zu Ende geführt. Erst danach wird die neue Kopfzahl wirksam (**Annahme**). Mehrfachqualifikation, etwa Fahrerinnen und Fahrer, die auch kommissionieren, sowie Springer:innen an der Linie gehören nicht zum Umfang (Backlog: Could).
 
 ### 1.3 Layout
 
@@ -189,6 +239,7 @@ interface LineSegment { id: string; stationIds: string[]; bufferAfter?: { capaci
 interface StationSpec {
   id: string; name: string;
   processTimeS: Dist;                  // z. B. Dreieck um Austaktungsgrad · Takt
+  requiredWorkers: number;             // Werker:innen je Schicht, Standard 1
   failure?: FailureSpec;
   bufferIn?: number;                   // nur asynchronous
 }
@@ -232,8 +283,9 @@ interface VehicleType {
   failure?: FailureSpec;
   costs: { investEur: number; operatingEurPerH: number };
   requiresDriver: boolean;
+  driverRole?: 'tuggerDriver' | 'forkliftDriver';
 }
-interface Vehicle { id: string; typeId: string; homeAccessPointId: string }
+interface Vehicle { id: string; typeId: string; homeAccessPointId: string; staffingPriority: number }
 interface TuggerRoute {
   id: string; vehicleId: string;
   stops: Array<{ accessPointId: string }>;              // Reihenfolge der Haltestellen
@@ -275,7 +327,7 @@ type Disruption =
 interface Economics {
   budgetEur: number;
   objectCosts: Partial<Record<LayoutObject['type'], { investEur: number; perM2Eur?: number }>>;
-  laborEurPerH: number;                // Fahrer:in Routenzug/Stapler
+  shiftSurcharges: { nightPct: number; saturdayPct: number; sundayPct: number };  // auf Personalkosten, Annahme
   missingPartStopEurPerMin?: number;   // Bewertung Bandstillstand, Annahme
 }
 interface LayoutRuleConfig {
@@ -314,15 +366,17 @@ interface SimModel {
 | `KanbanCard` | id, partNo, pointOfUseId | `attached` → `released` → `collected` → `picking` → `inDelivery` → `attached` |
 | `TransportOrder` | id, kind, from, to, partNo, qtyLT, tCreated, tAssigned, tPickedUp, tDelivered | `open` → `assigned` → `pickedUp` → `delivered` |
 | `JisCarrier` | id, partNo, seqFrom, seqTo, slots[] | `picking` → `inTransit` → `atLine` → `empty` |
-| Fahrzeug | id, position (Knoten/Kante), load[], route | `idle`, `travelEmpty`, `travelLoaded`, `loading`, `unloading`, `waitingSegment`, `down`, `break` |
-| Station | id, unit?, remainingS | `working`, `starved`, `blocked`, `missingPart`, `down`, `break`, `overrun` |
+| Fahrzeug | id, position (Knoten/Kante), load[], route | `idle`, `travelEmpty`, `travelLoaded`, `loading`, `unloading`, `waitingSegment`, `down`, `break`, `unstaffed`, `offShift` |
+| Station | id, unit?, remainingS | `working`, `starved`, `blocked`, `missingPart`, `down`, `break`, `overrun`, `unstaffed`, `offShift` |
 | Linie (synchron) | nextTransferS | `running`, `stopped(cause, stationId)` |
+| Personalpool je Rolle | headcount (aktuelle Schicht), busy, Warteschlange | – (Auslastung = Σ belegte Personalzeit / Σ Personalzeit) |
 
 ### 2.2 Ereignistypen (Auszug)
 
 ```ts
 type SimEvent =
   | { type: 'CalendarBreakStart' | 'CalendarBreakEnd' | 'ShiftStart' | 'ShiftEnd' }
+  | { type: 'StaffingApplied'; shiftKey: string }                // Kopfzahl der neuen Schicht wirksam
   | { type: 'LineTransfer'; lineId: string }
   | { type: 'StationProcessEnd'; stationId: string }
   | { type: 'ContainerEmptied'; pointOfUseId: string; partNo: string }
@@ -362,13 +416,16 @@ Alle Kennzahlen beziehen sich auf den **Auswertungszeitraum** T = [warmUpS, warm
 | Bestand je Sachnummer und Ort | zeitgewichteter Mittelwert, Minimum, Maximum | Stk, LT | T |
 | Reichweite | Bestand / mittlerer Verbrauch je Stunde | h | T |
 | Auslastung je Ressource | Zeitanteil je Zustand; Auslastung = Σ produktive Zustände / (T − Pausen − geplante Stillstände) | % | Betriebszeit |
-| Bandstillstand | Σ Stillstandsdauer je Ursache (Fehlteil, Störung, Überzug, Blockiert, Unterversorgt), Anzahl, Pareto je Station und Sachnummer | min, % der Betriebszeit | Betriebszeit |
+| Bandstillstand | Σ Stillstandsdauer je Ursache (Fehlteil, Störung, Überzug, Blockiert, Unterversorgt, Personalmangel), Anzahl, Pareto je Station und Sachnummer | min, % der Betriebszeit | Betriebszeit |
 | Fehlteilereignisse | Anzahl Zustandswechsel `missingPart` | – | T |
 | Fahrweg | Σ gefahrene Strecke je Fahrzeug, beladen/leer, Leerfahrtanteil | km, % | T |
 | Von-Nach-Matrix | Transporte bzw. Ladungsträger je (Quelle, Senke); zusätzlich Transportleistung LT·m | LT, LT·m | T |
 | Verkehrsdichte | Durchfahrten je Kante bzw. Zelle; zusätzlich Wartezeit je Kante | 1/h, s | T |
 | Sankey | Mengenströme zwischen Bereichstypen (Wareneingang → Lager → Supermarkt → Linie; Leergut zurück) | LT | T |
-| Kosten | Investition + Σ Betriebskosten (Fahrzeuge, Personal) + optional bewerteter Stillstand | EUR; EUR/Stk | T |
+| Personalauslastung | belegte Personalzeit / anwesende Personalzeit ohne Pausen, je Rolle und Schicht(art) | % | Betriebszeit |
+| Arbeitsproduktivität | fertige Einheiten / Σ Personalstunden | Stk/Ph | T |
+| Kennzahlen je Schicht | Ausbringung, Stillstand, Auslastung getrennt nach Früh/Spät/Nacht und Zusatzschichten | wie oben | je Schicht |
+| Kosten | Investition + Σ Betriebskosten Fahrzeuge + Σ Personalstunden · Kostensatz · (1 + Schichtzuschlag) + optional bewerteter Stillstand | EUR; EUR/Stk | T |
 
 **Abgrenzung Auslastung:** Die Bezugsgröße ist die Betriebszeit ohne Pausen. Ein Routenzug, der in der Pause steht, gilt also nicht als „unausgelastet“. Diese Festlegung ist eine **Annahme** im Sinne einer Konvention und wird im Dashboard per Tooltip erläutert.
 
@@ -403,6 +460,8 @@ interface Mission {
   constraints: Array<
     | { kind: 'maxVehicles'; vehicleKind: VehicleKind; count: number }
     | { kind: 'maxBudget'; eur: number }
+    | { kind: 'maxHeadcount'; role: PersonnelRoleId; shiftTypeId?: string; count: number }
+    | { kind: 'shiftPlanFixed' }                     // Schichtmodell darf nicht verändert werden
     | { kind: 'fixedObjects'; objectIds: string[] }>;
   disruptions?: Disruption[];
   scoring: { weights: Partial<Record<KpiId, number>>; costWeight: number };

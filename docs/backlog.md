@@ -18,11 +18,11 @@ Status: **Entwurf zur Abstimmung** · Stand: 2026-11-27
 
 | Kategorie | Aufwand |
 |---|---|
-| Must | ≈ 116 h |
+| Must | ≈ 121 h |
 | Should | ≈ 14 h |
 | Could | ≈ 3 h |
 
-Die Must-Stories liegen damit an der Obergrenze der Kapazität. Daraus folgt:
+Die Must-Stories liegen damit an der Obergrenze der Kapazität. Hinzu kommt das Personalmodell (US-211), das in M0 nachträglich als Anforderung aufgenommen wurde. Daraus folgt:
 
 1. Nach M1 werden die Schätzungen anhand der Ist-Aufwände kalibriert.
 2. Should-Stories werden nur umgesetzt, wenn die Kalibrierung Spielraum zeigt. Die mit ✂ markierten Stories entfallen zuerst.
@@ -52,7 +52,7 @@ Ziel: Eine synchron getaktete Montagelinie mit Supermarkt und einem Routenzug un
 | US-114 | Als V möchte ich ein vorbereitetes Demo-Szenario laden, um ohne Einarbeitung zu starten. | `scenarios/demo-cockpit.json` v0 mit ca. 6 Stationen, ca. 12 Sachnummern und 1 Routenzug; erzeugt im Basisfall nachvollziehbare Fehlteile | Must | 2 |
 | US-115 | Als E möchte ich den MVP gegen analytische Referenzfälle prüfen, um die Korrektheit nachzuweisen. | `sim-validator`: M/M/1, Little's Law, Fließlinie, Umlaufzeit Routenzug, Kanban-Kartenformel, Erhaltungssätze, Reproduzierbarkeit; `docs/validierung.md` angelegt | Must | 3 |
 
-## M2 – Fördermittel, Wegfindung, Störungen, Schichtmodell (≈ 32 h)
+## M2 – Fördermittel, Wegfindung, Störungen, Schicht- und Personalmodell (≈ 37 h)
 
 | ID | Story | AK | Prio | h |
 |---|---|---|---|---|
@@ -61,7 +61,8 @@ Ziel: Eine synchron getaktete Montagelinie mit Supermarkt und einem Routenzug un
 | US-203 | Als P möchte ich den Supermarkt per Bestellpunktverfahren aus dem Lager nachversorgen, um die Kette Lager → Supermarkt zu schließen. | (s, Q) je Sachnummer; Stapler-Auftrag bei Unterschreitung von *s*; ersetzt die unbegrenzte Nachversorgung aus M1 | Must | 2 |
 | US-204 | Als P möchte ich, dass sich Fahrzeuge auf Wegsegmenten gegenseitig blockieren, um Engpässe im Wegenetz zu erkennen. | Segmentreservierung mit Kapazität je Richtung; Wartezeit je Kante; Deadlock-Erkennung über Wartegraph; Umplanung per A* | Must | 5 |
 | US-205 | Als P möchte ich Störungen über MTBF/MTTR für Stationen und Fördermittel abbilden, um Verfügbarkeitseffekte zu bewerten. | Betriebszeitbasierte Ausfallzeit; Zustand `down`; Verfügbarkeit im Langlauf ≈ MTBF/(MTBF+MTTR) im KI | Must | 3 |
-| US-206 | Als P möchte ich ein Schichtmodell mit Pausen hinterlegen, um realistische Betriebszeiten abzubilden. | Schichten und Pausen; preempt-resume; Pausenlage je Bereich; Kennzahlen je Schicht | Must | 3 |
+| US-206 | Als P möchte ich ein Schichtmodell mit Pausen hinterlegen und Nacht- bzw. Zusatzschichten bei Bedarf zu- oder abschalten, um Betriebszeit und Kapazität zu variieren. | Standard: 3-Schicht-Betrieb mit Früh, Spät und Nacht à 8 h, also 24 h an Mo–Fr; Nachtschicht je Wochentag zu- und abschaltbar (Umstellung auf 2-Schicht-Betrieb); Zusatzschichten (z. B. Sa-Früh, So-Nacht) je Woche zuschaltbar; Schichten über Mitternacht; Überlappungsprüfung; Pausen mit preempt-resume; Kennzahlen je Schicht und Schichtart | Must | 4 |
+| US-211 | Als P möchte ich die Personalbesetzung je Schicht und Rolle festlegen und zusätzliches Personal zuweisen, um Personalengpässe und den Nutzen zusätzlicher Kräfte zu bewerten. | Rollen: Werker:in, Routenzugfahrer:in, Staplerfahrer:in, Kommissionierer:in, Wareneingang; Kopfzahl je Schichtart und Wochentag, Zusatzpersonal über spezifischere Einträge; Fahrzeuge mit Fahrerpflicht und Stationen nur mit Besetzung einsatzfähig (Zustand `unstaffed`); Kommissionierung und Entladung parallel bis zur Kopfzahl; Kennzahlen: Personalauslastung je Rolle und Schicht, Ausbringung je Personalstunde, Personalkosten inkl. Schichtzuschlägen | Must | 4 |
 | US-207 | Als P möchte ich Verkehrswegbreiten gegen parametrierbare Mindestbreiten prüfen, um Planungsfehler früh zu erkennen. | Regel in Anlehnung an ASR A1.8 (Rand- und Begegnungszuschlag, Gehwegbreite); Verstoß mit Erklärung und Sollbreite; Parameter in `modellannahmen.md` | Must | 2 |
 | US-208 | Als P möchte ich variantenabhängige Teile JIS in Sequenz anliefern, um Sequenzversorgung zu untersuchen. | Abruf bei Sequenzfreigabe mit Vorlaufzeit; Sequenzierbereich; Sequenzgestell mit *n* Plätzen; Fehlteil bei fehlender Sequenzposition | Should | 4 |
 | US-209 | Als P möchte ich geplante Störereignisse (Lieferverzug, Routenzugausfall) einspielen, um die Robustheit eines Layouts zu prüfen. | Störereignisse im Szenario; Anzeige in Zeitleiste; Wirkung in den Kennzahlen | Should | 2 |
@@ -83,7 +84,7 @@ Ziel: Eine synchron getaktete Montagelinie mit Supermarkt und einem Routenzug un
 | ID | Story | AK | Prio | h |
 |---|---|---|---|---|
 | US-401 | Als V möchte ich ein Budget aus Investitions- und Betriebskosten sehen, um Zielkonflikte zu verstehen. | Kosten je Objekt und Fahrzeug; Budgetanzeige; Kosten je Einheit | Must | 2 |
-| US-402 | Als V möchte ich Missionen mit Zielen und Restriktionen spielen, um die Planungslogik spielerisch zu erleben. | 3 Missionen; Zielprüfung über untere KI-Grenze; Restriktionen werden im Editor erzwungen; Score mit Aufschlüsselung | Must | 4 |
+| US-402 | Als V möchte ich Missionen mit Zielen und Restriktionen spielen, um die Planungslogik spielerisch zu erleben. | 3 Missionen; Zielprüfung über untere KI-Grenze; Restriktionen (u. a. maximale Fahrzeuganzahl, maximale Kopfzahl je Rolle und Schicht, Budget) werden im Editor erzwungen; Score mit Aufschlüsselung | Must | 4 |
 | US-403 | Als V möchte ich Störereignisse in Missionen erleben, um Robustheit als Ziel zu erkennen. | Missionen mit Störereignissen aus US-209 | Should | 1 |
 | US-404 | Als P möchte ich Teilestamm und Bedarfe aus CSV/JSON importieren, um eigene Daten zu nutzen. | Importdialog; Zuordnung der Spalten; Fehlerbericht mit Zeile und Feld | Must | 3 |
 | US-405 | Als P möchte ich einen vereinfachten Lieferabruf einlesen, um daraus Anlieferbedarfe zu erzeugen. | Format angelehnt an VDA 4905; Abbildung auf Zeitfenster; ausdrücklich als vereinfacht gekennzeichnet | Could | 3 |

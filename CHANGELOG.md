@@ -14,6 +14,10 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-103: Zufallszahlen xoshiro128\*\* mit SplitMix32, quellenbezogene Ströme (CRN-fähig);
   Verteilungen konstant, gleich, Dreieck, exponentiell, gestutzt normal, (gestutzt) lognormal,
   empirisch; alle per Inversion; analytische Momente; Zod-Schema mit Parameterprüfung.
+- US-104: Statistikobjekte (Tally nach Welford, zeitgewichtet, Zustandszeiten) mit Rücksetzung zum
+  Ende der Einschwingphase; Replikationen mit t-Konfidenzintervall und gepaarter Differenz (CRN);
+  M/M/1-Integrationstest (λ = 0,8/min, μ = 1/min, 20 Replikationen): W = 4,96 min [4,82; 5,10],
+  L = 3,97 [3,85; 4,10], analytisch 5 bzw. 4.
 
 ## M0 – Architektur und Planung
 

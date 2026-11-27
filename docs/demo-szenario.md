@@ -1,0 +1,196 @@
+# Demo-Szenario „Cockpit-Vormontage (OEM)“ – synthetischer Referenzdatensatz
+
+Status: **Entwurf M0** · Stand: 2026-11-27 · Umsetzung als `scenarios/demo-cockpit.json` in US-114 (M1, Version v0) und US-503 (M5, final)
+
+## 1 Zweck und Kennzeichnung
+
+Das Szenario bildet eine Cockpit-Vormontage im Werk eines Automobilherstellers (OEM) nach. Die fertigen Cockpitmodule gehen in Sequenz an die Endmontage.
+
+Der Datensatz ist **vollständig synthetisch**. Er beruht auf keinen realen Unternehmensdaten, und alle Werte sind **Annahmen**. Realitätstreue soll nicht über „echte“ Einzelwerte entstehen, sondern über zwei Eigenschaften:
+
+1. **Fachlich plausible Struktur:** Montagefolge, Variantenbildung und Steuerungsprinzipien je Teileklasse.
+2. **Innere Konsistenz:** Alle Mengen werden aus einer durchgängigen Planungsrechnung abgeleitet (Taktzeit → Bedarf → Behälterbedarf → Kanban-Karten → Fördermittel und Personal).
+
+Im Szenario (`meta.assumptionsNote`) und in der Oberfläche wird der Datensatz ausdrücklich als synthetisch gekennzeichnet.
+
+## 2 Methodik der Datensynthese
+
+1. **Struktur aus Fachlogik:**
+   - Die Arbeitsinhalte der Stationen orientieren sich an branchenüblichen Umfängen einer Cockpitmontage: Querträger, Kabelsatz, Klimagerät, Lenksäule, Airbag, Instrumente, Infotainment. Konkrete Umfänge realer Werke sind nicht belegt `[Quelle erforderlich]`.
+   - Varianten entstehen aus zwei Merkmalen, nämlich Lenkung (Links- bzw. Rechtslenker) und Ausstattung (Basis, Komfort, Premium).
+2. **Mengen aus Planungsrechnung:** Bedarfe, Behälterzahlen, Kartenanzahlen und Fördermittelauslastung werden mit den Formeln in Abschnitt 6 hergeleitet. Abschnitt 6 dokumentiert diese Rechnung.
+3. **Freie Parameter** wie Füllmengen, Wegelängen und Verteilungsparameter erhalten eine kurze Begründung und gelten als Annahme mit Plausibilitätsspanne.
+4. **Bewusste Planungsschwäche im Basisfall:** Für die Vorführung ist ein Regelkreis gezielt unterdimensioniert (Abschnitt 7). Das ist dokumentiert und nicht als „Befund“ ausgegeben.
+5. **Prüfbarkeit:** Die Plausibilitätsrechnungen aus Abschnitt 6 werden in US-114 als automatisierte Tests gegen die Szenariodatei umgesetzt. Datensatz und Dokumentation können so nicht auseinanderlaufen.
+
+## 3 Produkt, Varianten, Programm
+
+| Merkmal     | Ausprägungen                         | Anteil             | Status                                       |
+| ----------- | ------------------------------------ | ------------------ | -------------------------------------------- |
+| Lenkung     | Linkslenker (LL) / Rechtslenker (RL) | 90 % / 10 %        | Annahme (europäisches Werk mit Exportanteil) |
+| Ausstattung | Basis / Komfort / Premium            | 30 % / 50 % / 20 % | Annahme                                      |
+
+- **Produktvarianten:** 2 × 3 = 6. Ihre Anteile werden als Produkt der Merkmalsanteile berechnet, unter der **Annahme** statistisch unabhängiger Merkmale.
+- **Programm:** Die Perlenkette der Endmontage ist eine zufällige Sequenz nach Mixanteilen mit eigenem Zufallsstrom und einer eingefrorenen Zone von 100 Einheiten (**Annahme**).
+- **Taktzeit:** 72 s, das sind 50 Einheiten je Stunde Betriebszeit.
+- **Schichtmodell:** drei Schichten (Früh, Spät, Nacht), Mo–Fr, je 30 min Pause.
+- **Theoretische Ausbringung:**
+  - je Schicht: 450 min · 60 / 72 s = 375 Einheiten
+  - je Tag: 1 125 Einheiten
+  - je Woche: 5 625 Einheiten
+
+## 4 Montagelinie
+
+Die Linie ist synchron getaktet mit 6 Stationen. Danach folgt ein Sequenzpuffer mit 10 Plätzen vor der Übergabe an die Endmontage. Die Übergabe ist als Senke modelliert.
+
+| Station | Arbeitsinhalt (synthetisch)                         | Bearbeitungszeit              | MTBF / MTTR  |
+| ------- | --------------------------------------------------- | ----------------------------- | ------------ |
+| ST-010  | Querträger auflegen, Kabelsatz verlegen und clipsen | Dreieck(0,80; 0,90; 1,02) · T | 8 h / 10 min |
+| ST-020  | Klimagerät montieren                                | wie oben                      | wie oben     |
+| ST-030  | Lenksäule montieren                                 | wie oben                      | wie oben     |
+| ST-040  | Beifahrerairbag und Handschuhkasten montieren       | wie oben                      | wie oben     |
+| ST-050  | Kombiinstrument und Head Unit montieren             | wie oben                      | wie oben     |
+| ST-060  | Luftdüsen montieren, elektrische Prüfung            | Dreieck(0,85; 0,93; 1,05) · T | 8 h / 10 min |
+
+ST-060 ist bewusst knapper ausgetaktet, sodass Taktüberschreitungen sichtbar werden. Das ist eine **Annahme** für die Vorführung.
+
+**Erwartete Verfügbarkeit der Linie** (Plausibilitätsrechnung, Orientierungswert):
+
+- In einer starr verketteten Linie ohne Zwischenpuffer stehen bei einer Störung alle Stationen. Sind die Ausfälle betriebszeitbezogen, ergibt sich näherungsweise A_Linie ≈ 1 / (1 + Σ MTTR_i / MTBF_i) `[Quelle prüfen: Buzacott und Shanthikumar 1993]`.
+- Mit den Werten oben: A_Linie = 1 / (1 + 6 · 10/480) ≈ 0,889.
+- Ohne Fehlteile und Taktüberschreitungen sind damit ≈ 44,4 Einheiten/h zu erwarten.
+- Der Wert dient zugleich als zusätzlicher Validierungsfall für `sim-validator`.
+
+## 5 Teilestamm, Stückliste, Steuerung
+
+| Sachnummer     | Bezeichnung                      | Variante                  | Station        | Menge/Einheit | Ladungsträger                       | Füllmenge  | Steuerung                                                     |
+| -------------- | -------------------------------- | ------------------------- | -------------- | ------------- | ----------------------------------- | ---------- | ------------------------------------------------------------- |
+| 81-1001-L / -R | Querträger Cockpit               | LL / RL                   | ST-010         | 1             | GLT Sondergestell                   | 8          | Bestellpunkt (s=1, Q=1), Stapler aus Lager                    |
+| 81-2001…2006   | Kabelsatz Cockpit                | 6 Varianten               | ST-010         | 1             | Sequenzgestell (JIS) bzw. Gitterbox | 10 bzw. 20 | JIS vom Lieferanten (US-208); Rückfall: Bestellpunkt, Stapler |
+| 81-3001        | Klimagerät                       | –                         | ST-020         | 1             | GLT                                 | 6          | Bestellpunkt (s=1, Q=1), Stapler                              |
+| 81-4001-L / -R | Lenksäule                        | LL / RL                   | ST-030         | 1             | GLT                                 | 12         | Bestellpunkt (s=1, Q=1), Stapler                              |
+| 81-5001-L / -R | Airbagmodul Beifahrer            | LL / RL                   | ST-040         | 1             | VDA-KLT 6147                        | 4          | Kanban, Routenzug                                             |
+| 81-5101-L / -R | Handschuhkasten                  | LL / RL                   | ST-040         | 1             | GLT                                 | 16         | Bestellpunkt (s=1, Q=1), Stapler                              |
+| 81-6001 / 6002 | Kombiinstrument analog / digital | Basis / Komfort+Premium   | ST-050         | 1             | VDA-KLT 6147                        | 6          | Kanban, Routenzug                                             |
+| 81-6101…6103   | Head Unit                        | Basis / Komfort / Premium | ST-050         | 1             | VDA-KLT 6147                        | 4          | Kanban, Routenzug                                             |
+| 81-7001        | Luftdüsen-Set                    | –                         | ST-060         | 1             | VDA-KLT 6147                        | 10         | Kanban, Routenzug                                             |
+| 07-0812        | Schraube M6                      | –                         | ST-020/030/040 | 6 / 4 / 2     | VDA-KLT 3147                        | 500        | Kanban, Routenzug                                             |
+| 07-0950        | Befestigungsclip                 | –                         | ST-010         | 20            | VDA-KLT 3147                        | 1 000      | Kanban, Routenzug                                             |
+
+**Umfang:** 23 Sachnummern, davon 10 KLT-Sachnummern im Kanban-Regelkreis und 13 GLT- bzw. JIS-Sachnummern.
+
+**Zuordnung der Steuerungsprinzipien:**
+
+- Kleine, wertarme Teile und Teile mit mittlerer Variantenzahl im KLT laufen über Kanban und Routenzug aus dem Supermarkt.
+- Großvolumige GLT-Teile versorgt der Stapler direkt aus dem Lager nach dem Zweibehälterprinzip. Das entspricht einem Bestellpunktverfahren mit s = 1 und Q = 1.
+- Der variantenreiche, großvolumige Kabelsatz kommt per JIS.
+
+Diese Zuordnung folgt der üblichen Logik nach Volumen, Wert und Variantenvielfalt. Sie ist hier eine **Annahme** `[Quelle erforderlich]`.
+
+**Begründung für JIS beim Kabelsatz:**
+
+- Ohne JIS müssten sechs Kabelsatzvarianten als Gitterboxen am Verbauort stehen, also mindestens 12 GLT-Stellplätze nach dem Zweibehälterprinzip.
+- Mit JIS genügen ein Sequenzgestell im Verbrauch und eines in Reserve.
+- Diesen Flächeneffekt kann das Szenario im Variantenvergleich zeigen.
+
+**Füllmengen:** Sie sind als Annahme gesetzt. Kriterien waren die Bauteilgröße im Verhältnis zur Behältergröße und die Handhabbarkeit (Gewicht je KLT unter ca. 15 kg, ebenfalls eine **Annahme**).
+
+**Hinweis Airbagmodule:** Airbagmodule sind pyrotechnische Gegenstände und unterliegen besonderen Lager- und Transportvorschriften. Das Modell bildet diese nicht ab (Limitation).
+
+## 6 Planungsrechnung (Plausibilität)
+
+Alle Bedarfe beziehen sich auf 50 Einheiten je Stunde Betriebszeit.
+
+### 6.1 Behälterbedarf Kanban-Teile (KLT)
+
+| Sachnummer        | Bedarf Stk/h | Füllmenge | KLT/h     | Kanban-Karten K |
+| ----------------- | ------------ | --------- | --------- | --------------- |
+| Airbag LL         | 45,0         | 4         | 11,25     | 13              |
+| Airbag RL         | 5,0          | 4         | 1,25      | 2               |
+| Kombi analog      | 15,0         | 6         | 2,50      | 3               |
+| Kombi digital     | 35,0         | 6         | 5,83      | 7               |
+| Head Unit Basis   | 15,0         | 4         | 3,75      | 5               |
+| Head Unit Komfort | 25,0         | 4         | 6,25      | 8               |
+| Head Unit Premium | 10,0         | 4         | 2,50      | 3               |
+| Luftdüsen-Set     | 50,0         | 10        | 5,00      | 6               |
+| Schraube M6       | 600,0        | 500       | 1,20      | 2               |
+| Befestigungsclip  | 1 000,0      | 1 000     | 1,00      | 2               |
+| **Summe**         |              |           | **40,53** | **51**          |
+
+Die Kartenzahl folgt aus K = ⌈D · (T_W + T_S) · (1 + α) / C⌉ mit (T_W + T_S) = 2 · 30 min = 1 h (Annahme A-06) und α = 0,15. Mindestens werden 2 Karten angesetzt (Zweibehälterprinzip).
+
+Beispiel Airbag LL: K = ⌈45 · 1 · 1,15 / 4⌉ = ⌈12,94⌉ = 13.
+
+### 6.2 Routenzug
+
+- **Kapazitätsprüfung:** 3 Anhänger × 12 KLT = 36 KLT je Umlauf. Bei 30 min Zykluszeit sind das 72 KLT/h. Der Bedarf von 40,5 KLT/h ergibt eine mittlere Ladekapazitätsauslastung von ≈ 56 %. Der Rest ist Reserve für Mixschwankungen.
+- **Umlaufzeit** (deterministische Näherung): T_Umlauf = L / v + n_Halte · t_Halt + Σ t_Umschlag.
+  - Annahmen: Rundkurs L ≈ 250 m (aus dem Layout), v = 1,4 m/s, 4 Haltestellen à 30 s, je Umlauf ≈ 20 Voll- und 20 Leer-KLT à 10 s.
+  - Ergebnis: T_Umlauf ≈ 179 s + 120 s + 400 s ≈ 700 s ≈ 11,7 min.
+  - Der Fahrer ist damit zu ≈ 39 % des 30-min-Zyklus gebunden. Die Kommissionierung übernimmt eine eigene Rolle im Supermarkt.
+- **Planungshebel für die Vorführung:** Ein kürzerer Zyklus von 20 min senkt die Wiederbeschaffungszeit. Beim Airbag LL sinkt die Kartenzahl dann auf ⌈45 · 0,667 · 1,15 / 4⌉ = 9, der Bestand am Band also deutlich. Im Gegenzug steigt die zeitliche Bindung des Fahrers auf ≈ 47 %: 179 s + 120 s + 27 KLT · 10 s ≈ 570 s je 20-min-Umlauf. Damit ist der klassische Zielkonflikt zwischen Bestand am Verbauort und Fördermitteleinsatz quantifizierbar.
+
+### 6.3 Stapler (GLT, ab M2)
+
+| Teil                                | GLT/h      |
+| ----------------------------------- | ---------- |
+| Querträger                          | 6,25       |
+| Klimagerät                          | 8,33       |
+| Lenksäule                           | 4,17       |
+| Handschuhkasten                     | 3,13       |
+| Kabelsatz (Rückfalllösung ohne JIS) | 2,50       |
+| **Summe**                           | **≈ 24,4** |
+
+- Im Doppelspiel (Vollgut hin, Leergut zurück) ergibt sich bei ≈ 60 m mittlerer einfacher Strecke, 2,0 m/s und 4 × 20 s Lastwechsel eine Spielzeit von ≈ 140 s.
+- Daraus folgt eine Auslastung von ≈ 24,4 · 140 / 3 600 ≈ 95 %. Ein Stapler reicht für die Linienversorgung also nicht stabil aus.
+- Das Basisszenario sieht deshalb 2 Stapler vor: einen für die Linienversorgung und einen für Wareneingang und Lager.
+- Mit JIS beim Kabelsatz sinkt der GLT-Bedarf der Linie auf ≈ 21,9 GLT/h. Auch das ist im Variantenvergleich sichtbar.
+
+### 6.4 Wareneingang (ab M2, Größenordnung)
+
+- Bei 22,5 h Betriebszeit je Tag fallen ≈ 550 GLT und ≈ 910 KLT an.
+- Auf Paletten verdichtet ergeben die KLT ≈ 38 Ladeeinheiten. Angenommen sind 24 KLT 6147 je Palette.
+- Mit ≈ 33 Stellplätzen je Sattelauflieger und teilweiser Stapelbarkeit der GLT ergeben sich ≈ 12 LKW-Anlieferungen je Tag. Die Stellplatzzahl ist eine **Annahme**.
+- Sie werden auf 2 Docks in 60-min-Zeitfenstern verteilt.
+
+### 6.5 Personal je Schicht (Grundbesetzung)
+
+| Rolle                         | Kopfzahl | Begründung                                                                 |
+| ----------------------------- | -------- | -------------------------------------------------------------------------- |
+| Werker:in                     | 6        | 1 je Station (Annahme)                                                     |
+| Routenzugfahrer:in            | 1        | 1 Routenzug                                                                |
+| Kommissionierer:in Supermarkt | 1        | ≈ 20 KLT je 30 min à 15 s ≈ 17 % Auslastung zuzüglich Supermarkt-Nachschub |
+| Staplerfahrer:in              | 2        | Abschnitt 6.3                                                              |
+| Wareneingang                  | 1        | Entladung und Buchung                                                      |
+
+## 7 Bewusste Schwachstellen des Basisfalls (für die Vorführung)
+
+| Nr. | Schwachstelle                                                   | Erwartete Wirkung                                              | Lösungsweg in der Mission                                    |
+| --- | --------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| S-1 | Airbag LL mit 10 statt 13 Kanban-Karten                         | sporadische Fehlteile an ST-040 bei Häufungen von LL-Varianten | Kartenzahl neu dimensionieren oder Routenzugzyklus verkürzen |
+| S-2 | Haltestelle für ST-050/060 ungünstig am Ende des Rundkurses     | lange Wiederbeschaffungszeit für Head Units                    | Haltestellenreihenfolge oder Layout anpassen                 |
+| S-3 | Ein gemeinsamer Fahrweg für Stapler und Routenzug am Supermarkt | Wartezeiten, in der Heatmap sichtbar                           | Einbahnführung oder Trennung der Verkehrsarten               |
+
+Die Wirkungen sind **Erwartungen** aus der Planungsrechnung. Sie werden nach der Umsetzung mit Replikationen überprüft und anschließend dokumentiert.
+
+## 8 Layout (Grobkonzept)
+
+| Merkmal             | Festlegung                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Halle               | 80 m × 50 m, Stützenraster 20 m × 25 m (Annahme)                                                                                 |
+| Wareneingang        | Nordseite mit 2 Docks; Leergutsammelplatz angrenzend                                                                             |
+| Lager               | Westseite: Blocklager für GLT, Hochregal für palettierte KLT                                                                     |
+| Supermarkt          | zentral, mit Bahnhof für den Routenzug                                                                                           |
+| Montagelinie        | Südseite, Ost-West-Richtung, Stationsteilung 6 m (Annahme), Linienregale auf der Nordseite der Linie                             |
+| Übergabe Endmontage | Ostwand (Senke, Sequenzpuffer)                                                                                                   |
+| Verkehrswege        | Einbahn-Rundkurs für den Routenzug um Supermarkt und Linie; Staplerwege zwischen Lager und Linie; Gehwege entlang der Außenwände |
+
+## 9 Abgrenzung von Version v0 (M1) zur finalen Version (M5)
+
+| Inhalt                                | v0 (M1)                             | final (M5)                      |
+| ------------------------------------- | ----------------------------------- | ------------------------------- |
+| Linie, Stationen, Stückliste          | vollständig                         | vollständig                     |
+| Kanban-Kreis KLT mit Routenzug        | vollständig                         | vollständig                     |
+| GLT-Teile und Kabelsatz               | als unbegrenzt verfügbar angenommen | Stapler bzw. JIS                |
+| Supermarkt-Nachschub                  | unbegrenzt (Annahme A-10)           | Bestellpunktverfahren aus Lager |
+| Wareneingang, Schichtmodell, Personal | –                                   | vollständig                     |

@@ -8,6 +8,8 @@ Status: **Entwurf M0** · Stand: 2026-11-27 · Gepflegt durch den Subagenten `do
 
 **`[Quelle prüfen]`:** Eine Quelle ist benannt, der Wert bzw. die Fundstelle muss aber noch am Original verifiziert werden. Bis dahin gilt der Status `Annahme`.
 
+Die szenariospezifischen Werte des Demo-Szenarios (Varianten, Teilestamm, Füllmengen, Kartenanzahlen, Besetzung) stehen mit Herleitung in [`demo-szenario.md`](demo-szenario.md). Der Datensatz ist vollständig synthetisch, und alle seine Werte haben den Status `Annahme`.
+
 ## 1 Strukturelle Modellannahmen
 
 | Nr. | Annahme | Begründung | Auswirkung / Limitation |

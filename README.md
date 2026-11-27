@@ -8,7 +8,8 @@ Browserbasierte, spielerisch bedienbare Simulationsumgebung für die Layoutplanu
 |---|---|
 | [docs/architektur.md](docs/architektur.md) | Bausteine, Laufzeitsicht, Simulationskern, Wegfindung, Ordnerstruktur, Risiken |
 | [docs/datenmodell.md](docs/datenmodell.md) | Szenario-Schema, Laufzeit-Entitäten, Ereignisse, Kennzahlendefinitionen |
-| [docs/backlog.md](docs/backlog.md) | User Stories M1–M5, Aufwand, Demo-Drehbuch |
+| [docs/backlog.md](docs/backlog.md) | User Stories M1–M5, Aufwand, Zeitplan, Demo-Drehbuch |
+| [docs/demo-szenario.md](docs/demo-szenario.md) | Synthetischer Referenzdatensatz Cockpit-Vormontage (OEM) mit Planungsrechnung |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter mit Quelle und Status |
 | [docs/adr/](docs/adr/) | Architekturentscheidungen (ADR-0001 bis ADR-0009) |
 | [docs/quellen.md](docs/quellen.md) | Literatur, Normen, Richtlinien |

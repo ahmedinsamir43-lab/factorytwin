@@ -18,6 +18,7 @@ Status: M0. Einträge mit `[prüfen]` werden vor M5 bibliografisch am Original v
 ## Fachliteratur
 
 - Blackman, D.; Vigna, S. (2021): Scrambled Linear Pseudorandom Number Generators. *ACM Transactions on Mathematical Software* 47(4), Art. 36.
+- Buzacott, J. A.; Shanthikumar, J. G. (1993): *Stochastic Models of Manufacturing Systems*. Englewood Cliffs: Prentice Hall. [prüfen: Fundstelle Verfügbarkeit starr verketteter Linien]
 - Coffman, E. G.; Elphick, M. J.; Shoshani, A. (1971): System Deadlocks. *ACM Computing Surveys* 3(2), 67–78.
 - Dijkstra, E. W. (1959): A Note on Two Problems in Connexion with Graphs. *Numerische Mathematik* 1, 269–271.
 - Günthner, W. A.; Galka, S.; Klenk, E.; Knössl, T.; Dewitz, M. (2012): *Stand und Entwicklung von Routenzugsystemen für den innerbetrieblichen Materialtransport*. Lehrstuhl fml, TU München. [prüfen]

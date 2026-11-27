@@ -1,1 +1,14 @@
-# factorytwin
+# FactoryTwin
+
+Browserbasierte, spielerisch bedienbare Simulationsumgebung für die Layoutplanung und die ereignisdiskrete Materialflusssimulation eines automobilen Vormontagebereichs (Arbeitstitel).
+
+**Stand:** Meilenstein M0 – Architektur, Datenmodell und Backlog zur Abstimmung. Noch kein Anwendungscode.
+
+| Dokument | Inhalt |
+|---|---|
+| [docs/architektur.md](docs/architektur.md) | Bausteine, Laufzeitsicht, Simulationskern, Wegfindung, Ordnerstruktur, Risiken |
+| [docs/datenmodell.md](docs/datenmodell.md) | Szenario-Schema, Laufzeit-Entitäten, Ereignisse, Kennzahlendefinitionen |
+| [docs/backlog.md](docs/backlog.md) | User Stories M1–M5, Aufwand, Demo-Drehbuch |
+| [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter mit Quelle und Status |
+| [docs/adr/](docs/adr/) | Architekturentscheidungen |
+| [docs/quellen.md](docs/quellen.md) | Literatur, Normen, Richtlinien |

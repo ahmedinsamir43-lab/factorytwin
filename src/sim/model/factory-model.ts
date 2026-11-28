@@ -510,6 +510,9 @@ export class FactoryModel {
       case 'truckArrival':
         this.logistics.onTruckArrival(ev.window);
         break;
+      case 'truckReady':
+        this.logistics.onTruckReady(ev.truck);
+        break;
       case 'trafficGrant':
         this.resumeAfterGrant.get(ev.agent)?.();
         break;

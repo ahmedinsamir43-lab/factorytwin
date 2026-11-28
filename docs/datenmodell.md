@@ -44,6 +44,7 @@ interface Scenario {
   lines: AssemblyLine[];
   supply: SupplyPolicy[]; // Steuerungsprinzip je (Sachnummer, Verbauort)
   inbound: InboundSchedule; // LKW-Anlieferung
+  control?: { forkliftDispatch?: 'linePriority' | 'fcfs' }; // Standard linePriority (A-32)
   outbound: OutboundSchedule; // Warenausgang inkl. Leergutabholung
   fleet: Vehicle[];
   tuggerRoutes: TuggerRoute[];
@@ -179,7 +180,13 @@ interface AccessPoint {
 }
 
 type LayoutObject =
-  | (LayoutObjectBase & { type: 'dock'; doors: number })
+  | (LayoutObjectBase & {
+      type: 'dock';
+      doors: number;
+      unloadTimePerUnitS?: Dist; // Standard const 60 s je LE (A-35)
+      forkliftsPerDoor?: number; // Standard 1 (Heckentladung)
+      truckOverheadS?: Dist; // Torzuschlag je LKW, Standard const 600 s
+    })
   | (LayoutObjectBase & {
       type: 'storage';
       storageKind: 'highBay' | 'block';

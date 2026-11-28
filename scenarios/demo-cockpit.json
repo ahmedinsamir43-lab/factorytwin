@@ -428,7 +428,7 @@
         "id": "EMP-1",
         "name": "Leergutsammelplatz",
         "type": "emptiesArea",
-        "capacityLT": 200,
+        "capacityLT": 50,
         "rect": {
           "x": 42,
           "y": 12,
@@ -668,10 +668,10 @@
         "name": "Lager",
         "type": "storage",
         "storageKind": "highBay",
-        "capacityLT": 1500,
+        "capacityLT": 320,
         "handlingTimeS": {
           "kind": "const",
-          "value": 45
+          "value": 70
         },
         "rect": {
           "x": 2,
@@ -809,7 +809,20 @@
             },
             "role": "both"
           }
-        ]
+        ],
+        "unloadTimePerUnitS": {
+          "kind": "triangular",
+          "min": 45,
+          "mode": 60,
+          "max": 90
+        },
+        "forkliftsPerDoor": 1,
+        "truckOverheadS": {
+          "kind": "triangular",
+          "min": 420,
+          "mode": 600,
+          "max": 900
+        }
       }
     ],
     "ways": [
@@ -2062,6 +2075,11 @@
     },
     {
       "id": "STA-5",
+      "typeId": "VT-STA",
+      "homeAccessPointId": "AP-STO-1"
+    },
+    {
+      "id": "STA-6",
       "typeId": "VT-STA",
       "homeAccessPointId": "AP-STO-1"
     }
@@ -3546,5 +3564,8 @@
         ]
       }
     ]
+  },
+  "control": {
+    "forkliftDispatch": "linePriority"
   }
 }

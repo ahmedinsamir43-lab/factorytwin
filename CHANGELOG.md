@@ -12,6 +12,14 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-204: Segmentreservierung je Richtungskante mit FIFO-Warteschlange, Fahrzeugzustand `blocked`, Wartezeit je
   Kante und Deadlock-Erkennung über den Wartegraphen mit Protokoll und Kennzahl (A-34).
 
+### Geändert
+
+- Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone
+  mit anschließender Einlagerung (A-35); Lagerkapazität in Lagerplätzen als wirksame Grenze (320 LE, A-30);
+  Vorrang der Linienversorgung in der Staplerdisposition (A-32); sechster Stapler; Leergutplatz 50 LT.
+  Schema additiv: `dock.unloadTimePerUnitS`, `dock.forkliftsPerDoor`, `dock.truckOverheadS`,
+  `control.forkliftDispatch`.
+
 ### Behoben
 
 - Kommissionierung: Ein leeres Supermarktfach blockierte die ganze Kartenwarteschlange, und eine verschachtelte

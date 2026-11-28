@@ -77,13 +77,24 @@ export const layoutObjectSchema = z.discriminatedUnion('type', [
     ...objectBase,
     type: z.literal('storage'),
     storageKind: z.enum(['highBay', 'block']),
+    /** Anzahl Lagerplätze in Ladeeinheiten (LE), nicht in einzelnen Ladungsträgern (A-30). */
     capacityLT: posInt,
     /** Zuschlag je Ein- bzw. Auslagerung, z. B. Hubzeit im Hochregal. */
     handlingTimeS: distSchema,
     slots: z.array(slotSchema),
   }),
   /** Wareneingang mit Toren (US-201). */
-  z.object({ ...objectBase, type: z.literal('dock'), doors: posInt }),
+  z.object({
+    ...objectBase,
+    type: z.literal('dock'),
+    doors: posInt,
+    /** Entladezeit je Ladeeinheit an der Rampe; Standard 60 s (A-35). */
+    unloadTimePerUnitS: distSchema.optional(),
+    /** Gleichzeitig entladende Stapler je Tor; Standard 1 (Heckentladung), 2 bei Seitenentladung. */
+    forkliftsPerDoor: posInt.optional(),
+    /** Torzuschlag je LKW vor Entladebeginn (Andocken, Papiere, Öffnen); Standard 600 s. */
+    truckOverheadS: distSchema.optional(),
+  }),
   z.object({ ...objectBase, type: z.literal('buffer'), capacityUnits: posInt }),
   z.object({ ...objectBase, type: z.literal('emptiesArea'), capacityLT: posInt }),
   z.object({ ...objectBase, type: z.literal('shipping') }),
@@ -293,6 +304,8 @@ const scenarioObject = z.object({
   fleet: z.array(vehicleSchema),
   tuggerRoutes: z.array(tuggerRouteSchema),
   inbound: z.object({ windows: z.array(inboundWindowSchema) }).optional(),
+  /** Steuerungsregeln der Intralogistik; Standard: Linienversorgung vor Supermarkt vor Einlagerung (A-32). */
+  control: z.object({ forkliftDispatch: z.enum(['linePriority', 'fcfs']).optional() }).optional(),
   program: programSchema,
   rules: layoutRulesSchema,
   experiment: experimentSchema,

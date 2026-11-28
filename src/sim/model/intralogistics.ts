@@ -4,7 +4,7 @@ import type { ReorderPointPolicy, Scenario, VehicleType } from '../../domain/sch
 import { sample } from '../core/distributions';
 import type { RngStreams, Xoshiro128ss } from '../core/rng';
 import type { Simulator } from '../core/simulator';
-import { StateTimer, type StatsRegistry, Tally } from '../core/stats';
+import { StateTimer, type StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
 import type { TrafficControl } from '../routing/traffic';
 import type { ModelEvent, Motion, VehicleState } from './events';
@@ -51,11 +51,40 @@ interface Truck {
   readonly arrived: number;
   docked: number | undefined;
   unitsLeft: number;
+  /** Noch nicht entladene Ladeeinheiten. */
+  readonly pending: { readonly partNo: string; readonly containers: number }[];
+}
+
+/** Am Tor entladene LE in der WE-Bereitstellzone, wartend auf Einlagerung (A-35). */
+interface UnloadedLE {
+  readonly truck: Truck;
+  readonly partNo: string;
+  readonly containers: number;
+}
+
+interface DockRt {
+  readonly doors: number;
+  readonly perDoor: number;
+  readonly unloadTime: Dist;
+  readonly overhead: Dist;
+  inUse: number;
+  readonly waiting: Truck[];
+}
+
+interface StorageRt {
+  readonly capacityLE: number;
+  /** Ladungsträger je Ladeeinheit und Sachnummer (aus den Anlieferungen, sonst 1). */
+  readonly perLE: Map<string, number>;
+  readonly keys: readonly string[];
+  /** Disponierte, noch nicht eingelagerte Entladeaufträge (je 1 LE). */
+  inbound: number;
+  readonly fill: TimeWeighted;
 }
 
 interface Order {
   readonly id: number;
-  readonly kind: 'replenish' | 'unload';
+  /** replenish: Nachschub; unload: Einlagerung aus der WE-Zone; truckUnload: Entladung am Tor. */
+  readonly kind: 'replenish' | 'unload' | 'truckUnload';
   readonly fromAp: string;
   readonly toAp: string;
   readonly targetKey: string;
@@ -67,12 +96,15 @@ interface Order {
   readonly policy?: PolicyRt;
   readonly truck?: Truck;
   readonly emptiesAp?: string;
+  /** Ziel-Lager bei Entladeaufträgen (Kapazitätsprüfung in LE). */
+  readonly storageId?: string;
 }
 
 type Step =
   | { readonly kind: 'drive'; readonly edge: number }
   | { readonly kind: 'load' }
   | { readonly kind: 'unload' }
+  | { readonly kind: 'unloadLE' }
   | { readonly kind: 'pickEmpty' }
   | { readonly kind: 'dropEmpty' };
 
@@ -92,6 +124,8 @@ interface ForkliftRt {
   position: { x: number; y: number };
   distanceLoadedM: number;
   distanceEmptyM: number;
+  /** Am Tor entladene LE, die nach Abschluss des Schritts in die WE-Zone übergeht. */
+  unloaded: UnloadedLE | undefined;
 }
 
 export interface ForkliftSnapshot {
@@ -108,7 +142,14 @@ export class Intralogistics {
   private readonly forklifts: ForkliftRt[] = [];
   private readonly queue: Order[] = [];
   private readonly reserved = new Map<string, number>();
-  private readonly docks = new Map<string, { doors: number; inUse: number; waiting: Truck[] }>();
+  private readonly docks = new Map<string, DockRt>();
+  private readonly storages = new Map<string, StorageRt>();
+  private readonly trucks = new Map<number, Truck>();
+  private readonly linePriority: boolean;
+  /** LE in der WE-Bereitstellzone (alle Tore). */
+  private readonly staging: TimeWeighted;
+  /** Durchlaufzeit der Nachschubaufträge an die Linie (Vorrangklasse 0). */
+  private readonly lineLeadTime: Tally;
   private readonly windowRng: Xoshiro128ss[] = [];
   private readonly windowCount: number[] = [];
   private readonly routes: RouteTable | undefined;
@@ -128,6 +169,8 @@ export class Intralogistics {
     this.orderLeadTime = host.stats.register(new Tally());
     this.dockWait = host.stats.register(new Tally());
     this.truckDwell = host.stats.register(new Tally());
+    this.staging = host.stats.register(new TimeWeighted(0));
+    this.lineLeadTime = host.stats.register(new Tally());
     const objects = new Map(s.layout.objects.map((o) => [o.id, o]));
     const ap = (id: string): string => {
       const a = objects.get(id)?.accessPoints[0]?.id;
@@ -155,8 +198,10 @@ export class Intralogistics {
         position: home ? { ...home.position } : { x: 0, y: 0 },
         distanceLoadedM: 0,
         distanceEmptyM: 0,
+        unloaded: undefined,
       });
     });
+    this.linePriority = (s.control?.forkliftDispatch ?? 'linePriority') === 'linePriority';
     for (const f of this.forklifts) {
       host.traffic.register({ id: f.id, lengthM: f.type.lengthM });
       host.registerResume(f.id, () => {
@@ -187,8 +232,34 @@ export class Intralogistics {
       this.policies.set(rt.targetKey, rt);
     }
     for (const o of s.layout.objects) {
-      if (o.type === 'dock') this.docks.set(o.id, { doors: o.doors, inUse: 0, waiting: [] });
+      if (o.type === 'dock') {
+        this.docks.set(o.id, {
+          doors: o.doors,
+          perDoor: o.forkliftsPerDoor ?? 1,
+          unloadTime: o.unloadTimePerUnitS ?? { kind: 'const', value: 60 },
+          overhead: o.truckOverheadS ?? { kind: 'const', value: 600 },
+          inUse: 0,
+          waiting: [],
+        });
+      }
+      if (o.type === 'storage') {
+        const perLE = new Map<string, number>();
+        for (const w of s.inbound?.windows ?? []) {
+          if (w.storageId !== o.id) continue;
+          for (const l of w.load)
+            if (!perLE.has(l.partNo)) perLE.set(l.partNo, l.containersPerUnit);
+        }
+        const st: StorageRt = {
+          capacityLE: o.capacityLT,
+          perLE,
+          keys: o.slots.map((sl) => keyOf(o.id, sl.partNo)),
+          inbound: 0,
+          fill: host.stats.register(new TimeWeighted(0)),
+        };
+        this.storages.set(o.id, st);
+      }
     }
+    for (const id of this.storages.keys()) this.updateFill(id);
     (s.inbound?.windows ?? []).forEach((w, i) => {
       this.windowRng.push(host.streams.stream(`inbound/${w.id}`));
       this.windowCount.push(0);
@@ -275,7 +346,9 @@ export class Intralogistics {
       arrived: this.host.sim.now,
       docked: undefined,
       unitsLeft: units,
+      pending: [],
     };
+    this.trucks.set(truck.id, truck);
     const dock = this.docks.get(w.dockId);
     if (!dock) return;
     if (dock.inUse < dock.doors) this.dockTruck(truck);
@@ -290,24 +363,62 @@ export class Intralogistics {
     dock.inUse++;
     truck.docked = this.host.sim.now;
     this.dockWait.add(this.host.sim.now - truck.arrived);
-    const storage = s.layout.objects.find((o) => o.id === w.storageId);
-    const handling = storage?.type === 'storage' ? storage.handlingTimeS : undefined;
     for (const l of w.load) {
       for (let i = 0; i < l.units; i++) {
-        this.enqueue({
-          id: this.nextOrderId++,
-          kind: 'unload',
-          fromAp: this.forkliftAp(w.dockId),
-          toAp: this.forkliftAp(w.storageId),
-          targetKey: keyOf(w.storageId, l.partNo),
-          qtyLT: l.containersPerUnit,
-          created: this.host.sim.now,
-          truck,
-          ...(handling ? { targetHandling: handling } : {}),
-        });
+        truck.pending.push({ partNo: l.partNo, containers: l.containersPerUnit });
       }
     }
-    if (truck.unitsLeft === 0) this.releaseTruck(truck);
+    // Torzuschlag (Andocken, Papiere, Öffnen) vor Entladebeginn; das Tor bleibt belegt.
+    const rng = this.windowRng[truck.window];
+    const overhead = rng ? Math.max(0, sample(dock.overhead, rng)) : 0;
+    this.host.sim.schedule(overhead, { k: 'truckReady', truck: truck.id });
+  }
+
+  onTruckReady(id: number): void {
+    const truck = this.trucks.get(id);
+    const w = truck ? this.host.scenario.inbound?.windows[truck.window] : undefined;
+    const dock = w ? this.docks.get(w.dockId) : undefined;
+    if (!truck || !dock) return;
+    if (truck.unitsLeft === 0) {
+      this.releaseTruck(truck);
+      return;
+    }
+    // Je Tor entladen höchstens `forkliftsPerDoor` Stapler gleichzeitig (A-35).
+    const doorAp = this.forkliftAp(w?.dockId ?? '');
+    for (let i = 0; i < Math.min(dock.perDoor, truck.pending.length); i++) {
+      this.enqueue({
+        id: this.nextOrderId++,
+        kind: 'truckUnload',
+        fromAp: doorAp,
+        toAp: doorAp,
+        targetKey: '',
+        qtyLT: 0,
+        created: this.host.sim.now,
+        truck,
+      });
+    }
+  }
+
+  /** Eine LE ist entladen und steht in der WE-Zone: Einlagerauftrag anlegen, ggf. Tor räumen. */
+  private leUnloaded(le: UnloadedLE): void {
+    const w = this.host.scenario.inbound?.windows[le.truck.window];
+    if (!w) return;
+    const storage = this.host.scenario.layout.objects.find((o) => o.id === w.storageId);
+    const handling = storage?.type === 'storage' ? storage.handlingTimeS : undefined;
+    this.staging.add(this.host.sim.now, 1);
+    le.truck.unitsLeft--;
+    if (le.truck.unitsLeft === 0) this.releaseTruck(le.truck);
+    this.enqueue({
+      id: this.nextOrderId++,
+      kind: 'unload',
+      fromAp: this.forkliftAp(w.dockId),
+      toAp: this.forkliftAp(w.storageId),
+      targetKey: keyOf(w.storageId, le.partNo),
+      qtyLT: le.containers,
+      created: this.host.sim.now,
+      storageId: w.storageId,
+      ...(handling ? { targetHandling: handling } : {}),
+    });
   }
 
   private releaseTruck(truck: Truck): void {
@@ -315,6 +426,7 @@ export class Intralogistics {
     const dock = w ? this.docks.get(w.dockId) : undefined;
     if (!dock) return;
     dock.inUse--;
+    this.trucks.delete(truck.id);
     this.truckDwell.add(this.host.sim.now - (truck.docked ?? truck.arrived));
     const next = dock.waiting.shift();
     if (next) this.dockTruck(next);
@@ -327,7 +439,41 @@ export class Intralogistics {
     this.dispatch();
   }
 
+  /** Belegte Lagerplätze in LE: je Sachnummer angebrochene LE zählen voll. */
+  private occupiedLE(st: StorageRt): number {
+    let n = 0;
+    for (const key of st.keys) {
+      const slot = this.host.slot(key);
+      const partNo = key.slice(key.indexOf('/') + 1);
+      if (slot) n += Math.ceil(slot.fullLT / (st.perLE.get(partNo) ?? 1));
+    }
+    return n;
+  }
+
+  private updateFill(storageId: string): void {
+    const st = this.storages.get(storageId);
+    if (st) st.fill.update(this.host.sim.now, this.occupiedLE(st));
+  }
+
+  /** Vorrangklasse: Linie (0) vor Supermarkt (1) vor Einlagerung (2), bei FCFS stets 0 (A-32). */
+  private priority(order: Order): number {
+    return this.linePriority ? this.orderClass(order) : 0;
+  }
+
+  private orderClass(order: Order): number {
+    if (order.kind !== 'replenish') return 2;
+    const target = order.targetKey.slice(0, order.targetKey.indexOf('/'));
+    return this.storages.has(target) ||
+      this.host.scenario.layout.objects.find((o) => o.id === target)?.type === 'supermarket'
+      ? 1
+      : 0;
+  }
+
   private available(order: Order): boolean {
+    if (order.storageId) {
+      const st = this.storages.get(order.storageId);
+      return !st || this.occupiedLE(st) + st.inbound < st.capacityLE;
+    }
     if (!order.sourceKey) return true;
     const slot = this.host.slot(order.sourceKey);
     if (!slot) return false;
@@ -341,7 +487,15 @@ export class Intralogistics {
     for (;;) {
       const idle = this.forklifts.filter((f) => !f.order);
       if (idle.length === 0) return;
-      const oi = this.queue.findIndex((o) => this.available(o));
+      let oi = -1;
+      let bestPrio = Number.POSITIVE_INFINITY;
+      this.queue.forEach((o, i) => {
+        const p = this.priority(o);
+        if (p < bestPrio && this.available(o)) {
+          bestPrio = p;
+          oi = i;
+        }
+      });
       if (oi < 0) return;
       const order = this.queue[oi];
       if (!order) return;
@@ -360,6 +514,8 @@ export class Intralogistics {
       if (order.sourceKey) {
         this.reserved.set(order.sourceKey, (this.reserved.get(order.sourceKey) ?? 0) + order.qtyLT);
       }
+      const st = order.storageId ? this.storages.get(order.storageId) : undefined;
+      if (st) st.inbound++;
       this.start(best, order);
     }
   }
@@ -375,6 +531,12 @@ export class Intralogistics {
       for (const edge of path) plan.push({ kind: 'drive', edge });
     };
     drive(f.atAp, order.fromAp);
+    if (order.kind === 'truckUnload') {
+      plan.push({ kind: 'unloadLE' });
+      f.plan = plan;
+      this.next(f.index);
+      return;
+    }
     plan.push({ kind: 'load' });
     drive(order.fromAp, order.toAp);
     plan.push({ kind: 'unload' });
@@ -401,6 +563,13 @@ export class Intralogistics {
     const routes = this.routes;
     if (!f || !routes) return;
     const order = f.order;
+    if (f.unloaded) {
+      const le = f.unloaded;
+      f.unloaded = undefined;
+      f.carrying = 0;
+      this.leUnloaded(le);
+      if (le.truck.pending.length > 0) f.plan.push({ kind: 'unloadLE' });
+    }
     const step = f.plan.shift();
     f.motion = undefined;
     // Lastaufnahme und -abgabe erfolgen am Andienpunkt neben dem Fahrweg (Annahme A-34).
@@ -456,12 +625,15 @@ export class Intralogistics {
           );
           f.carrying = slot ? dispatchFull(slot, order.qtyLT) : 0;
           this.host.stockChanged(order.sourceKey);
+          const srcObj = order.sourceKey.slice(0, order.sourceKey.indexOf('/'));
+          if (this.storages.has(srcObj)) {
+            this.updateFill(srcObj);
+            // Ein frei gewordener Lagerplatz kann wartende Einlagerungen ermöglichen.
+            this.dispatch();
+          }
         } else {
           f.carrying = order.qtyLT;
-        }
-        if (order.truck) {
-          order.truck.unitsLeft--;
-          if (order.truck.unitsLeft === 0) this.releaseTruck(order.truck);
+          if (order.kind === 'unload') this.staging.add(now, -1);
         }
         this.setState(f, 'handling');
         break;
@@ -475,8 +647,29 @@ export class Intralogistics {
         f.carrying = 0;
         this.ordersDone++;
         this.orderLeadTime.add(now - order.created);
+        if (order.kind === 'replenish' && this.orderClass(order) === 0)
+          this.lineLeadTime.add(now - order.created);
         this.host.stockChanged(order.targetKey);
+        if (order.storageId) {
+          const st = this.storages.get(order.storageId);
+          if (st) st.inbound = Math.max(0, st.inbound - 1);
+          this.updateFill(order.storageId);
+        }
         if (order.kind === 'unload') this.storageReceived();
+        this.setState(f, 'handling');
+        break;
+      }
+      case 'unloadLE': {
+        // Entladen einer LE aus dem LKW und Abstellen in der WE-Zone am Tor (A-35).
+        const truck = order.truck;
+        const le = truck?.pending.shift();
+        if (!truck || !le) break;
+        const dock = this.docks.get(
+          this.host.scenario.inbound?.windows[truck.window]?.dockId ?? '',
+        );
+        duration = this.dur(f, dock?.unloadTime);
+        f.carrying = le.containers;
+        f.unloaded = { truck, ...le };
         this.setState(f, 'handling');
         break;
       }
@@ -539,13 +732,33 @@ export class Intralogistics {
       'forklift.utilization': total > 0 ? busy / total : 0,
       'forklift.ordersPerH': hours > 0 ? this.ordersDone / hours : 0,
       'forklift.orderLeadTimeMeanMin': this.orderLeadTime.mean / 60,
+      'forklift.lineLeadTimeMeanMin': this.lineLeadTime.mean / 60,
+      'forklift.lineLeadTimeMaxMin': this.lineLeadTime.count > 0 ? this.lineLeadTime.max / 60 : 0,
       'forklift.distanceKm': dist / 1000,
       'forklift.queueLength': this.queue.length,
       'inbound.trucks': this.trucksArrived,
       'inbound.dockWaitMeanMin': this.dockWait.mean / 60,
       'inbound.dwellMeanMin': this.truckDwell.mean / 60,
       'empties.deliveredLT': this.emptiesDelivered,
+      ...this.storageKpis(now),
     };
+  }
+
+  private storageKpis(now: number): Record<string, number> {
+    let cap = 0;
+    let mean = 0;
+    let max = 0;
+    for (const st of this.storages.values()) {
+      cap += st.capacityLE;
+      mean += st.fill.mean(now);
+      max += st.fill.max;
+    }
+    const staging = {
+      'inbound.stagingMeanLE': this.staging.mean(now),
+      'inbound.stagingMaxLE': this.staging.max,
+    };
+    if (cap === 0) return staging;
+    return { ...staging, 'storage.fillMean': mean / cap, 'storage.fillMax': max / cap };
   }
 
   states(now: number): Record<string, Record<string, number>> {

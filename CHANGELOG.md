@@ -16,6 +16,14 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   Zustand `down`, Bandstillstandsursache „Störung“, Hinweis und Legende in der Oberfläche (A-07, A-40).
 - Abruf nach Verbrauch für die LKW-Anlieferung (`inbound.callOff`, A-31).
 
+- US-206: Schichtkalender mit Schichtarten, Wochenplan, Zusatz- und Ausfallschichten, Pausen (auch nur für die Linie)
+  und Nachtarbeit nach ArbZG § 2; Pausen und schichtfreie Zeit unterbrechen Linie und Logistik (preempt-resume);
+  Kennzahlen je Schichtart, Ausbringung je Betriebsstunde (A-08, A-09, A-41, A-44).
+- US-211: Personal je Schicht und Rolle mit Besetzungsregeln nach Spezifität; Werker:innen an Stationen,
+  Fahrer:innen an Fahrzeugen, Kommissionier- und Wareneingangspool; Zustand `unstaffed`, Stillstandsursache
+  Personalmangel; Personalauslastung je Rolle und Schicht, Ausbringung je Personalstunde, Personalkosten mit
+  Schichtzuschlägen (A-12 bis A-14, A-42, A-43, A-45).
+
 ### Geändert
 
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone
@@ -23,6 +31,8 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   Vorrang der Linienversorgung in der Staplerdisposition (A-32); sechster Stapler; Leergutplatz 50 LT.
   Schema additiv: `dock.unloadTimePerUnitS`, `dock.forkliftsPerDoor`, `dock.truckOverheadS`,
   `control.forkliftDispatch`.
+- Fahrzeugstörungen nach `logistik-reviewer`: Vorbeifahren auf begegnungstauglichen Wegen, sonst Bergezeit;
+  Ersatzauftrag für beladene Linienaufträge; MTBF/MTTR 150 h / 45 min (A-40).
 - Befunde `sim-validator` Prüflauf 6: Torfreigabe nach der letzten Entladung (V-10), Teillieferungen mit
   Rückstandsauftrag (V-11), Kanban-Karten vor dem ersten Takt (V-12, ändert die v0-Hashes), Bestellpunkt löst bei
   Unterschreiten aus (V-13), Leergut im Stapler-Snapshot (V-14), eindeutige IDs (V-15).

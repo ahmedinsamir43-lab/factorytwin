@@ -1,6 +1,6 @@
 # Demo-Szenario „Cockpit-Vormontage (OEM)“ – synthetischer Referenzdatensatz
 
-Status: **Entwurf M0** · Stand: 2026-11-27 · Umsetzung als `scenarios/demo-cockpit.json` in US-114 (M1, Version v0) und US-503 (M5, final)
+Status: **Version v1 (M2) in Arbeit** · Stand: 2026-11-28 · Umsetzung als `scenarios/demo-cockpit.json`: v0 in US-114 (M1, Referenz unter `scenarios/reference/`), v1 in M2 (Abschnitt 11), final in US-503 (M5)
 
 ## 1 Zweck und Kennzeichnung
 
@@ -65,21 +65,21 @@ Die Linie ist synchron getaktet und hat 7 Stationen. Danach folgt ein Sequenzpuf
 - In einer starr verketteten Linie ohne Zwischenpuffer stehen bei einer Störung alle Stationen. Sind die Ausfälle betriebszeitbezogen, ergibt sich näherungsweise A_Linie ≈ 1 / (1 + Σ MTTR_i / MTBF_i) `[Quelle prüfen: Buzacott und Shanthikumar 1993]`.
 - Mit den Werten oben: A_Linie = 1 / (1 + 7 · 3/240) ≈ 0,920. Das liegt im Bereich von 90–97 %, den der `logistik-reviewer` als Erfahrungswert für manuelle Montagelinien nennt.
 - Ohne Fehlteile und Taktüberschreitungen sind damit ≈ 46,0 Einheiten/h zu erwarten.
-- Der Wert dient zugleich als zusätzlicher Validierungsfall für `sim-validator`. Störungen folgen in M2 (US-205).
+- Der Wert dient zugleich als zusätzlicher Validierungsfall für `sim-validator`. Störungen sind seit US-205 wirksam (Abschnitt 11).
 
 ## 5 Teilestamm, Stückliste, Steuerung
 
 | Sachnummer     | Bezeichnung                      | Variante                  | Station            | Menge/Einheit | Ladungsträger      | Füllmenge | Steuerung                                                                             |
 | -------------- | -------------------------------- | ------------------------- | ------------------ | ------------- | ------------------ | --------- | ------------------------------------------------------------------------------------- |
-| 81-1001-L / -R | Querträger Cockpit               | LL / RL                   | ST-010             | 1             | GLT Sondergestell  | 8         | Bestellpunkt (s=1, Q=1), Stapler aus Lager                                            |
+| 81-1001-L / -R | Querträger Cockpit               | LL / RL                   | ST-010             | 1             | GLT Sondergestell  | 8         | Bestellpunkt (Q = 1, s = 1 bzw. 2, Abschn. 11), Stapler aus Lager                     |
 | 81-2001…2006   | Kabelsatz Cockpit                | 6 Varianten               | ST-010             | 1             | JIS-Sequenzgestell | 10        | JIS vom Lieferanten (US-208); in v0 Platzhalter (2 Gestellplätze westlich von ST-010) |
-| 81-3001        | Klimagerät                       | –                         | ST-020             | 1             | GLT                | 6         | Bestellpunkt (s=1, Q=1), Stapler                                                      |
-| 81-4001-L / -R | Lenksäule                        | LL / RL                   | ST-030             | 1             | GLT                | 12        | Bestellpunkt (s=1, Q=1), Stapler                                                      |
+| 81-3001        | Klimagerät                       | –                         | ST-020             | 1             | GLT                | 6         | Bestellpunkt (Q = 1, s = 1 bzw. 2, Abschn. 11), Stapler                               |
+| 81-4001-L / -R | Lenksäule                        | LL / RL                   | ST-030             | 1             | GLT                | 12        | Bestellpunkt (Q = 1, s = 1 bzw. 2, Abschn. 11), Stapler                               |
 | 81-5001-L / -R | Airbagmodul Beifahrer            | LL / RL                   | ST-040             | 1             | VDA-KLT 6147       | 4         | Kanban, Routenzug                                                                     |
-| 81-5101-L / -R | Handschuhkasten                  | LL / RL                   | ST-040             | 1             | GLT                | 16        | Bestellpunkt (s=1, Q=1), Stapler                                                      |
+| 81-5101-L / -R | Handschuhkasten                  | LL / RL                   | ST-040             | 1             | GLT                | 16        | Bestellpunkt (Q = 1, s = 1 bzw. 2, Abschn. 11), Stapler                               |
 | 81-6001 / 6002 | Kombiinstrument analog / digital | Basis / Komfort+Premium   | ST-050             | 1             | VDA-KLT 6147       | 6         | Kanban, Routenzug                                                                     |
 | 81-6101…6103   | Head Unit                        | Basis / Komfort / Premium | ST-050             | 1             | VDA-KLT 6147       | 4         | Kanban, Routenzug                                                                     |
-| 81-8001-L / -R | Instrumententafel (Oberschale)   | LL / RL                   | ST-060             | 1             | GLT Sondergestell  | 6         | Bestellpunkt (s=1, Q=1), Stapler                                                      |
+| 81-8001-L / -R | Instrumententafel (Oberschale)   | LL / RL                   | ST-060             | 1             | GLT Sondergestell  | 6         | Bestellpunkt (Q = 1, s = 1 bzw. 2, Abschn. 11), Stapler                               |
 | 81-7001        | Luftdüsen-Set                    | –                         | ST-060             | 1             | VDA-KLT 6147       | 10        | Kanban, Routenzug                                                                     |
 | 07-0812        | Schraube M6                      | –                         | ST-020/030/040/060 | 6 / 4 / 2 / 4 | VDA-KLT 3147       | 500       | Kanban, Routenzug (4 Regelkreise)                                                     |
 | 07-0950        | Befestigungsclip                 | –                         | ST-010             | 20            | VDA-KLT 3147       | 1 000     | Kanban, Routenzug                                                                     |
@@ -163,25 +163,26 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
   - Damit ist der Zielkonflikt zwischen Bestand am Verbauort und Fördermitteleinsatz quantifizierbar.
 - **Limitation:** Schleppkurven des 10 m langen Zugs in den 90°-Ecken bei 3 m Wegbreite werden nicht betrachtet (Annahme A-02). In der Praxis werden Kurven häufig auf 3,5–4,5 m aufgeweitet (Erfahrungswert).
 
-### 6.3 Stapler (GLT, ab M2; umgesetzt in v1, Abschnitt 11)
+### 6.3 Stapler (GLT; umgesetzt in v1, Abschnitt 11)
 
-| Transportart                                                                                                                                   | Menge                 | Zeit je Spiel       | Stapler-Äquivalente |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------- | ------------------- |
-| Linienversorgung ohne JIS: Querträger 6,25 + Instrumententafel 8,33 + Klimagerät 8,33 + Lenksäule 4,17 + Handschuhkasten 3,13 + Kabelsatz 2,50 | ≈ 32,7 GLT/h          | Doppelspiel ≈ 151 s | ≈ 1,37              |
-| Wareneingang: Entladung und Einlagerung                                                                                                        | ≈ 34 Ladeeinheiten/h  | ≈ 192 s             | ≈ 1,81              |
-| Supermarkt-Nachschub (KLT-Paletten)                                                                                                            | ≈ 1,7 Ladeeinheiten/h | ≈ 151 s             | ≈ 0,07              |
-| **Summe**                                                                                                                                      |                       |                     | **≈ 3,25**          |
+| Transportart                                                                                                                 | Menge      | Zeit je Spiel       | Stapler-Äquivalente |
+| ---------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------- | ------------------- |
+| Linienversorgung ohne JIS (Querträger, Instrumententafel, Klimagerät, Lenksäule, Handschuhkasten; Kabelsatz noch unbegrenzt) | ≈ 28 GLT/h | Doppelspiel ≈ 260 s | ≈ 2,0               |
+| Wareneingang: Entladung in die WE-Zone (1 Stapler je Tor)                                                                    | ≈ 30 LE/h  | ≈ 65 s              | ≈ 0,5               |
+| Einlagerung WE-Zone → Lager                                                                                                  | ≈ 30 LE/h  | ≈ 175 s             | ≈ 1,5               |
+| Supermarkt-Nachschub (KLT-Paletten)                                                                                          | ≈ 1,6 LE/h | ≈ 151 s             | ≈ 0,07              |
+| **Summe**                                                                                                                    |            |                     | **≈ 4,1**           |
 
-**Spielzeiten (Annahmen):**
+**Spielzeiten (Annahmen, Nachrechnung des `logistik-reviewer`, zweiter Durchlauf):**
 
-- Doppelspiel Linie: Vollgut hin, Leergut zurück, ≈ 60 m mittlere einfache Strecke, beladen 1,7 m/s und 4 × 20 s Lastwechsel. Das ergibt 2 · 60 / 1,7 + 80 ≈ 151 s.
-- Wareneingang: 60 s Entladung, dazu die Einlagerung. Diese besteht aus ≈ 40 m Strecke je Richtung (≈ 47 s), 2 × 20 s Lastwechsel und 45 s Hochregalzuschlag. Das ergibt ≈ 192 s.
+- Doppelspiel Linie: Auslagerung mit 70 s Lagerzuschlag (A-38), Vollgut zur Bereitstellfläche, Leergut zum Leergutsammelplatz `EMP-1`, Lastwechsel je 20 s; zusammen ≈ 260 s.
+- Entladung: Dreieck(45; 60; 90) s je LE an der Rampe einschließlich Abstellen in der WE-Zone (A-35).
+- Einlagerung: Fahrt WE-Zone → Lager und zurück, 2 × 20 s Lastwechsel und 70 s Lagerzuschlag; ≈ 175 s.
 
 **Fuhrpark:**
 
-- **5 Stapler** werden in einem gemeinsamen Pool disponiert, wie in US-202 vorgesehen. Die mittlere Auslastung liegt dann bei **mindestens** ≈ 65 %. Nicht enthalten sind die Verladung des GLT-Leerguts (≈ 0,4–1,0 Äquivalente), Leer- und Positionierfahrten im Pool (+10–20 %) und die JIS-Gestelle (+0,1). Realistisch sind nach Einschätzung des `logistik-reviewer` 75–88 %. Mit 4 Staplern läge schon die Untergrenze bei ≈ 81 %.
-- **Zweibehälterprinzip für GLT:** Die Reichweite je GLT liegt bei Instrumententafel und Klimagerät bei ≈ 7 min, beim Querträger bei ≈ 10 min. Der Pool muss also innerhalb dieser Zeit nachliefern. Die Simulation in M2 zeigt, ob s = 1 ausreicht oder s = 2 nötig ist.
-- Die Dimensionierung wird in M2 per Simulation überprüft.
+- **6 Stapler** werden in einem gemeinsamen Pool mit Linienvorrang disponiert (A-32). Mit ≈ 4,1 Äquivalenten ergibt sich eine mittlere Auslastung von ≈ 68 %. Der Zielbereich des `logistik-reviewer` für einen Pool mit Torspitzen liegt bei 65–85 %; mit 5 Staplern lag die Auslastung im Probelauf bei ≈ 86 %. Nicht enthalten sind die Rückverladung des GLT-Leerguts (≈ 0,4–0,6 Äquivalente, US-210), Batteriewechsel und Verteilzeiten.
+- **Zweibehälterprinzip für GLT:** Bestellung bei Unterschreiten von s, also beim Anbruch des letzten Vollbehälters (s = 1). Bei Reichweiten je GLT unter 15 min (Querträger LL, Klimagerät, Instrumententafel LL) gilt s = 2. Im Probelauf beträgt die mittlere Nachschubzeit an die Linie ≈ 2,8 min; Fehlteile an GLT treten im Sollfall nicht auf (Abschnitt 11). Der Meldeverzug beim Leerwerden ist darin nicht enthalten (Hinweis des `logistik-reviewer`).
 
 **Wirkung von JIS beim Kabelsatz:**
 
@@ -196,7 +197,7 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
 - Auf Paletten verdichtet ergeben die KLT ≈ 38 Ladeeinheiten. Angenommen sind 24 KLT 6147 je Palette.
 - Mit ≈ 33 Stellplätzen je Sattelauflieger und teilweiser Stapelbarkeit der GLT ergeben sich rechnerisch ≈ 15–16 LKW-Anlieferungen je Tag. Die Stellplatzzahl ist eine **Annahme**.
 - Umgesetzt ist in v1 stattdessen ein stündlicher Shuttle aus einem werksnahen Versorgungszentrum mit 24 LKW je Tag an einem Dock mit 2 Toren (Abschnitt 11, A-31). Der kürzere Takt senkt den Lagerbestand.
-- Zu prüfen in M2: Fläche für Blocklager und Hochregal westlich des Rundkurses. Nach der Einschätzung des `logistik-reviewer` reicht sie für höchstens 1 Tag Reichweite.
+- Umgesetzt in v1: Lager `STO-1` an der Nordwand mit 320 Lagerplätzen (LE) als Frontstapler-Palettenregal; Anfangsbestand ≈ 8 h Reichweite als Ausfallpuffer (Abschnitt 11).
 
 ### 6.5 Personal je Schicht (Grundbesetzung)
 
@@ -205,7 +206,7 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
 | Werker:in                         | 7        | 1 je Station (Annahme)                                                       |
 | Routenzugfahrer:in                | 1        | 1 Routenzug, ≈ 61 % gebunden (Abschnitt 6.2)                                 |
 | Kommissionierer:in Supermarkt     | 1        | ≈ 20,5 KLT je 30 min à 15 s ≈ 17 % Auslastung zuzüglich Supermarkt-Nachschub |
-| Staplerfahrer:in                  | 5        | Abschnitt 6.3; die Entladung im Wareneingang übernimmt der Staplerpool       |
+| Staplerfahrer:in                  | 6        | Abschnitt 6.3; die Entladung im Wareneingang übernimmt der Staplerpool       |
 | Wareneingang (Buchung, Kontrolle) | 1        | ohne Flurförderzeug                                                          |
 
 Die Kommissionierkraft ist schwach ausgelastet. In der Praxis kommissioniert der Routenzugfahrer häufig selbst. Das ist ein Hebel für eine Mission in M4 (Erfahrungswert des `logistik-reviewer`).
@@ -235,7 +236,7 @@ Alle Wirkungen sind **Erwartungen** aus der Planungsrechnung. Sie werden nach de
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Halle               | 80 m × 50 m, Stützenraster 20 m × 25 m (Annahme); Innenstützen bei (20; 25), (40; 25), (60; 25)                                                                                                                                                               |
 | Wareneingang        | Nordwand (Nordosten), ein Dock mit 2 Toren; Leergutsammelplatz `EMP-1` mittig nördlich des Supermarkts, angebunden an den Staplerring                                                                                                                         |
-| Lager               | Nordwand (Nordwesten), 48 m × 8 m, Zugang am Westende: Blocklager für GLT, Regal für palettierte KLT                                                                                                                                                          |
+| Lager               | Nordwand (Nordwesten), 48 m × 8 m, Zugang am Westende: Frontstapler-Palettenregal mit 4–5 Ebenen für GLT und KLT-Paletten                                                                                                                                     |
 | Supermarkt          | zentral, mit Bahnhof für den Routenzug                                                                                                                                                                                                                        |
 | Montagelinie        | Südseite, Ost-West-Richtung, 7 Stationen, Stationsteilung 6 m (Annahme)                                                                                                                                                                                       |
 | Bereitstellung      | Linienregale (KLT-Durchlaufregale) auf der Nordseite der Linie, befüllt vom Routenzug; GLT-Bereitstellflächen auf der Südseite der Linie (je Station 6 m × 4 m), versorgt vom Stapler                                                                         |
@@ -252,44 +253,6 @@ Alle Wirkungen sind **Erwartungen** aus der Planungsrechnung. Sie werden nach de
 | Supermarkt-Nachschub                             | unbegrenzt (Annahme A-10)                                                                      | Bestellpunktverfahren aus Lager                                   |
 | Wareneingang, Schichtmodell, Personal, Störungen | –                                                                                              | vollständig                                                       |
 | Leergutsammelplatz                               | ohne Anbindung                                                                                 | nach Tagesmenge, getrennt nach KLT und GLT dimensioniert (US-210) |
-
-## 11 Version v1 (M2): Wareneingang, Lager, Stapler
-
-Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen durch eine geschlossene Versorgungskette. Das M1-Szenario bleibt als Referenz für die Validierung unter `scenarios/reference/demo-cockpit-v0.json` erhalten.
-
-**Kette:** LKW → Wareneingang (Dock) → Stapler → Lager → Stapler → GLT-Bereitstellfläche bzw. Supermarkt → Routenzug → Linienregal.
-
-| Element               | Festlegung v1                                                                                                                                                                                                                                                                                     | Status                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Lager `STO-1`         | Nordwand, 48 m × 8 m, Frontstaplerregal bzw. Blocklager; Ein- und Auslagerzuschlag 70 s inkl. Gangfahrt (A-38); Anfangsbestand ≈ 8 h Bedarf je Sachnummer (263 LE, Füllgrad 82 %); Kapazität 320 Lagerplätze (LE), als Grenze wirksam (A-30)                                                      | Annahme                                   |
-| Wareneingang `DOCK-1` | Nordwand, 2 Tore, Heckentladung mit 1 Stapler je Tor; Torzuschlag Dreieck(7; 10; 15) min; Entladen je LE Dreieck(45; 60; 90) s in die WE-Bereitstellzone, danach Einlagerung als eigener Auftrag (A-35)                                                                                           | Annahme                                   |
-| Anlieferung           | 24 Zeitfenster je Tag (stündlich, Beginn jeweils xx:30 ab Kalenderbeginn); Verspätung Dreieck(−10; 0; 30) min; je LKW der Bedarf einer Stunde bei 50 Einheiten/h (kumulativ gerundet), im Mittel ≈ 32 Ladeeinheiten (25–41) mit 2-fach-Stapelung; Shuttle aus einem werksnahen Versorgungszentrum | Annahme (A-31)                            |
-| Ladeeinheiten         | GLT einzeln; KLT 6147 als Palette mit 24 KLT, KLT 3147 als Gebinde mit 8 KLT                                                                                                                                                                                                                      | Annahme                                   |
-| Staplerring           | 4 m breit, beidseitig (F-N, F-E, F-S, F-W), getrennt vom Routenzug-Rundkurs; nach ASR-Rechnung 2 · 1,2 + 2 · 0,5 + 0,4 = 3,8 m für Begegnungsverkehr ausreichend `[Quelle prüfen: ASR A1.8]`                                                                                                      | Annahme                                   |
-| Stapler               | 6 Fahrzeuge, 2,0 / 1,7 m/s, Lastaufnahme und -abgabe je 20 s, 1 LE je Fahrt; Pool mit Vorrang Linie vor Supermarkt vor Wareneingang, innerhalb der Klasse FCFS, an das nächstgelegene freie Fahrzeug (A-32); Segmentreservierung auf dem Ring (A-34)                                              | Annahme                                   |
-| GLT-Bereitstellung    | Bestellpunktverfahren mit Q = 1; s = 1, wenn die Reichweite je GLT ≥ 15 min ist, sonst s = 2 (Querträger LL, Klimagerät, Instrumententafel LL). Doppelspiel: Leergut zum Leergutplatz `EMP-1`                                                                                                     | Annahme (Hinweis des `logistik-reviewer`) |
-| Supermarkt            | Bestand je Sachnummer; Nachschub (s, Q) aus dem Lager mit s = ⌈0,5 h Bedarf⌉ + 2 KLT; Q = 24 KLT (Bedarf ≥ 6 KLT/h), 12 KLT (übrige 6147) bzw. 8 KLT (3147)                                                                                                                                       | Annahme                                   |
-| Störungen (US-205)    | alle Stationen MTBF 4 h / MTTR 3 min, Routenzug und Stapler 40 h / 30 min, jeweils exponentiell und in Betriebszeit (A-07, A-40)                                                                                                                                                                  | Annahme                                   |
-| Abruf (A-31)          | Abruf nach Verbrauch: je LKW die Auslagerungen seit dem letzten Abruf je Sachnummer, aufgerundet auf volle LE                                                                                                                                                                                     | Annahme                                   |
-| Kabelsatz             | weiterhin JIS-Platzhalter, unbegrenzt bis US-208                                                                                                                                                                                                                                                  | Annahme                                   |
-
-**Probelauf** (4 Replikationen à 24 h nach 3 h Einschwingphase, mit Störungen; Spannweite über die Replikationen):
-
-| Kennzahl                                       | Sollfall               | Basisfall S-1               |
-| ---------------------------------------------- | ---------------------- | --------------------------- |
-| Ausbringung                                    | 46,3–47,5 Einheiten/h  | 41,5–43,2 Einheiten/h       |
-| Bandstillstand gesamt / davon Störung          | 5,0–7,5 % / 69–96 min  | 13,7–17,0 % / 64–86 min     |
-| Fehlteile außer Airbag LL                      | 0                      | 1 (GLT nach Staplerausfall) |
-| Staplerauslastung (6 Stapler)                  | 67–71 %                | 61–64 %                     |
-| Transportaufträge                              | ≈ 60–63 /h             | ≈ 54–57 /h                  |
-| Nachschubzeit an die Linie, Mittel / Maximum   | 2,6–2,8 / 4,5–24 min   | 2,5–2,7 / 4,2–62 min        |
-| LKW je Tag / Wartezeit am Tor / Standzeit      | 24 / 0 min / 43–46 min | 24 / 0 min / 39–41 min      |
-| Lagerfüllgrad, Mittel / Maximum                | 73 % / 78–79 %         | 74–75 % / 79–80 %           |
-| Fehlbestände im Supermarkt                     | 0                      | 0                           |
-| Wartezeit vor belegten Segmenten, Summe je Tag | 3–79 min               | 3–8 min                     |
-| Deadlocks                                      | 0                      | 0                           |
-
-Mit Störungen liegt die Ausbringung im Sollfall bei 46–47,5 Einheiten/h und damit an der in Abschnitt 4 erwarteten störungsbedingten Grenze von ≈ 46,0 Einheiten/h. Die Staplerauslastung liegt im Bereich von 65–85 %, den der `logistik-reviewer` für einen Pool mit Torspitzen erwartet; mit 5 Staplern lag sie ohne Störungen bereits bei ≈ 86 %. Der Abruf nach Verbrauch hält den Lagerfüllgrad auch im Basisfall S-1 stabil. Fällt ein Stapler auf dem Ring aus, bleibt er mit seiner Last stehen und blockiert das Segment bis zum Ende der Reparatur (A-40). Das erklärt die Ausreißer bei der Nachschubzeit und der Wartezeit im Wegenetz; die Umplanung folgt mit US-213. Die formale Prüfung übernimmt der `sim-validator`.
 
 ## 10 Simulationsergebnisse v0 (M1)
 
@@ -308,3 +271,43 @@ Gerechnet wurden 10 Replikationen à 24 h nach 3 h Einschwingphase. Es gibt wede
 Die Formalprüfung mit Konfidenzintervallen übernimmt der `sim-validator` (`docs/validierung.md`).
 
 **Einordnung der Schwachstelle S-1:** Sie zeigt die Wirkung **ohne Gegensteuerung**. Im Werk würden ≈ 45 Fehlteile pro Tag Sonderfahrten, eine Eskalation und eine Kartenanpassung auslösen. Die Fehlteilereignisse sind deshalb auch ein Maß für den Bedarf an Sonderfahrten (Hinweis des `logistik-reviewer`).
+
+## 11 Version v1 (M2): Wareneingang, Lager, Stapler, Störungen, Schichten, Personal
+
+Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen durch eine geschlossene Versorgungskette. Das M1-Szenario bleibt als Referenz für die Validierung unter `scenarios/reference/demo-cockpit-v0.json` erhalten.
+
+**Kette:** LKW → Wareneingang (Dock) → Stapler → Lager → Stapler → GLT-Bereitstellfläche bzw. Supermarkt → Routenzug → Linienregal.
+
+| Element                | Festlegung v1                                                                                                                                                                                                                                                                                     | Status                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Lager `STO-1`          | Nordwand, 48 m × 8 m, Frontstaplerregal bzw. Blocklager; Ein- und Auslagerzuschlag 70 s inkl. Gangfahrt (A-38); Anfangsbestand ≈ 8 h Bedarf je Sachnummer (263 LE, Füllgrad 82 %); Kapazität 320 Lagerplätze (LE), als Grenze wirksam (A-30)                                                      | Annahme                                   |
+| Wareneingang `DOCK-1`  | Nordwand, 2 Tore, Heckentladung mit 1 Stapler je Tor; Torzuschlag Dreieck(7; 10; 15) min; Entladen je LE Dreieck(45; 60; 90) s in die WE-Bereitstellzone, danach Einlagerung als eigener Auftrag (A-35)                                                                                           | Annahme                                   |
+| Anlieferung            | 24 Zeitfenster je Tag (stündlich, Beginn jeweils xx:30 ab Kalenderbeginn); Verspätung Dreieck(−10; 0; 30) min; je LKW der Bedarf einer Stunde bei 50 Einheiten/h (kumulativ gerundet), im Mittel ≈ 32 Ladeeinheiten (25–41) mit 2-fach-Stapelung; Shuttle aus einem werksnahen Versorgungszentrum | Annahme (A-31)                            |
+| Ladeeinheiten          | GLT einzeln; KLT 6147 als Palette mit 24 KLT, KLT 3147 als Gebinde mit 8 KLT                                                                                                                                                                                                                      | Annahme                                   |
+| Staplerring            | 4 m breit, beidseitig (F-N, F-E, F-S, F-W), getrennt vom Routenzug-Rundkurs; nach ASR-Rechnung 2 · 1,2 + 2 · 0,5 + 0,4 = 3,8 m für Begegnungsverkehr ausreichend `[Quelle prüfen: ASR A1.8]`                                                                                                      | Annahme                                   |
+| Stapler                | 6 Fahrzeuge, 2,0 / 1,7 m/s, Lastaufnahme und -abgabe je 20 s, 1 LE je Fahrt; Pool mit Vorrang Linie vor Supermarkt vor Wareneingang, innerhalb der Klasse FCFS, an das nächstgelegene freie Fahrzeug (A-32); Segmentreservierung auf dem Ring (A-34)                                              | Annahme                                   |
+| GLT-Bereitstellung     | Bestellpunktverfahren mit Q = 1; s = 1, wenn die Reichweite je GLT ≥ 15 min ist, sonst s = 2 (Querträger LL, Klimagerät, Instrumententafel LL). Doppelspiel: Leergut zum Leergutplatz `EMP-1`                                                                                                     | Annahme (Hinweis des `logistik-reviewer`) |
+| Supermarkt             | Bestand je Sachnummer; Nachschub (s, Q) aus dem Lager mit s = ⌈0,5 h Bedarf⌉ + 2 KLT; Q = 24 KLT (Bedarf ≥ 6 KLT/h), 12 KLT (übrige 6147) bzw. 8 KLT (3147)                                                                                                                                       | Annahme                                   |
+| Störungen (US-205)     | alle Stationen MTBF 4 h / MTTR 3 min, Routenzug und Stapler 150 h / 45 min, jeweils exponentiell und in Betriebszeit; Bergung und Ersatzauftrag nach A-40                                                                                                                                         | Annahme                                   |
+| Abruf (A-31)           | Abruf nach Verbrauch (`callOff: consumption`): je LKW die Auslagerungen seit dem letzten Abruf je Sachnummer, aufgerundet auf volle LE; die `load`-Listen der Zeitfenster dienen nur noch als Planwert. Außerhalb der Schichten fährt kein LKW (A-44)                                             | Annahme                                   |
+| Schichtmodell (US-206) | Früh 06–14, Spät 14–22, Nacht 22–06 Uhr an Mo–Fr; je Schicht 2 × 15 min Pause; t = 0 entspricht Montag 06:00 (A-08, A-09)                                                                                                                                                                         | Annahme                                   |
+| Personal (US-211)      | je Schicht 7 Werker:innen, 1 Routenzugfahrer:in, 6 Staplerfahrer:innen, 1 Kommissionierkraft, 1 Person Wareneingang; Kostensätze 60 / 48 / 45 €/h, Zuschläge Nacht 25 %, Sa 25 %, So 50 % (A-42, A-43)                                                                                            | Annahme                                   |
+| Kabelsatz              | weiterhin JIS-Platzhalter, unbegrenzt bis US-208                                                                                                                                                                                                                                                  | Annahme                                   |
+
+**Probelauf** (4 Replikationen; Kalenderbeginn Montag 06:00, 3 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen und Pausen; Spannweite über die Replikationen):
+
+| Kennzahl                                          | Sollfall                    | Basisfall S-1               |
+| ------------------------------------------------- | --------------------------- | --------------------------- |
+| Ausbringung je Betriebsstunde / je Kalenderstunde | 46,5–47,4 / 43,6–44,4       | 40,2–41,0 / 37,7–38,4       |
+| Bandstillstand gesamt / davon Störung je Tag      | 4,9–6,4 % / 64–90 min       | 17,0–18,3 % / 57–76 min     |
+| Fehlteile außer Airbag LL                         | 0                           | 0                           |
+| Staplerauslastung (6 Stapler, verfügbare Zeit)    | 67–69 %                     | 58–61 %                     |
+| Nachschubzeit an die Linie, Mittel / Maximum      | 2,7–2,8 / 18–19 min         | 2,5–2,8 / 18–19 min         |
+| Ersatzaufträge nach Staplerausfall                | 0–1                         | 0–1                         |
+| LKW je Tag / Standzeit                            | 24 / 44–46 min              | 24 / 40–41 min              |
+| Lagerfüllgrad, Mittel                             | 73–74 %                     | 75 %                        |
+| Wartezeit vor belegten Segmenten, Summe je Tag    | 2,5–3,2 min                 | 2,1–2,8 min                 |
+| Auslastung Werker:innen / Kommissionierung / WE   | 85–86 % / 16 % / 20–23 %    | 73–75 % / 14 % / 20–23 %    |
+| Ausbringung je Personalstunde / Personalkosten    | 2,9–3,0 / 19,3–19,7 € je E. | 2,5–2,6 / 22,4–22,8 € je E. |
+
+Die Ausbringung je Betriebsstunde liegt im Sollfall bei 46,5–47,4 Einheiten und damit an der in Abschnitt 4 erwarteten störungsbedingten Grenze von ≈ 46,0 Einheiten/h. Die Pausen (6 × 15 min je Tag) senken die Ausbringung je Kalenderstunde um 6,25 %. Im Basisfall S-1 verstärken die Pausen den Engpass: Der Routenzug pausiert mit der Linie (A-09), die Wiederbeschaffungszeit des Airbag-Regelkreises verlängert sich, und der Fehlteilstillstand steigt gegenüber dem Lauf ohne Pausen. Die Maxima der Nachschubzeit entstehen, wenn eine Bestellung kurz vor einer Pause ausgelöst wird. Ein gestörter Stapler blockiert den 4 m breiten Ring nicht mehr, weil Nachfolger über die Gegenspur vorbeifahren (A-40). Die Kommissionierkraft ist schwach ausgelastet (Missionshebel, Abschnitt 6.5). Die formale Prüfung übernimmt der `sim-validator`.

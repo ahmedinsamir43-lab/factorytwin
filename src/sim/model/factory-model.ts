@@ -21,6 +21,7 @@ import {
   vehicleUtilization,
   type PauseKind,
 } from './breakdown';
+import { JisSupply } from './jis';
 import { ShiftController, type Staffing } from './shifts';
 import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
 import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
@@ -88,6 +89,15 @@ interface StationRt {
   readonly requiredWorkers: number;
   staffed: boolean;
   unstaffedInCycle: boolean;
+  /** JIS-Versorgung dieser Station und benötigte Sachnummer je Variante (US-208). */
+  readonly jis: JisSupply | undefined;
+  readonly jisNeed: ReadonlyMap<string, string>;
+  /** Notversorgung eingetroffen: Die nächste Bearbeitung entnimmt keine Sequenzposition. */
+  jisOverride: boolean;
+  jisEmergencyPending: boolean;
+  /** Bei Vertauschung zurückgelegtes Teil für die Folgeeinheit und die dadurch verwaiste Position. */
+  jisSpare: string | undefined;
+  jisOrphan: string | undefined;
 }
 
 interface LineRt {
@@ -106,6 +116,9 @@ interface LineRt {
   pausedAt: number;
   /** Fertige Einheiten seit Laufbeginn (ohne Reset in der Einschwingphase). */
   finishedTotal: number;
+  /** Perlenkette: freigegebene, noch nicht eingesteuerte Einheiten (US-208). */
+  readonly sequence: WorkUnit[];
+  lookahead: number;
   readonly wip: TimeWeighted;
   readonly leadTime: Tally;
   finished: number;
@@ -266,6 +279,9 @@ export class FactoryModel {
   /** Störungsmodelle aller Ressourcen nach Ressourcen-ID (US-205). */
   private readonly breakdowns = new Map<string, Breakdown>();
   private smShortages = 0;
+  /** JIS-Versorgungen und Zuordnung Sachnummer → Versorgung (US-208). */
+  private readonly jis: JisSupply[] = [];
+  private readonly jisByPart = new Map<string, JisSupply>();
   /** Kommissionierpool (US-211). */
   private readonly pickers: PickerRt[] = [];
   private readonly pickersBusy: TimeWeighted;
@@ -301,6 +317,17 @@ export class FactoryModel {
     this.endTime = scenario.experiment.warmUpS + scenario.experiment.runLengthS;
     this.warmUpDone = this.evalStart === 0;
     this.buildSlots();
+    for (const p of scenario.supply) {
+      if (p.kind !== 'jis') continue;
+      const j = new JisSupply(
+        p,
+        this.jis.length,
+        this.sim,
+        this.streams.stream(`jis/${String(this.jis.length)}`),
+      );
+      this.jis.push(j);
+      for (const pn of p.partNos) this.jisByPart.set(pn, j);
+    }
     scenario.lines.forEach((l, i) => this.lines.push(this.buildLine(l, i)));
     scenario.tuggerRoutes.forEach((r, i) => this.tuggers.push(this.buildTugger(r.id, i)));
     this.tuggers.forEach((t, i) => {
@@ -324,6 +351,15 @@ export class FactoryModel {
       },
       vehicleFailed: (agent, widthM) => {
         this.onVehicleFailed(agent, widthM);
+      },
+      jisDelivered: (supply, rack) => {
+        this.onJisDelivered(supply, rack);
+      },
+      jisTakeEmpty: (supply) => {
+        const j = this.jis[supply];
+        if (!j || j.emptyRacks === 0) return 0;
+        j.emptyRacks--;
+        return 1;
       },
       slot: (key) => this.slots.get(key),
       stockChanged: (key) => {
@@ -375,6 +411,7 @@ export class FactoryModel {
     this.sim.scheduleAt(this.endTime, { k: 'endOfRun' }, -20);
     // Kalenderzustand und Besetzung zu t = 0 vor dem ersten Takt anwenden (US-206, US-211).
     this.shifts.start();
+    this.seedSequences();
     // Karten vor dem ersten Takt anlegen: Danach öffnet ST-010 bereits einen Behälter, und die
     // Rechnung cards − volle LT ergäbe eine Karte zu viel (V-12).
     this.seedKanbanLoops();
@@ -456,6 +493,8 @@ export class FactoryModel {
     }
     const stations: StationRt[] = spec.stations.map((st, si) => {
       const needs = new Map<string, Requirement[]>();
+      const jisNeed = new Map<string, string>();
+      let jisOf: JisSupply | undefined;
       for (const v of s.products) {
         const agg = new Map<string, number>();
         for (const b of s.bom) {
@@ -465,6 +504,13 @@ export class FactoryModel {
         }
         const reqs: Requirement[] = [];
         for (const [partNo, qty] of agg) {
+          const jis = this.jisByPart.get(partNo);
+          if (jis) {
+            // JIS-Teil: Versorgung über die Sequenz, nicht über einen Bereitstellplatz (US-208).
+            jisNeed.set(v.id, partNo);
+            jisOf = jis;
+            continue;
+          }
           const objId = (pointsOfUse.get(st.id) ?? []).find((id) =>
             this.slots.has(slotKeyOf(id, partNo)),
           );
@@ -508,6 +554,12 @@ export class FactoryModel {
         requiredWorkers: st.requiredWorkers ?? 1,
         staffed: true,
         unstaffedInCycle: false,
+        jis: jisOf,
+        jisNeed,
+        jisOverride: false,
+        jisEmergencyPending: false,
+        jisSpare: undefined,
+        jisOrphan: undefined,
       };
       holder.st = rt;
       return rt;
@@ -546,6 +598,8 @@ export class FactoryModel {
       }),
       pausedAt: 0,
       finishedTotal: 0,
+      sequence: [],
+      lookahead: 0,
       wip: this.stats.register(new TimeWeighted(0, 0)),
       leadTime: this.stats.register(new Tally()),
       finished: 0,
@@ -687,6 +741,12 @@ export class FactoryModel {
       case 'calendarTick':
         this.shifts.onTick();
         break;
+      case 'jisArrival':
+        this.logistics.onJisArrival(ev.supply, ev.rack, this.jis[ev.supply]?.policy);
+        break;
+      case 'jisEmergency':
+        this.onJisEmergency(ev.line, ev.station);
+        break;
       case 'forkliftTaskDone':
         this.logistics.onTaskDone(ev.vehicle);
         break;
@@ -752,6 +812,23 @@ export class FactoryModel {
     this.logistics.resetForWarmUp();
     this.traffic.resetStats();
     this.shifts.onWarmUpEnd();
+    for (const j of this.jis) j.resetStats();
+    // Wie bei Fehlteilen (V-7): eine andauernde Notversorgung zählt im Auswertungszeitraum.
+    for (const l of this.lines) {
+      for (const st of l.stations) {
+        if (st.jis && st.jisEmergencyPending) {
+          st.jis.sequenceErrors++;
+          st.jis.emergencyDeliveries++;
+        }
+        if (
+          st.jis &&
+          !st.jisEmergencyPending &&
+          st.state === 'missingPart' &&
+          st.jis.peek() === undefined
+        )
+          st.jis.missingPositionEvents++;
+      }
+    }
     for (const bd of this.breakdowns.values()) bd.resetStats();
     // Fehlbestände, die in der Einschwingphase begannen und andauern, zählen im Auswertungszeitraum.
     this.smShortages = this.tuggers.reduce((a, t) => a + t.blockedCards.size, 0);
@@ -780,6 +857,125 @@ export class FactoryModel {
       }
     }
     return { id: this.nextUnitId++, variantId, released: this.sim.now };
+  }
+
+  /**
+   * Nächste Einheit aus der Perlenkette (US-208): Mit JIS an der Linie wird jede Einheit
+   * `lookahead` Takte vor dem Einsteuern freigegeben und löst dabei ihren Sequenzabruf aus.
+   */
+  private nextInSequence(line: LineRt): WorkUnit {
+    if (line.lookahead === 0) return this.newUnit(line);
+    const u = this.newUnit(line);
+    line.sequence.push(u);
+    for (const st of line.stations) {
+      const pn = st.jisNeed.get(u.variantId);
+      if (pn && st.jis) st.jis.callOff(pn);
+    }
+    return line.sequence.shift() ?? u;
+  }
+
+  /** Perlenkette zu Laufbeginn füllen; die zugehörigen Gestelle stehen bereit bzw. sind unterwegs. */
+  private seedSequences(): void {
+    this.lines.forEach((line) => {
+      const supplies = new Map<JisSupply, string[]>();
+      for (const st of line.stations) if (st.jis) supplies.set(st.jis, []);
+      if (supplies.size === 0 || line.spec.release.kind !== 'takt') return;
+      const lead = Math.max(...[...supplies.keys()].map((j) => j.policy.callOffLeadTimeS));
+      line.lookahead = Math.max(1, Math.ceil(lead / line.spec.taktTimeS));
+      for (let i = 0; i < line.lookahead; i++) {
+        const u = this.newUnit(line);
+        line.sequence.push(u);
+        for (const st of line.stations) {
+          const pn = st.jisNeed.get(u.variantId);
+          if (pn && st.jis) supplies.get(st.jis)?.push(pn);
+        }
+      }
+      for (const [jis, parts] of supplies) jis.seed(parts, line.spec.taktTimeS);
+    });
+  }
+
+  /**
+   * Sequenzprüfung vor Bearbeitungsbeginn (US-208): Fehlt die nächste Position, wartet die Station
+   * (fehlende Sequenzposition); passt die Variante nicht (Vertauschung), wird die Position entnommen
+   * und eine Notversorgung ausgelöst. Liefert `true`, wenn die Bearbeitung beginnen kann.
+   */
+  private takeJis(st: StationRt): boolean {
+    const need = st.unit ? st.jisNeed.get(st.unit.variantId) : undefined;
+    const jis = st.jis;
+    if (!need || !jis) return true;
+    if (st.jisOverride) {
+      st.jisOverride = false;
+      return true;
+    }
+    if (st.jisEmergencyPending) return false;
+    if (st.jisSpare === need) {
+      // Zurückgelegtes Teil aus der Vertauschung verwenden; die verwaiste Position geht zurück.
+      st.jisSpare = undefined;
+      if (st.jisOrphan !== undefined && jis.peek() === st.jisOrphan) jis.take();
+      st.jisOrphan = undefined;
+      return true;
+    }
+    const next = jis.peek();
+    const enterMissing = () => {
+      if (st.state !== 'missingPart') {
+        this.missingEvents.set(need, (this.missingEvents.get(need) ?? 0) + 1);
+        st.missingCount++;
+      }
+      st.missingParts = [need];
+      st.missingInCycle = true;
+      this.setStation(st, 'missingPart');
+    };
+    if (next === undefined) {
+      if (st.state !== 'missingPart') jis.missingPositionEvents++;
+      enterMissing();
+      return false;
+    }
+    jis.take();
+    if (next === need) return true;
+    jis.sequenceErrors++;
+    jis.emergencyDeliveries++;
+    st.jisEmergencyPending = true;
+    st.jisSpare = next;
+    st.jisOrphan = need;
+    enterMissing();
+    const ref = this.stationRef(st);
+    if (ref) {
+      this.sim.schedule(jis.emergencyDelay(), {
+        k: 'jisEmergency',
+        line: ref.line,
+        station: ref.station,
+      });
+    }
+    return false;
+  }
+
+  private stationRef(st: StationRt): { line: number; station: number } | undefined {
+    for (let li = 0; li < this.lines.length; li++) {
+      const si = this.lines[li]?.stations.indexOf(st) ?? -1;
+      if (si >= 0) return { line: li, station: si };
+    }
+    return undefined;
+  }
+
+  private onJisEmergency(li: number, si: number): void {
+    const st = this.lines[li]?.stations[si];
+    if (!st) return;
+    st.jisEmergencyPending = false;
+    st.jisOverride = true;
+    if (st.state === 'missingPart') this.startWork(li, si);
+  }
+
+  /** Gestell am Verbauort bereitgestellt: wartende Stationen erneut prüfen. */
+  private onJisDelivered(supply: number, rack: number): void {
+    const jis = this.jis[supply];
+    if (!jis) return;
+    jis.delivered(rack);
+    this.lines.forEach((l, li) => {
+      l.stations.forEach((st, si) => {
+        if (st.jis === jis && st.state === 'missingPart' && !st.jisEmergencyPending)
+          this.startWork(li, si);
+      });
+    });
   }
 
   private finishUnit(line: LineRt, unit: WorkUnit): void {
@@ -813,6 +1009,7 @@ export class FactoryModel {
       this.setStation(st, 'missingPart');
       return;
     }
+    if (!this.takeJis(st)) return;
     for (const r of reqs) this.withdraw(r.slot, r.qty);
     st.missingParts = [];
     this.setStation(st, 'working');
@@ -881,7 +1078,8 @@ export class FactoryModel {
     }
     const first = line.stations[0];
     if (first) {
-      first.unit = line.spec.release.kind === 'takt' ? this.newUnit(line) : line.queue.shift();
+      first.unit =
+        line.spec.release.kind === 'takt' ? this.nextInSequence(line) : line.queue.shift();
       if (first.unit) line.wip.add(now, 1);
     }
     line.stations.forEach((st, si) => {
@@ -1431,6 +1629,14 @@ export class FactoryModel {
     Object.assign(out, this.logistics.kpis(now, hours));
     Object.assign(out, this.traffic.kpis());
     Object.assign(out, this.shifts.kpis());
+    this.jis.forEach((j, i) => {
+      const p = i === 0 ? 'jis.' : `jis.${String(i)}.`;
+      out[`${p}racksDelivered`] = j.racksDelivered;
+      out[`${p}sequenceErrors`] = j.sequenceErrors;
+      out[`${p}missingPositionEvents`] = j.missingPositionEvents;
+      out[`${p}emergencyDeliveries`] = j.emergencyDeliveries;
+      out[`${p}positionsAtLine`] = j.positionsAtLine;
+    });
     this.tuggers.forEach((t, i) => {
       const p = i === 0 ? 'tugger.' : `tugger.${t.routeId}.`;
       const d = t.timer.durations(now);

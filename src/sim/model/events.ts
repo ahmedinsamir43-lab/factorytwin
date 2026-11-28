@@ -15,6 +15,8 @@ export type ModelEvent =
   | { readonly k: 'replacementDue'; readonly vehicle: number }
   | { readonly k: 'repaired'; readonly res: string }
   | { readonly k: 'calendarTick' }
+  | { readonly k: 'jisArrival'; readonly supply: number; readonly rack: number }
+  | { readonly k: 'jisEmergency'; readonly line: number; readonly station: number }
   | { readonly k: 'warmUpEnd' }
   | { readonly k: 'endOfRun' };
 
@@ -56,6 +58,8 @@ export function describeEvent(e: ModelEvent): { type: string; entityId: string }
                 ? e.agent
                 : 'res' in e
                   ? e.res
-                  : '-';
+                  : 'rack' in e
+                    ? `J${String(e.supply)}-${String(e.rack)}`
+                    : '-';
   return { type: e.k, entityId: entity };
 }

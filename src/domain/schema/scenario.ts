@@ -232,9 +232,32 @@ export const reorderPointPolicySchema = z.object({
   emptiesToId: id.optional(),
 });
 
+/**
+ * Just-in-Sequence vom Lieferanten (US-208): Abruf je eingesteuerter Einheit `callOffLeadTimeS` vor
+ * dem Verbau (Perlenkette), Gestell mit `slotsPerCarrier` Positionen, Anlieferung per LKW an das
+ * Dock, Stapler mit Linienvorrang zum Verbauort, Leergestell im Doppelspiel zurück zum Dock.
+ */
+export const jisPolicySchema = z.object({
+  kind: z.literal('jis'),
+  /** Varianten der Teilefamilie; ein Gestell enthält sie gemischt in Sequenz. */
+  partNos: z.array(z.string().min(1)).min(1),
+  /** GLT-Bereitstellfläche am Verbauort. */
+  pointOfUseId: id,
+  dockId: id,
+  callOffLeadTimeS: positive,
+  slotsPerCarrier: posInt,
+  /** Fertigung und Transport beim Lieferanten ab vollständigem Gestell bis zur Ankunft am Dock. */
+  supplierTransitS: distSchema,
+  /** Wahrscheinlichkeit je Position, mit der Nachbarposition vertauscht zu sein. */
+  swapProbability: z.number().min(0).max(1),
+  /** Notversorgung bei Fehlteil durch Vertauschung bis zum Eintreffen des richtigen Teils. */
+  emergencyS: distSchema,
+});
+
 export const supplyPolicySchema = z.discriminatedUnion('kind', [
   kanbanPolicySchema,
   reorderPointPolicySchema,
+  jisPolicySchema,
   /** Teil gilt als unbegrenzt verfügbar (Annahme, z. B. GLT-Teile in Demo v0). */
   z.object({ kind: z.literal('unlimited'), partNo: z.string().min(1), pointOfUseId: id }),
 ]);
@@ -420,6 +443,7 @@ export type LayoutObject = z.infer<typeof layoutObjectSchema>;
 export type TrafficWay = z.infer<typeof trafficWaySchema>;
 export type AssemblyLine = z.infer<typeof assemblyLineSchema>;
 export type SupplyPolicy = z.infer<typeof supplyPolicySchema>;
+export type JisPolicy = z.infer<typeof jisPolicySchema>;
 export type ReorderPointPolicy = z.infer<typeof reorderPointPolicySchema>;
 export type InboundWindow = z.infer<typeof inboundWindowSchema>;
 export type VehicleType = z.infer<typeof vehicleTypeSchema>;
@@ -553,8 +577,27 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
     }
   });
   s.supply.forEach((p, i) => {
-    if (!parts.has(p.partNo)) issue(['supply', i, 'partNo'], `unbekannte Sachnummer ${p.partNo}`);
     const pou = objects.get(p.pointOfUseId);
+    if (p.kind === 'jis') {
+      p.partNos.forEach((pn, j) => {
+        if (!parts.has(pn)) issue(['supply', i, 'partNos', j], `unbekannte Sachnummer ${pn}`);
+      });
+      if (pou?.type !== 'stagingArea')
+        issue(
+          ['supply', i, 'pointOfUseId'],
+          `Verbauort ${p.pointOfUseId} ist keine GLT-Bereitstellfläche`,
+        );
+      if (objects.get(p.dockId)?.type !== 'dock')
+        issue(['supply', i, 'dockId'], `${p.dockId} ist kein Dock`);
+      if (
+        !s.catalog.vehicleTypes.some(
+          (t) => t.kind === 'forklift' && s.fleet.some((v) => v.typeId === t.id),
+        )
+      )
+        issue(['supply', i], 'JIS-Anlieferung benötigt einen Stapler');
+      return;
+    }
+    if (!parts.has(p.partNo)) issue(['supply', i, 'partNo'], `unbekannte Sachnummer ${p.partNo}`);
     if (p.kind === 'kanban' && pou?.type !== 'lineRack')
       issue(['supply', i, 'pointOfUseId'], `Verbauort ${p.pointOfUseId} ist kein Linienregal`);
     if (p.kind === 'unlimited' && pou?.type !== 'lineRack' && pou?.type !== 'stagingArea')

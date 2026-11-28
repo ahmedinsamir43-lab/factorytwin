@@ -619,49 +619,27 @@
       },
       {
         "id": "JIS-010",
-        "name": "JIS-Bereitstellplatz Kabelsatz (Platzhalter bis US-208)",
+        "name": "JIS-Bereitstellplatz Kabelsatz",
         "type": "stagingArea",
         "stationId": "ST-010",
         "rect": {
           "x": 14,
-          "y": 38,
+          "y": 42,
           "w": 6,
           "h": 4
         },
         "rotation": 0,
-        "accessPoints": [],
-        "slots": [
+        "accessPoints": [
           {
-            "partNo": "81-2001",
-            "maxFullLT": 1,
-            "initialFullLT": 1
-          },
-          {
-            "partNo": "81-2002",
-            "maxFullLT": 1,
-            "initialFullLT": 1
-          },
-          {
-            "partNo": "81-2003",
-            "maxFullLT": 1,
-            "initialFullLT": 1
-          },
-          {
-            "partNo": "81-2004",
-            "maxFullLT": 1,
-            "initialFullLT": 1
-          },
-          {
-            "partNo": "81-2005",
-            "maxFullLT": 1,
-            "initialFullLT": 1
-          },
-          {
-            "partNo": "81-2006",
-            "maxFullLT": 1,
-            "initialFullLT": 1
+            "id": "AP-JIS-010",
+            "local": {
+              "x": 3,
+              "y": 4
+            },
+            "role": "both"
           }
-        ]
+        ],
+        "slots": []
       },
       {
         "id": "STO-1",
@@ -1856,36 +1834,6 @@
       "emptiesToId": "EMP-1"
     },
     {
-      "kind": "unlimited",
-      "partNo": "81-2001",
-      "pointOfUseId": "JIS-010"
-    },
-    {
-      "kind": "unlimited",
-      "partNo": "81-2002",
-      "pointOfUseId": "JIS-010"
-    },
-    {
-      "kind": "unlimited",
-      "partNo": "81-2003",
-      "pointOfUseId": "JIS-010"
-    },
-    {
-      "kind": "unlimited",
-      "partNo": "81-2004",
-      "pointOfUseId": "JIS-010"
-    },
-    {
-      "kind": "unlimited",
-      "partNo": "81-2005",
-      "pointOfUseId": "JIS-010"
-    },
-    {
-      "kind": "unlimited",
-      "partNo": "81-2006",
-      "pointOfUseId": "JIS-010"
-    },
-    {
       "kind": "kanban",
       "partNo": "07-0812",
       "pointOfUseId": "LR-020",
@@ -2135,6 +2083,27 @@
       "sourceId": "STO-1",
       "reorderPointLT": 5,
       "orderQtyLT": 12
+    },
+    {
+      "kind": "jis",
+      "partNos": ["81-2001", "81-2002", "81-2003", "81-2004", "81-2005", "81-2006"],
+      "pointOfUseId": "JIS-010",
+      "dockId": "DOCK-1",
+      "callOffLeadTimeS": 7800,
+      "slotsPerCarrier": 10,
+      "supplierTransitS": {
+        "kind": "triangular",
+        "min": 4800,
+        "mode": 5400,
+        "max": 6600
+      },
+      "swapProbability": 0.0005,
+      "emergencyS": {
+        "kind": "triangular",
+        "min": 600,
+        "mode": 1200,
+        "max": 2400
+      }
     }
   ],
   "fleet": [

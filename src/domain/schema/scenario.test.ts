@@ -110,10 +110,9 @@ describe('Szenario-Schema', () => {
 describe('GLT-Bereitstellflächen', () => {
   it('nehmen nur unbegrenzt verfügbare Teile auf, Kanban erfordert ein Linienregal', () => {
     const s = demo();
-    const glt = s.supply.find((p) => p.kind === 'unlimited');
+    s.supply.push({ kind: 'unlimited', partNo: '81-2001', pointOfUseId: 'SM-1' });
     const k = s.supply.find((p) => p.kind === 'kanban');
-    if (!glt || k?.kind !== 'kanban') throw new Error('Demo unvollständig');
-    glt.pointOfUseId = 'SM-1';
+    if (k?.kind !== 'kanban') throw new Error('Demo unvollständig');
     k.pointOfUseId = 'BF-010';
     const issues = issuesOf(s).join('\n');
     expect(issues).toMatch(/weder Linienregal noch GLT-Bereitstellfläche/);
@@ -133,5 +132,20 @@ describe('GLT-Bereitstellflächen', () => {
       if (o.type === 'lineRack') for (const sl of o.slots) expect(glt.has(sl.partNo)).toBe(false);
       if (o.type === 'stagingArea') for (const sl of o.slots) expect(glt.has(sl.partNo)).toBe(true);
     }
+  });
+
+  describe('JIS-Versorgung (US-208)', () => {
+    it('prüft Sachnummern, Verbauort, Dock und Stapler', () => {
+      const s = demo();
+      const j = s.supply.find((p) => p.kind === 'jis');
+      if (j?.kind !== 'jis') throw new Error('Demo ohne JIS');
+      j.partNos = [...j.partNos, '99-0000'];
+      j.pointOfUseId = 'LR-010';
+      j.dockId = 'STO-1';
+      const issues = issuesOf(s).join('\n');
+      expect(issues).toMatch(/unbekannte Sachnummer 99-0000/);
+      expect(issues).toMatch(/LR-010 ist keine GLT-Bereitstellfläche/);
+      expect(issues).toMatch(/STO-1 ist kein Dock/);
+    });
   });
 });

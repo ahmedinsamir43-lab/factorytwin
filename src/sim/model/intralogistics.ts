@@ -2,6 +2,7 @@ import type { WayGraph } from '../../domain/layout/way-graph';
 import type { Dist } from '../../domain/schema/dist';
 import type {
   InboundWindow,
+  JisPolicy,
   ReorderPointPolicy,
   Scenario,
   VehicleType,
@@ -43,6 +44,10 @@ export interface LogisticsHost {
   registerBreakdown(res: string, bd: Breakdown): void;
   /** Ein Fahrzeug ist ausgefallen: Wegsegment nach Bergezeit freigeben (A-40). */
   vehicleFailed(agent: string, widthM: number): void;
+  /** JIS-Gestell am Verbauort abgestellt (US-208). */
+  jisDelivered(supply: number, rack: number): void;
+  /** Leergestell am Verbauort aufnehmen; liefert die Anzahl (0 oder 1). */
+  jisTakeEmpty(supply: number): number;
   slot(key: string): SlotState | undefined;
   /** Nach jeder Bestandsänderung eines Platzes (Statistik, wartende Stationen, Kommissionierung). */
   stockChanged(key: string): void;
@@ -109,7 +114,9 @@ interface StorageRt {
 interface Order {
   readonly id: number;
   /** replenish: Nachschub; unload: Einlagerung aus der WE-Zone; truckUnload: Entladung am Tor. */
-  readonly kind: 'replenish' | 'unload' | 'truckUnload';
+  readonly kind: 'replenish' | 'unload' | 'truckUnload' | 'jisRack';
+  /** JIS-Gestell (US-208): Versorgung und Gestell-ID. */
+  readonly jis?: { readonly supply: number; readonly rack: number };
   readonly fromAp: string;
   readonly toAp: string;
   readonly targetKey: string;
@@ -197,6 +204,7 @@ export class Intralogistics {
   private paused: PauseKind | undefined;
   private trucksSkipped = 0;
   private replacements = 0;
+  private jisArrived = 0;
   /** Ausgelagerte Ladungsträger je Lagerplatz seit dem letzten Abruf. */
   private readonly consumedSinceCallOff = new Map<string, number>();
   /** LE in der WE-Bereitstellzone (alle Tore). */
@@ -598,6 +606,7 @@ export class Intralogistics {
   }
 
   private orderClass(order: Order): number {
+    if (order.kind === 'jisRack') return 0;
     if (order.kind !== 'replenish') return 2;
     const target = order.targetKey.slice(0, order.targetKey.indexOf('/'));
     return this.storages.has(target) ||
@@ -811,6 +820,7 @@ export class Intralogistics {
         if (order.kind === 'replenish' && this.orderClass(order) === 0)
           this.lineLeadTime.add(now - order.created);
         this.host.stockChanged(order.targetKey);
+        if (order.jis) this.host.jisDelivered(order.jis.supply, order.jis.rack);
         if (order.storageId) {
           const st = this.storages.get(order.storageId);
           if (st) st.inbound = Math.max(0, st.inbound - 1);
@@ -855,7 +865,11 @@ export class Intralogistics {
       }
       case 'pickEmpty': {
         const slot = this.host.slot(order.targetKey);
-        const n = slot ? takeEmpties(slot, f.type.capacity.amount) : 0;
+        const n = order.jis
+          ? this.host.jisTakeEmpty(order.jis.supply)
+          : slot
+            ? takeEmpties(slot, f.type.capacity.amount)
+            : 0;
         if (n > 0 && order.emptiesAp) {
           f.carryingEmpty = n;
           duration = this.dur(f, f.type.loadTimePerLtS);
@@ -968,6 +982,27 @@ export class Intralogistics {
     this.enqueue({ ...order, superseded: false, id: this.nextOrderId++, qtyLT: f.carrying });
   }
 
+  /**
+   * JIS-Gestell am Dock eingetroffen (US-208, A-47): Transportauftrag mit Linienvorrang zur
+   * Bereitstellfläche; das Leergestell geht im Doppelspiel zum Dock zurück.
+   */
+  onJisArrival(supply: number, rack: number, policy: JisPolicy | undefined): void {
+    if (!policy) return;
+    this.jisArrived++;
+    const dockAp = this.forkliftAp(policy.dockId);
+    this.enqueue({
+      id: this.nextOrderId++,
+      kind: 'jisRack',
+      fromAp: dockAp,
+      toAp: this.forkliftAp(policy.pointOfUseId),
+      targetKey: '',
+      qtyLT: 1,
+      created: this.host.sim.now,
+      emptiesAp: dockAp,
+      jis: { supply, rack },
+    });
+  }
+
   /** Belegte Staplerzeit (s) seit dem letzten Statistik-Reset. */
   busyTotal(now: number): number {
     let busy = 0;
@@ -985,6 +1020,7 @@ export class Intralogistics {
     this.backorders = 0;
     this.trucksSkipped = 0;
     this.replacements = 0;
+    this.jisArrived = 0;
     this.trucksArrived = 0;
     this.emptiesDelivered = 0;
     this.edgePasses.clear();
@@ -1010,6 +1046,7 @@ export class Intralogistics {
       'forklift.utilization': vehicleUtilization(all),
       'inbound.trucksSkipped': this.trucksSkipped,
       'forklift.replacementOrders': this.replacements,
+      'jis.racksArrived': this.jisArrived,
       'forklift.ordersPerH': hours > 0 ? this.ordersDone / hours : 0,
       'forklift.orderLeadTimeMeanMin': this.orderLeadTime.mean / 60,
       'forklift.lineLeadTimeMeanMin': this.lineLeadTime.mean / 60,

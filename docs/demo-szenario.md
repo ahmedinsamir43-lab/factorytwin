@@ -165,13 +165,14 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
 
 ### 6.3 Stapler (GLT; umgesetzt in v1, Abschnitt 11)
 
-| Transportart                                                                                                                 | Menge      | Zeit je Spiel       | Stapler-Äquivalente |
-| ---------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------- | ------------------- |
-| Linienversorgung ohne JIS (Querträger, Instrumententafel, Klimagerät, Lenksäule, Handschuhkasten; Kabelsatz noch unbegrenzt) | ≈ 28 GLT/h | Doppelspiel ≈ 260 s | ≈ 2,0               |
-| Wareneingang: Entladung in die WE-Zone (1 Stapler je Tor)                                                                    | ≈ 30 LE/h  | ≈ 65 s              | ≈ 0,5               |
-| Einlagerung WE-Zone → Lager                                                                                                  | ≈ 30 LE/h  | ≈ 175 s             | ≈ 1,5               |
-| Supermarkt-Nachschub (KLT-Paletten)                                                                                          | ≈ 1,6 LE/h | ≈ 151 s             | ≈ 0,07              |
-| **Summe**                                                                                                                    |            |                     | **≈ 4,1**           |
+| Transportart                                                                                      | Menge            | Zeit je Spiel       | Stapler-Äquivalente |
+| ------------------------------------------------------------------------------------------------- | ---------------- | ------------------- | ------------------- |
+| Linienversorgung ohne JIS (Querträger, Instrumententafel, Klimagerät, Lenksäule, Handschuhkasten) | ≈ 28 GLT/h       | Doppelspiel ≈ 260 s | ≈ 2,0               |
+| Wareneingang: Entladung in die WE-Zone (1 Stapler je Tor)                                         | ≈ 30 LE/h        | ≈ 65 s              | ≈ 0,5               |
+| Einlagerung WE-Zone → Lager                                                                       | ≈ 30 LE/h        | ≈ 175 s             | ≈ 1,5               |
+| Supermarkt-Nachschub (KLT-Paletten)                                                               | ≈ 1,6 LE/h       | ≈ 151 s             | ≈ 0,07              |
+| JIS-Gestelle Kabelsatz Dock → JIS-010, Leergestell zurück (Doppelspiel)                           | ≈ 4,5 Gestelle/h | ≈ 200 s             | ≈ 0,25              |
+| **Summe**                                                                                         |                  |                     | **≈ 4,35**          |
 
 **Spielzeiten (Annahmen, Nachrechnung des `logistik-reviewer`, zweiter Durchlauf):**
 
@@ -292,7 +293,7 @@ Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen 
 | Abruf (A-31)           | Abruf nach Verbrauch (`callOff: consumption`): je LKW die Auslagerungen seit dem letzten Abruf je Sachnummer, aufgerundet auf volle LE; die `load`-Listen der Zeitfenster dienen nur noch als Planwert. Außerhalb der Schichten fährt kein LKW (A-44)                                             | Annahme                                   |
 | Schichtmodell (US-206) | Früh 06–14, Spät 14–22, Nacht 22–06 Uhr an Mo–Fr; je Schicht 2 × 15 min Pause; t = 0 entspricht Montag 06:00 (A-08, A-09)                                                                                                                                                                         | Annahme                                   |
 | Personal (US-211)      | je Schicht 7 Werker:innen, 1 Routenzugfahrer:in, 6 Staplerfahrer:innen, 1 Kommissionierkraft, 1 Person Wareneingang; Kostensätze 60 / 48 / 45 €/h, Zuschläge Nacht 25 %, Sa 25 %, So 50 % (A-42, A-43)                                                                                            | Annahme                                   |
-| Kabelsatz              | weiterhin JIS-Platzhalter, unbegrenzt bis US-208                                                                                                                                                                                                                                                  | Annahme                                   |
+| Kabelsatz (US-208)     | JIS vom Lieferanten: Abruf 130 min vor Verbau, Gestell mit 10 Positionen, Transfer Dreieck(80; 90; 110) min bis zum Dock, Stapler mit Linienvorrang zu `JIS-010` (jetzt an F-S angebunden), Vertauschungsquote 0,5 ‰, Notversorgung Dreieck(10; 20; 40) min (A-47)                                | Annahme                                   |
 
 **Probelauf** (4 Replikationen; Kalenderbeginn Montag 06:00, 3 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen und Pausen; Spannweite über die Replikationen):
 

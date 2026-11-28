@@ -69,7 +69,7 @@ describe('Störungen im Fabrikmodell (US-205)', () => {
       const vt = c.catalog.vehicleTypes.find((t) => t.kind === 'forklift');
       if (vt)
         vt.failure = {
-          mtbfS: { kind: 'exponential', mean: 3 * 3600 },
+          mtbfS: { kind: 'exponential', mean: 3600 },
           mttrS: { kind: 'const', value: 3600 },
         };
       return c;
@@ -90,13 +90,19 @@ describe('Störungen im Fabrikmodell (US-205)', () => {
         w.allowedVehicleKinds.includes('forklift') ? { ...w, widthM: 3 } : w,
       );
       s.control = { ...s.control, recoveryS: { kind: 'const', value: 600 } };
-      const r = run(s);
-      const wide = run(frequentForkliftFailures(demo));
-      expect(r.kpis['traffic.waitTotalMin'] ?? 0).toBeGreaterThan(
-        wide.kpis['traffic.waitTotalMin'] ?? 0,
-      );
-      // je Ausfall höchstens Bergezeit (10 min) je wartendem Fahrzeug, nie die volle MTTR
-      expect(r.kpis['traffic.waitMeanS'] ?? 9999).toBeLessThan(600);
+      const wideS = frequentForkliftFailures(demo);
+      let narrow = 0;
+      let wide = 0;
+      let maxMean = 0;
+      for (const rep of [0, 1, 2]) {
+        const r = run(s, rep);
+        narrow += r.kpis['traffic.waitTotalMin'] ?? 0;
+        wide += run(wideS, rep).kpis['traffic.waitTotalMin'] ?? 0;
+        maxMean = Math.max(maxMean, r.kpis['traffic.waitMeanS'] ?? 0);
+      }
+      expect(narrow).toBeGreaterThan(wide);
+      // je Ausfall höchstens Bergezeit (10 min) je wartendem Fahrzeug, nie die volle MTTR (60 min)
+      expect(maxMean).toBeLessThan(600);
     });
   });
 });

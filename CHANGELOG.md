@@ -28,6 +28,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   Gehwege) mit Ist- und Sollbreite in der Meldung; Erreichbarkeitsprüfung je Fahrzeugart für Routenzughaltestellen,
   Bestellpunktverfahren und Wareneingang (A-20, A-46).
 
+- US-208: JIS-Anlieferung des Kabelsatzes vom Lieferanten mit Perlenkette, Sequenzgestellen, Vertauschungsfehlern,
+  Notversorgung, Staplertransport mit Linienvorrang und Leergestell im Doppelspiel (A-47).
+
 ### Geändert
 
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone

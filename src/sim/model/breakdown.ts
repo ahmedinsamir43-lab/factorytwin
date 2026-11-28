@@ -164,9 +164,10 @@ export class Breakdown {
     if (this.pause === kind) return;
     const wasHeld = this.held;
     this.pause = kind;
-    if (!wasHeld && this.held) this.suspendTask();
+    const isHeld = this.down || kind !== undefined;
+    if (!wasHeld && isHeld) this.suspendTask();
     this.hooks.onStatus();
-    if (wasHeld && !this.held) this.resumeTask();
+    if (wasHeld && !isHeld) this.resumeTask();
     this.sync();
   }
 

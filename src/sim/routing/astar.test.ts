@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { buildWayGraph } from '../../domain/layout/way-graph';
 import type { TrafficWay } from '../../domain/schema/scenario';
 import { astar, replanDrives } from './astar';
-import { RouteTable } from './shortest-path';
 import { TrafficControl } from './traffic';
 
 const way = (
@@ -45,12 +44,10 @@ const length = (path: readonly number[]) =>
   path.reduce((a, e) => a + (graph.edges[e]?.lengthM ?? 0), 0);
 
 describe('A* mit Manhattan-Heuristik (US-213)', () => {
-  it('findet den kürzesten Weg (gleiche Länge wie Dijkstra)', () => {
+  it('findet den kürzesten Weg', () => {
     const p = astar(graph, node(0, 0), node(40, 20), 'forklift');
     expect(p).toBeDefined();
     expect(length(p ?? [])).toBe(60);
-    const rt = new RouteTable(graph, 'forklift');
-    void rt;
   });
 
   it('umgeht eine gesperrte Kante', () => {
@@ -85,7 +82,7 @@ describe('A* mit Manhattan-Heuristik (US-213)', () => {
     const ok = replanDrives(
       plan,
       (s) => (s.kind === 'drive' ? s.edge : undefined),
-      (edge) => ({ kind: 'drive', edge }),
+      (edge) => ({ kind: 'drive' as const, edge }),
       graph,
       'forklift',
       direct[0] ?? -1,

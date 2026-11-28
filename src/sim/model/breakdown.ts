@@ -215,3 +215,20 @@ export function resumeMotion(v: MovingResource, now: number, restS: number | und
   v.motion = { x0: v.position.x, y0: v.position.y, x1: end.x, y1: end.y, t0: now, t1: now + restS };
   v.position = { ...end };
 }
+
+/** Zustände ohne Verfügbarkeit: Pause, schichtfreie Zeit, ohne Fahrer:in (US-206, US-211). */
+const UNAVAILABLE = new Set<string>(['break', 'offShift', 'unstaffed']);
+
+/** Belegte Zeit eines Fahrzeugs: alle Zustände außer Leerlauf und Nichtverfügbarkeit. */
+export function vehicleBusy(d: ReadonlyMap<string, number>): number {
+  let busy = 0;
+  for (const [k, v] of d) if (k !== 'idle' && !UNAVAILABLE.has(k)) busy += v;
+  return busy;
+}
+
+/** Auslastung bezogen auf die verfügbare Zeit (ohne Pause, schichtfreie Zeit, unbesetzt; A-11). */
+export function vehicleUtilization(d: ReadonlyMap<string, number>): number {
+  let avail = 0;
+  for (const [k, v] of d) if (!UNAVAILABLE.has(k)) avail += v;
+  return avail > 0 ? vehicleBusy(d) / avail : 0;
+}

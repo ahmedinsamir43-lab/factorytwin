@@ -12,7 +12,14 @@ import type { Simulator } from '../core/simulator';
 import { StateTimer, type StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
 import type { TrafficControl } from '../routing/traffic';
-import { Breakdown, freezeMotion, resumeMotion } from './breakdown';
+import {
+  Breakdown,
+  freezeMotion,
+  resumeMotion,
+  vehicleBusy,
+  vehicleUtilization,
+  type PauseKind,
+} from './breakdown';
 import type { ModelEvent, Motion, VehicleState } from './events';
 import { dispatchFull, receiveFull, takeEmpties, type SlotState } from './material';
 
@@ -65,6 +72,8 @@ interface Truck {
     readonly units: number;
     readonly containersPerUnit: number;
   }[];
+  /** Torzuschlag dieses LKW (beim Andocken gezogen). */
+  overheadS: number;
   /** Noch nicht entladene Ladeeinheiten. */
   readonly pending: { readonly partNo: string; readonly containers: number }[];
 }
@@ -141,6 +150,8 @@ interface ForkliftRt {
   /** Am Tor entladene LE, die nach Abschluss des Schritts in die WE-Zone übergeht. */
   unloaded: UnloadedLE | undefined;
   readonly bd: Breakdown;
+  /** Fahrer:in zugeordnet (US-211). */
+  staffed: boolean;
   frozenEnd: { x: number; y: number } | undefined;
 }
 
@@ -168,6 +179,17 @@ export class Intralogistics {
   private readonly callOffConsumption: boolean;
   /** Teillieferungen mit Rückstandsauftrag (V-11). */
   private backorders = 0;
+  /** Wareneingangspersonal als Pool (US-211); ohne Besetzungsregel je Tor eine Kraft. */
+  private readonly receivers: {
+    readonly index: number;
+    readonly bd: Breakdown;
+    truck: number | undefined;
+    staffed: boolean;
+  }[] = [];
+  private readonly receiveQueue: Truck[] = [];
+  private readonly receiversBusy: TimeWeighted;
+  private paused: PauseKind | undefined;
+  private trucksSkipped = 0;
   /** Ausgelagerte Ladungsträger je Lagerplatz seit dem letzten Abruf. */
   private readonly consumedSinceCallOff = new Map<string, number>();
   /** LE in der WE-Bereitstellzone (alle Tore). */
@@ -195,6 +217,7 @@ export class Intralogistics {
     this.truckDwell = host.stats.register(new Tally());
     this.staging = host.stats.register(new TimeWeighted(0));
     this.lineLeadTime = host.stats.register(new Tally());
+    this.receiversBusy = host.stats.register(new TimeWeighted(0));
     const objects = new Map(s.layout.objects.map((o) => [o.id, o]));
     const ap = (id: string): string => {
       const a = objects.get(id)?.accessPoints[0]?.id;
@@ -246,6 +269,7 @@ export class Intralogistics {
         distanceEmptyM: 0,
         unloaded: undefined,
         bd,
+        staffed: true,
         frozenEnd: undefined,
       });
     });
@@ -309,6 +333,8 @@ export class Intralogistics {
       }
     }
     for (const id of this.storages.keys()) this.updateFill(id);
+    const doors = [...this.docks.values()].reduce((a, d) => a + d.doors, 0);
+    this.ensureReceivers(doors);
     (s.inbound?.windows ?? []).forEach((w, i) => {
       this.windowRng.push(host.streams.stream(`inbound/${w.id}`));
       this.windowCount.push(0);
@@ -409,6 +435,12 @@ export class Intralogistics {
     const w = this.host.scenario.inbound?.windows[wi];
     if (!w) return;
     this.scheduleTruck(wi);
+    // Außerhalb der Schichten fährt der Shuttle nicht; der Verbrauch wird mit dem nächsten Abruf
+    // geliefert (A-44).
+    if (this.paused === 'offShift') {
+      this.trucksSkipped++;
+      return;
+    }
     this.trucksArrived++;
     const load = this.callOffConsumption ? this.callOff(w) : w.load;
     const units = load.reduce((a, l) => a + l.units, 0);
@@ -419,6 +451,7 @@ export class Intralogistics {
       docked: undefined,
       unitsLeft: units,
       load,
+      overheadS: 0,
       pending: [],
     };
     this.trucks.set(truck.id, truck);
@@ -441,13 +474,33 @@ export class Intralogistics {
         truck.pending.push({ partNo: l.partNo, containers: l.containersPerUnit });
       }
     }
-    // Torzuschlag (Andocken, Papiere, Öffnen) vor Entladebeginn; das Tor bleibt belegt.
+    // Torzuschlag (Andocken, Papiere, Öffnen) vor Entladebeginn durch das Wareneingangspersonal;
+    // das Tor bleibt belegt (A-35, US-211).
     const rng = this.windowRng[truck.window];
-    const overhead = rng ? Math.max(0, sample(dock.overhead, rng)) : 0;
-    this.host.sim.schedule(overhead, { k: 'truckReady', truck: truck.id });
+    truck.overheadS = rng ? Math.max(0, sample(dock.overhead, rng)) : 0;
+    this.receiveQueue.push(truck);
+    this.startReceiving();
   }
 
-  onTruckReady(id: number): void {
+  /** Freie, besetzte Wareneingangskräfte übernehmen wartende LKW in Ankunftsreihenfolge. */
+  private startReceiving(): void {
+    for (const r of this.receivers) {
+      if (r.truck !== undefined || !r.staffed) continue;
+      const truck = this.receiveQueue.shift();
+      if (!truck) return;
+      r.truck = truck.id;
+      this.receiversBusy.add(this.host.sim.now, 1);
+      r.bd.task(truck.overheadS, { k: 'truckReady', truck: truck.id, receiver: r.index });
+    }
+  }
+
+  onTruckReady(id: number, receiver: number): void {
+    const r = this.receivers[receiver];
+    if (r?.truck === id) {
+      r.truck = undefined;
+      this.receiversBusy.add(this.host.sim.now, -1);
+    }
+    this.startReceiving();
     const truck = this.trucks.get(id);
     const w = truck ? this.host.scenario.inbound?.windows[truck.window] : undefined;
     const dock = w ? this.docks.get(w.dockId) : undefined;
@@ -560,7 +613,7 @@ export class Intralogistics {
     const routes = this.routes;
     if (!routes) return;
     for (;;) {
-      const idle = this.forklifts.filter((f) => !f.order);
+      const idle = this.forklifts.filter((f) => !f.order && f.staffed);
       if (idle.length === 0) return;
       let oi = -1;
       let bestPrio = Number.POSITIVE_INFINITY;
@@ -652,7 +705,7 @@ export class Intralogistics {
     if (!step || !order) {
       f.order = undefined;
       f.bd.setOperating(false);
-      this.setState(f, 'idle');
+      this.setState(f, f.staffed ? 'idle' : 'unstaffed');
       this.dispatch();
       return;
     }
@@ -788,9 +841,76 @@ export class Intralogistics {
 
   // ------------------------------------------------------------ Kennzahlen
 
+  private ensureReceivers(n: number): void {
+    while (this.receivers.length < n) {
+      const index = this.receivers.length;
+      this.receivers.push({
+        index,
+        truck: undefined,
+        staffed: true,
+        bd: new Breakdown(
+          this.host.sim,
+          undefined,
+          this.host.streams.stream(`receiving/${String(index)}`),
+          `R${String(index)}`,
+          { onStatus: () => undefined },
+        ),
+      });
+      const r = this.receivers[index];
+      if (r && this.paused) r.bd.setPause(this.paused);
+    }
+  }
+
+  /** Pause bzw. schichtfreie Zeit für Stapler und Wareneingang (US-206, A-09). */
+  setPause(kind: PauseKind | undefined): void {
+    this.paused = kind;
+    for (const f of this.forklifts) f.bd.setPause(kind);
+    for (const r of this.receivers) r.bd.setPause(kind);
+    if (!kind) {
+      this.dispatch();
+      this.startReceiving();
+    }
+  }
+
+  /**
+   * Kopfzahlen anwenden (US-211, A-14): Staplerfahrer:innen nach Priorität; ein Stapler ohne
+   * Fahrer:in beendet seinen laufenden Auftrag und nimmt dann keinen neuen an.
+   */
+  setStaffing(
+    forkliftDrivers: number | undefined,
+    receiving: number | undefined,
+    prio: (vehicleId: string) => number,
+  ): void {
+    const sorted = [...this.forklifts].sort((a, b) => prio(a.id) - prio(b.id));
+    let n = forkliftDrivers ?? Number.POSITIVE_INFINITY;
+    for (const f of sorted) {
+      f.staffed = !f.type.requiresDriver || n-- > 0;
+      if (!f.order) this.setState(f, f.staffed ? 'idle' : 'unstaffed');
+    }
+    if (receiving !== undefined) this.ensureReceivers(receiving);
+    this.receivers.forEach((r, i) => {
+      r.staffed = receiving === undefined || i < receiving;
+    });
+    this.dispatch();
+    this.startReceiving();
+  }
+
+  /** Belegte Staplerzeit (s) seit dem letzten Statistik-Reset. */
+  busyTotal(now: number): number {
+    let busy = 0;
+    for (const f of this.forklifts) busy += vehicleBusy(f.timer.durations(now));
+    return busy;
+  }
+
+  /** Belegte Zeit des Wareneingangspersonals (s) seit dem letzten Statistik-Reset. */
+  receivingBusy(now: number): number {
+    return this.receiversBusy.integral(now);
+  }
+
   resetForWarmUp(): void {
     this.ordersDone = 0;
     this.backorders = 0;
+    this.trucksSkipped = 0;
     this.trucksArrived = 0;
     this.emptiesDelivered = 0;
     this.edgePasses.clear();
@@ -806,18 +926,15 @@ export class Intralogistics {
 
   kpis(now: number, hours: number): Record<string, number> {
     if (!this.hasForklifts) return {};
-    let busy = 0;
-    let total = 0;
+    const all = new Map<string, number>();
     let dist = 0;
     for (const f of this.forklifts) {
-      const d = f.timer.durations(now);
-      const t = [...d.values()].reduce((a, b) => a + b, 0);
-      total += t;
-      busy += t - (d.get('idle') ?? 0);
+      for (const [k, v] of f.timer.durations(now)) all.set(k, (all.get(k) ?? 0) + v);
       dist += f.distanceLoadedM + f.distanceEmptyM;
     }
     return {
-      'forklift.utilization': total > 0 ? busy / total : 0,
+      'forklift.utilization': vehicleUtilization(all),
+      'inbound.trucksSkipped': this.trucksSkipped,
       'forklift.ordersPerH': hours > 0 ? this.ordersDone / hours : 0,
       'forklift.orderLeadTimeMeanMin': this.orderLeadTime.mean / 60,
       'forklift.lineLeadTimeMeanMin': this.lineLeadTime.mean / 60,
@@ -859,7 +976,7 @@ export class Intralogistics {
   snapshots(): ForkliftSnapshot[] {
     return this.forklifts.map((f) => ({
       id: f.id,
-      state: f.state,
+      state: f.bd.display(f.state),
       x: f.position.x,
       y: f.position.y,
       motion: f.motion,

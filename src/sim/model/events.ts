@@ -5,13 +5,14 @@ export type ModelEvent =
   | { readonly k: 'processEnd'; readonly line: number; readonly station: number }
   | { readonly k: 'tuggerDeparture'; readonly route: number }
   | { readonly k: 'tuggerTaskDone'; readonly route: number }
-  | { readonly k: 'pickDone'; readonly route: number }
+  | { readonly k: 'pickDone'; readonly route: number; readonly picker: number }
   | { readonly k: 'forkliftTaskDone'; readonly vehicle: number }
   | { readonly k: 'truckArrival'; readonly window: number }
-  | { readonly k: 'truckReady'; readonly truck: number }
+  | { readonly k: 'truckReady'; readonly truck: number; readonly receiver: number }
   | { readonly k: 'trafficGrant'; readonly agent: string }
   | { readonly k: 'breakdown'; readonly res: string }
   | { readonly k: 'repaired'; readonly res: string }
+  | { readonly k: 'calendarTick' }
   | { readonly k: 'warmUpEnd' }
   | { readonly k: 'endOfRun' };
 

@@ -7,7 +7,21 @@ import { Simulator } from '../core/simulator';
 import { StateTimer, StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
 import { TrafficControl, type DeadlockRecord } from '../routing/traffic';
-import { Breakdown, freezeMotion, resumeMotion } from './breakdown';
+import {
+  compileCalendar,
+  headcount,
+  roleModelled,
+  type PersonnelRoleId,
+} from '../../domain/calendar/calendar';
+import {
+  Breakdown,
+  freezeMotion,
+  resumeMotion,
+  vehicleBusy,
+  vehicleUtilization,
+  type PauseKind,
+} from './breakdown';
+import { ShiftController, type Staffing } from './shifts';
 import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
 import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
 import {
@@ -70,6 +84,10 @@ interface StationRt {
   /** Störungsmodell (US-205). */
   readonly bd: Breakdown;
   failedInCycle: boolean;
+  /** Werker:innen je Schicht (US-211). */
+  readonly requiredWorkers: number;
+  staffed: boolean;
+  unstaffedInCycle: boolean;
 }
 
 interface LineRt {
@@ -82,7 +100,12 @@ interface LineRt {
   readonly arrivalRng: Xoshiro128ss;
   due: number;
   stoppedSince: number | undefined;
-  readonly lineTimer: StateTimer<'running' | 'stopped'>;
+  readonly lineTimer: StateTimer<'running' | 'stopped' | 'paused'>;
+  /** Pausierbarer Takt- bzw. Ankunftsgeber der Linie (US-206). */
+  readonly ctl: Breakdown;
+  pausedAt: number;
+  /** Fertige Einheiten seit Laufbeginn (ohne Reset in der Einschwingphase). */
+  finishedTotal: number;
   readonly wip: TimeWeighted;
   readonly leadTime: Tally;
   finished: number;
@@ -104,6 +127,13 @@ type TourStep =
   | { readonly kind: 'stop'; readonly ap: string }
   | { readonly kind: 'unloadAtStation' };
 
+interface PickerRt {
+  readonly index: number;
+  readonly bd: Breakdown;
+  job: { readonly ri: number; readonly card: Card } | undefined;
+  staffed: boolean;
+}
+
 interface TuggerRt {
   readonly routeId: string;
   readonly vehicleId: string;
@@ -119,10 +149,8 @@ interface TuggerRt {
   readonly mailbox: Map<string, Card[]>;
   /** Vom Fahrer eingesammelte, noch nicht kommissionierte Karten. */
   readonly pickQueue: Card[];
-  picking: boolean;
   /** Karten, deren Supermarktfach leer war (Fehlbestand); sie werden nach Nachschub nachgeholt. */
   readonly blockedCards: Set<Card>;
-  currentPick: Card | undefined;
   /** Kommissionierte volle Ladungsträger am Bahnhof. */
   readonly prepared: Card[];
   /** Volle Ladungsträger an Bord. */
@@ -146,6 +174,8 @@ interface TuggerRt {
   readonly loadFactor: Tally;
   readonly edgePasses: Map<number, number>;
   readonly bd: Breakdown;
+  /** Fahrer:in zugeordnet (US-211). */
+  staffed: boolean;
   frozenEnd: { x: number; y: number } | undefined;
 }
 
@@ -235,6 +265,10 @@ export class FactoryModel {
   /** Störungsmodelle aller Ressourcen nach Ressourcen-ID (US-205). */
   private readonly breakdowns = new Map<string, Breakdown>();
   private smShortages = 0;
+  /** Kommissionierpool (US-211). */
+  private readonly pickers: PickerRt[] = [];
+  private readonly pickersBusy: TimeWeighted;
+  private readonly shifts: ShiftController;
   private readonly stockStats = new Map<string, TimeWeighted>();
   private readonly missingEvents = new Map<string, number>();
   private readonly pendingMissing: string[] = [];
@@ -292,10 +326,51 @@ export class FactoryModel {
         this.stockChanged(key);
       },
     });
+    this.pickersBusy = this.stats.register(new TimeWeighted(0, 0));
+    const p = scenario.personnel;
+    const pickerCount =
+      p && roleModelled(p, 'picker')
+        ? Math.max(0, ...this.pickerHeadcounts(scenario))
+        : Math.max(1, this.tuggers.length);
+    for (let i = 0; i < pickerCount; i++) {
+      const pk: PickerRt = {
+        index: i,
+        job: undefined,
+        staffed: true,
+        bd: new Breakdown(
+          this.sim,
+          undefined,
+          this.streams.stream(`picker/${String(i)}`),
+          `P${String(i)}`,
+          {
+            onStatus: () => undefined,
+          },
+        ),
+      };
+      this.pickers.push(pk);
+    }
+    this.shifts = new ShiftController(
+      scenario,
+      {
+        sim: this.sim,
+        applyPause: (line, logistics) => {
+          this.applyPause(line, logistics);
+        },
+        applyStaffing: (staffing) => {
+          this.applyStaffing(staffing);
+        },
+        busyTotals: () => this.busyTotals(),
+        finishedTotal: () => this.lines.reduce((a, l) => a + l.finishedTotal, 0),
+      },
+      this.evalStart,
+      this.endTime,
+    );
     for (const key of this.slots.keys()) this.logistics.checkReorder(key);
     if (this.evalStart > 0) this.sim.scheduleAt(this.evalStart, { k: 'warmUpEnd' }, -10);
     // Auswertungszeitraum halboffen [warmUp, Ende): Das Ende-Ereignis hat Vorrang vor gleichzeitigen Ereignissen.
     this.sim.scheduleAt(this.endTime, { k: 'endOfRun' }, -20);
+    // Kalenderzustand und Besetzung zu t = 0 vor dem ersten Takt anwenden (US-206, US-211).
+    this.shifts.start();
     // Karten vor dem ersten Takt anlegen: Danach öffnet ST-010 bereits einen Behälter, und die
     // Rechnung cards − volle LT ergäbe eine Karte zu viel (V-12).
     this.seedKanbanLoops();
@@ -426,11 +501,15 @@ export class FactoryModel {
         missingCount: 0,
         bd,
         failedInCycle: false,
+        requiredWorkers: st.requiredWorkers ?? 1,
+        staffed: true,
+        unstaffedInCycle: false,
       };
       holder.st = rt;
       return rt;
     });
-    return {
+    const lineHolder: { l?: LineRt } = {};
+    const line: LineRt = {
       spec,
       stations,
       buffers: spec.stations.slice(1).map(() => []),
@@ -440,7 +519,29 @@ export class FactoryModel {
       arrivalRng: this.streams.stream(`arrival/${spec.id}`),
       due: 0,
       stoppedSince: undefined,
-      lineTimer: this.stats.register(new StateTimer<'running' | 'stopped'>(0, 'running')),
+      lineTimer: this.stats.register(
+        new StateTimer<'running' | 'stopped' | 'paused'>(0, 'running'),
+      ),
+      ctl: new Breakdown(this.sim, undefined, this.streams.stream(`line/${spec.id}`), spec.id, {
+        onSuspend: () => {
+          const l = lineHolder.l;
+          if (!l) return;
+          l.pausedAt = this.sim.now;
+          l.lineTimer.set(this.sim.now, 'paused');
+        },
+        onResume: () => {
+          const l = lineHolder.l;
+          if (!l) return;
+          // Pausen zählen weder zur Taktzeit noch zum Bandstillstand (A-08).
+          const shift = this.sim.now - l.pausedAt;
+          l.due += shift;
+          if (l.stoppedSince !== undefined) l.stoppedSince += shift;
+          l.lineTimer.set(this.sim.now, l.stoppedSince !== undefined ? 'stopped' : 'running');
+        },
+        onStatus: () => undefined,
+      }),
+      pausedAt: 0,
+      finishedTotal: 0,
       wip: this.stats.register(new TimeWeighted(0, 0)),
       leadTime: this.stats.register(new Tally()),
       finished: 0,
@@ -452,6 +553,8 @@ export class FactoryModel {
       },
       stopsByStation: new Map(),
     };
+    lineHolder.l = line;
+    return line;
   }
 
   private buildTugger(routeId: string, ri: number): TuggerRt {
@@ -498,9 +601,7 @@ export class FactoryModel {
       rngPick: this.streams.stream(`picking/${routeId}`),
       mailbox: new Map(route.stops.map((st) => [st.accessPointId, []])),
       pickQueue: [],
-      picking: false,
       blockedCards: new Set(),
-      currentPick: undefined,
       prepared: [],
       onBoardFull: [],
       onBoardEmpty: 0,
@@ -522,6 +623,7 @@ export class FactoryModel {
       loadFactor: this.stats.register(new Tally()),
       edgePasses: new Map(),
       bd,
+      staffed: true,
       frozenEnd: undefined,
     };
     holder.t = rt;
@@ -549,9 +651,7 @@ export class FactoryModel {
       for (let i = 0; i < extra; i++)
         t.pickQueue.push({ partNo: p.partNo, slotKey: key, stopAp: kb.stopAp, smKey: kb.smKey });
     }
-    this.tuggers.forEach((_t, i) => {
-      this.startPicking(i);
-    });
+    this.startPicking();
   }
 
   // ---------------------------------------------------------------- Ereignisse
@@ -574,7 +674,10 @@ export class FactoryModel {
         this.runNextStep(ev.route);
         break;
       case 'pickDone':
-        this.onPickDone(ev.route);
+        this.onPickDone(ev.picker);
+        break;
+      case 'calendarTick':
+        this.shifts.onTick();
         break;
       case 'forkliftTaskDone':
         this.logistics.onTaskDone(ev.vehicle);
@@ -583,7 +686,7 @@ export class FactoryModel {
         this.logistics.onTruckArrival(ev.window);
         break;
       case 'truckReady':
-        this.logistics.onTruckReady(ev.truck);
+        this.logistics.onTruckReady(ev.truck, ev.receiver);
         break;
       case 'trafficGrant':
         this.resumeAfterGrant.get(ev.agent)?.();
@@ -633,6 +736,7 @@ export class FactoryModel {
     }
     this.logistics.resetForWarmUp();
     this.traffic.resetStats();
+    this.shifts.onWarmUpEnd();
     for (const bd of this.breakdowns.values()) bd.resetStats();
     // Fehlbestände, die in der Einschwingphase begannen und andauern, zählen im Auswertungszeitraum.
     this.smShortages = this.tuggers.reduce((a, t) => a + t.blockedCards.size, 0);
@@ -665,6 +769,7 @@ export class FactoryModel {
 
   private finishUnit(line: LineRt, unit: WorkUnit): void {
     line.finished++;
+    line.finishedTotal++;
     line.leadTime.add(this.sim.now - unit.released);
     line.wip.add(this.sim.now, -1);
   }
@@ -674,6 +779,12 @@ export class FactoryModel {
     const line = this.lines[li];
     const st = line?.stations[si];
     if (!line || !st?.unit) return;
+    if (!st.staffed) {
+      // Ohne Werker:in keine Bearbeitung; Stillstandsursache Personalmangel (US-211).
+      st.unstaffedInCycle = true;
+      this.setStation(st, 'unstaffed');
+      return;
+    }
     const reqs = st.needs.get(st.unit.variantId) ?? [];
     const missing = reqs.filter((r) => availablePcs(r.slot) < r.qty);
     if (missing.length > 0) {
@@ -716,9 +827,7 @@ export class FactoryModel {
     this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
     this.onReplenished(key);
     if (slot.fullLT > 0) {
-      this.tuggers.forEach((t, i) => {
-        if (t.blockedCards.size > 0) this.startPicking(i);
-      });
+      if (this.tuggers.some((t) => t.blockedCards.size > 0)) this.startPicking();
     }
     this.logistics.checkReorder(key);
   }
@@ -763,13 +872,14 @@ export class FactoryModel {
     line.stations.forEach((st, si) => {
       st.missingInCycle = false;
       st.failedInCycle = false;
+      st.unstaffedInCycle = false;
       if (st.unit) {
         this.setStation(st, 'empty');
         this.startWork(li, si);
       } else this.setStation(st, 'empty');
     });
     line.due = now + line.spec.taktTimeS;
-    this.sim.scheduleAt(line.due, { k: 'taktDue', line: li });
+    line.ctl.task(line.spec.taktTimeS, { k: 'taktDue', line: li });
   }
 
   private lineReady(line: LineRt): boolean {
@@ -797,9 +907,11 @@ export class FactoryModel {
       // Ursache aus Sicht der zuletzt fertigen Station: Störung vor Fehlteil vor Taktüberschreitung.
       const cause: StopCause = lastStation.failedInCycle
         ? 'failure'
-        : lastStation.missingInCycle
-          ? 'missingPart'
-          : 'overrun';
+        : lastStation.unstaffedInCycle
+          ? 'staffing'
+          : lastStation.missingInCycle
+            ? 'missingPart'
+            : 'overrun';
       if (duration > 0) {
         line.stops[cause].count++;
         line.stops[cause].seconds += duration;
@@ -817,7 +929,8 @@ export class FactoryModel {
   // -------- asynchrone Linie
 
   private scheduleArrival(li: number, delay: number): void {
-    this.sim.schedule(delay, { k: 'arrival', line: li });
+    const line = this.lines[li];
+    if (line) line.ctl.task(delay, { k: 'arrival', line: li });
   }
 
   private onArrival(li: number): void {
@@ -919,7 +1032,8 @@ export class FactoryModel {
     if (!t) return;
     t.scheduledDeparture = this.sim.now;
     this.sim.schedule(t.intervalS, { k: 'tuggerDeparture', route: ri });
-    if (t.busy) {
+    // Unterwegs, in der Pause oder ohne Fahrer:in: Abfahrt nachholen, sobald möglich.
+    if (t.busy || t.bd.held || !t.staffed) {
       t.pendingDeparture = true;
       return;
     }
@@ -1044,7 +1158,7 @@ export class FactoryModel {
         t.onBoardEmpty = 0;
         t.pickQueue.push(...t.collected.splice(0, t.collected.length));
         this.setTugger(t, 'handling');
-        this.startPicking(ri);
+        this.startPicking();
         break;
       }
     }
@@ -1058,52 +1172,167 @@ export class FactoryModel {
     t.busy = false;
     t.tours++;
     t.tourTime.add(this.sim.now - t.tourStart);
-    this.setTugger(t, 'idle');
-    if (t.pendingDeparture) {
-      t.pendingDeparture = false;
-      this.startTour(ri);
-    }
+    this.setTugger(t, t.staffed ? 'idle' : 'unstaffed');
+    this.departIfPending(ri);
+  }
+
+  /** Nachgeholte Abfahrt, sobald der Routenzug frei, nicht angehalten und besetzt ist. */
+  private departIfPending(ri: number): void {
+    const t = this.tuggers[ri];
+    if (!t?.pendingDeparture || t.busy || t.bd.held || !t.staffed) return;
+    t.pendingDeparture = false;
+    this.startTour(ri);
   }
 
   /**
-   * Kommissionierung in Kartenreihenfolge. Ist das Supermarktfach einer Karte leer (Fehlbestand),
-   * überspringt die Kommissionierkraft sie und holt sie nach, sobald Nachschub eintrifft.
+   * Kommissionierung in Kartenreihenfolge durch den Kommissionierpool (US-211): Jede freie, besetzte
+   * Kommissionierkraft übernimmt die nächste Karte (Routen in Reihenfolge). Ist das Supermarktfach
+   * einer Karte leer (Fehlbestand), wird sie übersprungen und nach Nachschub nachgeholt.
    */
-  private startPicking(ri: number): void {
-    const t = this.tuggers[ri];
-    if (!t || t.picking || t.pickQueue.length === 0) return;
-    const idx = t.pickQueue.findIndex((c) => {
-      const sm = c.smKey ? this.slots.get(c.smKey) : undefined;
-      const ok = !sm || sm.fullLT > 0;
-      if (!ok && !t.blockedCards.has(c)) {
-        t.blockedCards.add(c);
-        this.smShortages++;
+  private startPicking(): void {
+    for (const pk of this.pickers) {
+      if (pk.job || !pk.staffed) continue;
+      let job: { ri: number; card: Card } | undefined;
+      for (let ri = 0; ri < this.tuggers.length && !job; ri++) {
+        const t = this.tuggers[ri];
+        if (!t || t.pickQueue.length === 0) continue;
+        const idx = t.pickQueue.findIndex((c) => {
+          const sm = c.smKey ? this.slots.get(c.smKey) : undefined;
+          const ok = !sm || sm.fullLT > 0;
+          if (!ok && !t.blockedCards.has(c)) {
+            t.blockedCards.add(c);
+            this.smShortages++;
+          }
+          return ok;
+        });
+        const card = idx >= 0 ? t.pickQueue[idx] : undefined;
+        if (!card) continue;
+        t.pickQueue.splice(idx, 1);
+        t.blockedCards.delete(card);
+        job = { ri, card };
       }
-      return ok;
-    });
-    const card = idx >= 0 ? t.pickQueue[idx] : undefined;
-    if (!card) return;
-    t.pickQueue.splice(idx, 1);
-    t.blockedCards.delete(card);
-    // Erst als beschäftigt markieren, dann Bestand melden: Die Meldung kann startPicking erneut
-    // aufrufen und darf die laufende Kommissionierung nicht überschreiben.
-    t.currentPick = card;
-    t.picking = true;
-    const sm = card.smKey ? this.slots.get(card.smKey) : undefined;
-    if (card.smKey && sm) {
-      dispatchFull(sm, 1);
-      this.stockChanged(card.smKey);
+      if (!job) return;
+      // Erst als beschäftigt markieren, dann Bestand melden: Die Meldung kann startPicking erneut
+      // aufrufen und darf die laufende Kommissionierung nicht überschreiben.
+      pk.job = job;
+      this.pickersBusy.add(this.sim.now, 1);
+      const t = this.tuggers[job.ri];
+      const sm = job.card.smKey ? this.slots.get(job.card.smKey) : undefined;
+      if (job.card.smKey && sm) {
+        dispatchFull(sm, 1);
+        this.stockChanged(job.card.smKey);
+      }
+      if (t) {
+        pk.bd.task(Math.max(0, sample(t.pickTime, t.rngPick)), {
+          k: 'pickDone',
+          route: job.ri,
+          picker: pk.index,
+        });
+      }
     }
-    this.sim.schedule(Math.max(0, sample(t.pickTime, t.rngPick)), { k: 'pickDone', route: ri });
   }
 
-  private onPickDone(ri: number): void {
-    const t = this.tuggers[ri];
-    if (!t) return;
-    if (t.currentPick) t.prepared.push(t.currentPick);
-    t.currentPick = undefined;
-    t.picking = false;
-    this.startPicking(ri);
+  private onPickDone(pi: number): void {
+    const pk = this.pickers[pi];
+    if (!pk?.job) return;
+    this.tuggers[pk.job.ri]?.prepared.push(pk.job.card);
+    pk.job = undefined;
+    this.pickersBusy.add(this.sim.now, -1);
+    this.startPicking();
+  }
+
+  // ---------------------------------------------------------------- Schichten und Personal
+
+  /** Kopfzahlen der Kommissionierung über alle Schichten (für die Größe des Pools). */
+  private pickerHeadcounts(scenario: Scenario): number[] {
+    const p = scenario.personnel;
+    if (!p) return [];
+    const cal = scenario.calendar;
+    const shifts = cal ? compileCalendar(cal, this.endTime) : [];
+    const any = {
+      key: '-',
+      shiftTypeId: '*',
+      week: 1,
+      weekday: 1,
+      startS: 0,
+      endS: 0,
+      night: false,
+      breaks: [],
+    };
+    return (shifts.length > 0 ? shifts : [any]).map((sh) => headcount(p, sh, 'picker'));
+  }
+
+  /** Pausen anwenden (US-206): Linie und Logistik getrennt; Pausen mit scope line nur für die Linie. */
+  private applyPause(line: PauseKind | undefined, logistics: PauseKind | undefined): void {
+    for (const l of this.lines) {
+      l.ctl.setPause(line);
+      for (const st of l.stations) st.bd.setPause(line);
+    }
+    for (const t of this.tuggers) t.bd.setPause(logistics);
+    for (const pk of this.pickers) pk.bd.setPause(logistics);
+    this.logistics.setPause(logistics);
+    this.tuggers.forEach((_, i) => {
+      this.departIfPending(i);
+    });
+  }
+
+  /**
+   * Kopfzahlen anwenden (US-211, A-14): Werker:innen in Linienreihenfolge auf Stationen, Fahrer:innen
+   * nach Priorität auf Fahrzeuge; laufende Bearbeitungen und Touren werden zu Ende geführt.
+   */
+  private applyStaffing(staffing: Staffing): void {
+    let assemblers = staffing.assembler ?? Number.POSITIVE_INFINITY;
+    for (const l of this.lines) {
+      for (const st of l.stations) {
+        const ok = assemblers >= st.requiredWorkers;
+        if (ok) assemblers -= st.requiredWorkers;
+        else assemblers = 0;
+        st.staffed = ok;
+      }
+    }
+    const fleet = this.scenario.fleet;
+    const prio = (id: string) => {
+      const i = fleet.findIndex((v) => v.id === id);
+      return fleet[i]?.staffingPriority ?? i;
+    };
+    const tuggers = [...this.tuggers].sort((a, b) => prio(a.vehicleId) - prio(b.vehicleId));
+    let drivers = staffing.tuggerDriver ?? Number.POSITIVE_INFINITY;
+    for (const t of tuggers) {
+      t.staffed = !t.type.requiresDriver || drivers-- > 0;
+      if (!t.busy) this.setTugger(t, t.staffed ? 'idle' : 'unstaffed');
+    }
+    const pickers = staffing.picker ?? this.pickers.length;
+    this.pickers.forEach((pk, i) => {
+      pk.staffed = i < pickers;
+    });
+    this.logistics.setStaffing(staffing.forkliftDriver, staffing.receiving, prio);
+    // Wieder besetzte Stationen nehmen die Arbeit auf, liegengebliebene Abfahrten werden nachgeholt.
+    this.lines.forEach((l, li) => {
+      l.stations.forEach((st, si) => {
+        if (st.staffed && st.state === 'unstaffed' && st.unit) this.startWork(li, si);
+      });
+    });
+    this.tuggers.forEach((_, i) => {
+      this.departIfPending(i);
+    });
+    this.startPicking();
+  }
+
+  /** Belegungszeit je Rolle (s) seit dem letzten Statistik-Reset, für Personalauslastung. */
+  private busyTotals(): Record<PersonnelRoleId, number> {
+    const now = this.sim.now;
+    let assembler = 0;
+    for (const l of this.lines)
+      for (const st of l.stations) assembler += st.timer.durations(now).get('working') ?? 0;
+    let tugger = 0;
+    for (const t of this.tuggers) tugger += vehicleBusy(t.timer.durations(now));
+    return {
+      assembler,
+      tuggerDriver: tugger,
+      forkliftDriver: this.logistics.busyTotal(now),
+      picker: this.pickersBusy.integral(now),
+      receiving: this.logistics.receivingBusy(now),
+    };
   }
 
   // ---------------------------------------------------------------- Lauf und Ergebnisse
@@ -1159,12 +1388,11 @@ export class FactoryModel {
     out['supermarket.shortageEvents'] = this.smShortages;
     Object.assign(out, this.logistics.kpis(now, hours));
     Object.assign(out, this.traffic.kpis());
+    Object.assign(out, this.shifts.kpis());
     this.tuggers.forEach((t, i) => {
       const p = i === 0 ? 'tugger.' : `tugger.${t.routeId}.`;
       const d = t.timer.durations(now);
-      const total = [...d.values()].reduce((a, b) => a + b, 0);
-      const busy = total - (d.get('idle') ?? 0);
-      out[`${p}utilization`] = total > 0 ? busy / total : 0;
+      out[`${p}utilization`] = vehicleUtilization(d);
       out[`${p}distanceKm`] = (t.distanceLoadedM + t.distanceEmptyM) / 1000;
       out[`${p}emptyRunShare`] =
         t.distanceLoadedM + t.distanceEmptyM > 0
@@ -1227,7 +1455,7 @@ export class FactoryModel {
       stations: this.lines.flatMap((l) =>
         l.stations.map((st) => ({
           id: st.id,
-          state: st.state,
+          state: st.bd.display(st.state),
           ...(st.unit ? { unit: st.unit.variantId } : {}),
           missingParts: [...st.missingParts],
           missingCount: st.missingCount,
@@ -1243,15 +1471,21 @@ export class FactoryModel {
             : l.stations
                 .filter(
                   (st) =>
-                    st.state === 'working' || st.state === 'missingPart' || st.state === 'down',
+                    st.state === 'working' ||
+                    st.state === 'missingPart' ||
+                    st.state === 'unstaffed',
                 )
-                .map((st) => ({ station: st.id, state: st.state, parts: [...st.missingParts] })),
+                .map((st) => ({
+                  station: st.id,
+                  state: st.bd.display(st.state),
+                  parts: [...st.missingParts],
+                })),
       })),
       vehicles: [
         ...this.tuggers.map((t) => ({
           id: t.vehicleId,
           kind: 'tugger' as const,
-          state: t.state,
+          state: t.bd.display(t.state),
           x: t.position.x,
           y: t.position.y,
           motion: t.motion,

@@ -26,6 +26,15 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-107: Wegegraph aus achsparallelen Verkehrswegsegmenten (Kreuzungen, T-Stöße, Einbahn,
   Andienpunkt-Anbindung, Fahrzeugartfreigabe); Dijkstra mit Pfadrekonstruktion und Wegetabelle;
   Property-Test gegen Bellman-Ford.
+- US-108 bis US-110: Fabrikmodell mit synchron getakteter Linie (Stillstandsursachen Fehlteil und
+  Überzug), asynchronem Modus mit Puffern und Blockierung, Materialverbrauch nach Stückliste am
+  Verbauort, Kanban-Regelkreisen (Auslöser onEmpty/onFirstPick), Routenzug nach Fahrplan mit
+  Haltestellen, Leergutrücknahme und Kapazitätsgrenze, Kommissionierung im Supermarkt;
+  Kennzahlen Ausbringung, DLZ, WIP, Little-Prüfung, Stillstand je Ursache, Fehlteilereignisse,
+  Routenzugauslastung, Fahrweg, Ladefaktor; Erhaltungsprüfung je Bereitstellplatz.
+- US-111: Worker-Protokoll und Laufsteuerung (Zeitraffer 1x–1000x, Pause, Einzelschritt, Lauf bis
+  Ende) mit Snapshots; testbar ohne Browser über eine injizierte Uhr.
+- Auswertungszeitraum halboffen [Einschwingende, Laufende) (Hinweis V-2).
 
 ## M0 – Architektur und Planung
 

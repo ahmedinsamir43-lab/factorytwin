@@ -1,0 +1,984 @@
+import { buildWayGraph, type WayGraph } from '../../domain/layout/way-graph';
+import type { AssemblyLine, Scenario, VehicleType } from '../../domain/schema/scenario';
+import type { Dist } from '../../domain/schema/dist';
+import { sample } from '../core/distributions';
+import type { RngStreams, Xoshiro128ss } from '../core/rng';
+import { Simulator } from '../core/simulator';
+import { StateTimer, StatsRegistry, Tally, TimeWeighted } from '../core/stats';
+import { RouteTable } from '../routing/shortest-path';
+import {
+  availablePcs,
+  consume,
+  createSlot,
+  onHandPcs,
+  receiveFull,
+  takeEmpties,
+  type ContainerEvent,
+  type SlotState,
+} from './material';
+
+/**
+ * Ereignisorientiertes Fabrikmodell für M1 (ADR-0003, ADR-0007):
+ * getaktete bzw. asynchrone Montagelinie, Materialverbrauch nach Stückliste am Verbauort,
+ * Kanban-Regelkreise mit Routenzug nach Fahrplan, Kommissionierung im Supermarkt.
+ */
+
+type ModelEvent =
+  | { readonly k: 'arrival'; readonly line: number }
+  | { readonly k: 'taktDue'; readonly line: number }
+  | { readonly k: 'processEnd'; readonly line: number; readonly station: number }
+  | { readonly k: 'tuggerDeparture'; readonly route: number }
+  | { readonly k: 'tuggerTaskDone'; readonly route: number }
+  | { readonly k: 'pickDone'; readonly route: number }
+  | { readonly k: 'warmUpEnd' }
+  | { readonly k: 'endOfRun' };
+
+export type StationState = 'empty' | 'working' | 'done' | 'missingPart' | 'starved' | 'blocked';
+export type StopCause = 'missingPart' | 'overrun';
+export type TuggerState = 'idle' | 'travelLoaded' | 'travelEmpty' | 'handling';
+
+interface WorkUnit {
+  readonly id: number;
+  readonly variantId: string;
+  readonly released: number;
+}
+
+interface Requirement {
+  readonly slot: SlotState;
+  readonly qty: number;
+}
+
+interface StationRt {
+  readonly id: string;
+  readonly processTime: Dist;
+  readonly rng: Xoshiro128ss;
+  /** Stücklistenbedarf je Variante. */
+  readonly needs: ReadonlyMap<string, readonly Requirement[]>;
+  unit: WorkUnit | undefined;
+  state: StationState;
+  timer: StateTimer<StationState>;
+  missingInCycle: boolean;
+}
+
+interface LineRt {
+  readonly spec: AssemblyLine;
+  readonly stations: StationRt[];
+  readonly buffers: WorkUnit[][];
+  readonly bufferCaps: readonly number[];
+  readonly queue: WorkUnit[];
+  readonly mixRng: Xoshiro128ss;
+  readonly arrivalRng: Xoshiro128ss;
+  due: number;
+  stoppedSince: number | undefined;
+  readonly lineTimer: StateTimer<'running' | 'stopped'>;
+  readonly wip: TimeWeighted;
+  readonly leadTime: Tally;
+  finished: number;
+  readonly stops: Record<StopCause, { count: number; seconds: number }>;
+  readonly stopsByStation: Map<string, number>;
+}
+
+interface Card {
+  readonly partNo: string;
+  readonly slotKey: string;
+  readonly stopAp: string;
+}
+
+interface Motion {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+  readonly t0: number;
+  readonly t1: number;
+}
+
+type TourStep =
+  | { readonly kind: 'loadAtStation' }
+  | { readonly kind: 'drive'; readonly edge: number }
+  | { readonly kind: 'stop'; readonly ap: string }
+  | { readonly kind: 'unloadAtStation' };
+
+interface TuggerRt {
+  readonly routeId: string;
+  readonly vehicleId: string;
+  readonly type: VehicleType;
+  readonly startAp: string;
+  readonly stopAps: readonly string[];
+  readonly intervalS: number;
+  readonly offsetS: number;
+  readonly pickTime: Dist;
+  readonly rngHandling: Xoshiro128ss;
+  readonly rngPick: Xoshiro128ss;
+  /** Kanban-Briefkasten je Haltestelle. */
+  readonly mailbox: Map<string, Card[]>;
+  /** Vom Fahrer eingesammelte, noch nicht kommissionierte Karten. */
+  readonly pickQueue: Card[];
+  picking: boolean;
+  /** Kommissionierte volle Ladungsträger am Bahnhof. */
+  readonly prepared: Card[];
+  /** Volle Ladungsträger an Bord. */
+  onBoardFull: Card[];
+  onBoardEmpty: number;
+  collected: Card[];
+  plan: TourStep[];
+  busy: boolean;
+  pendingDeparture: boolean;
+  scheduledDeparture: number;
+  tourStart: number;
+  state: TuggerState;
+  readonly timer: StateTimer<TuggerState>;
+  motion: Motion | undefined;
+  position: { x: number; y: number };
+  distanceLoadedM: number;
+  distanceEmptyM: number;
+  tours: number;
+  lateDepartures: number;
+  readonly tourTime: Tally;
+  readonly loadFactor: Tally;
+  readonly edgePasses: Map<number, number>;
+}
+
+export interface RunResult {
+  readonly eventCount: number;
+  readonly eventLogHash: string;
+  readonly kpis: Readonly<Record<string, number>>;
+  readonly stationStates: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly tuggerStates: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly missingPartEvents: Readonly<Record<string, number>>;
+  readonly stockMean: Readonly<Record<string, number>>;
+  readonly edgePasses: Readonly<Record<string, number>>;
+  readonly conservation: readonly ConservationRecord[];
+}
+
+export interface ConservationRecord {
+  readonly slotKey: string;
+  readonly initialPcs: number;
+  readonly receivedPcs: number;
+  readonly consumedPcs: number;
+  readonly onHandPcs: number;
+}
+
+export interface VehicleSnapshot {
+  readonly id: string;
+  readonly state: TuggerState;
+  readonly x: number;
+  readonly y: number;
+  readonly motion: Motion | undefined;
+  readonly fullOnBoard: number;
+  readonly emptyOnBoard: number;
+}
+
+export interface Snapshot {
+  readonly time: number;
+  readonly stations: readonly {
+    readonly id: string;
+    readonly state: StationState;
+    readonly unit?: string;
+  }[];
+  readonly lines: readonly {
+    readonly id: string;
+    readonly stopped: boolean;
+    readonly finished: number;
+  }[];
+  readonly vehicles: readonly VehicleSnapshot[];
+  readonly slots: readonly {
+    readonly key: string;
+    readonly fullLT: number;
+    readonly maxFullLT: number;
+    readonly openPcs: number;
+  }[];
+  readonly kpis: Readonly<Record<string, number>>;
+}
+
+const slotKeyOf = (objectId: string, partNo: string) => `${objectId}/${partNo}`;
+
+export class FactoryModel {
+  readonly sim: Simulator<ModelEvent>;
+  readonly graph: WayGraph;
+  private readonly stats = new StatsRegistry();
+  private readonly lines: LineRt[] = [];
+  private readonly tuggers: TuggerRt[] = [];
+  private readonly slots = new Map<string, SlotState>();
+  private readonly slotKeys = new Map<SlotState, string>();
+  private readonly slotStation = new Map<string, { line: number; station: number }>();
+  private readonly kanbanBySlot = new Map<
+    string,
+    { trigger: 'onEmpty' | 'onFirstPick'; route: number; stopAp: string }
+  >();
+  private readonly stockStats = new Map<string, TimeWeighted>();
+  private readonly missingEvents = new Map<string, number>();
+  private readonly routes: Map<string, RouteTable> = new Map();
+  private nextUnitId = 0;
+  private warmUpDone: boolean;
+  private ended = false;
+  private readonly evalStart: number;
+  readonly endTime: number;
+
+  constructor(
+    private readonly scenario: Scenario,
+    private readonly streams: RngStreams,
+  ) {
+    this.sim = new Simulator<ModelEvent>({
+      describe: (e) => ({
+        type: e.k,
+        entityId: 'line' in e ? String(e.line) : 'route' in e ? String(e.route) : '-',
+      }),
+    });
+    this.sim.setHandler((ev) => {
+      this.handle(ev.payload);
+    });
+    this.graph = buildWayGraph(scenario);
+    this.evalStart = scenario.experiment.warmUpS;
+    this.endTime = scenario.experiment.warmUpS + scenario.experiment.runLengthS;
+    this.warmUpDone = this.evalStart === 0;
+    this.buildSlots();
+    scenario.lines.forEach((l, i) => this.lines.push(this.buildLine(l, i)));
+    scenario.tuggerRoutes.forEach((r, i) => this.tuggers.push(this.buildTugger(r.id, i)));
+    if (this.evalStart > 0) this.sim.scheduleAt(this.evalStart, { k: 'warmUpEnd' }, -10);
+    // Auswertungszeitraum halboffen [warmUp, Ende): Das Ende-Ereignis hat Vorrang vor gleichzeitigen Ereignissen.
+    this.sim.scheduleAt(this.endTime, { k: 'endOfRun' }, -20);
+    this.lines.forEach((l, i) => {
+      if (l.spec.mode === 'synchronous') this.transfer(i);
+      else this.scheduleArrival(i, 0);
+    });
+    this.tuggers.forEach((t, i) => {
+      t.scheduledDeparture = t.offsetS;
+      this.sim.scheduleAt(t.offsetS, { k: 'tuggerDeparture', route: i });
+    });
+  }
+
+  // ---------------------------------------------------------------- Aufbau
+
+  private buildSlots(): void {
+    const s = this.scenario;
+    const parts = new Map(s.parts.map((p) => [p.partNo, p]));
+    const unlimited = new Set(
+      s.supply
+        .filter((p) => p.kind === 'unlimited')
+        .map((p) => slotKeyOf(p.pointOfUseId, p.partNo)),
+    );
+    const routeIndex = new Map(s.tuggerRoutes.map((r, i) => [r.id, i]));
+    for (const o of s.layout.objects) {
+      if (o.type !== 'lineRack' && o.type !== 'stagingArea') continue;
+      for (const sl of o.slots) {
+        const key = slotKeyOf(o.id, sl.partNo);
+        const part = parts.get(sl.partNo);
+        if (!part) continue;
+        const slot = createSlot(
+          sl.partNo,
+          part.qtyPerContainer,
+          sl.maxFullLT,
+          sl.initialFullLT,
+          unlimited.has(key),
+        );
+        this.slots.set(key, slot);
+        this.slotKeys.set(slot, key);
+        this.stockStats.set(key, this.stats.register(new TimeWeighted(0, onHandPcs(slot))));
+      }
+    }
+    for (const p of s.supply) {
+      if (p.kind !== 'kanban') continue;
+      const obj = s.layout.objects.find((o) => o.id === p.pointOfUseId);
+      const stopAp = obj?.accessPoints[0]?.id;
+      const route = routeIndex.get(p.tuggerRouteId);
+      if (!stopAp || route === undefined)
+        throw new Error(`Kanban ${p.partNo}@${p.pointOfUseId}: keine Haltestelle bzw. Route`);
+      this.kanbanBySlot.set(slotKeyOf(p.pointOfUseId, p.partNo), {
+        trigger: p.trigger,
+        route,
+        stopAp,
+      });
+    }
+  }
+
+  private buildLine(spec: AssemblyLine, li: number): LineRt {
+    const s = this.scenario;
+    // Verbauorte je Station: Linienregale und GLT-Bereitstellflächen
+    const pointsOfUse = new Map<string, string[]>();
+    for (const o of s.layout.objects) {
+      if (o.type === 'lineRack' || o.type === 'stagingArea') {
+        pointsOfUse.set(o.stationId, [...(pointsOfUse.get(o.stationId) ?? []), o.id]);
+      }
+    }
+    const stations: StationRt[] = spec.stations.map((st, si) => {
+      const needs = new Map<string, Requirement[]>();
+      for (const v of s.products) {
+        const agg = new Map<string, number>();
+        for (const b of s.bom) {
+          if (b.stationId !== st.id || (b.productVariantId !== '*' && b.productVariantId !== v.id))
+            continue;
+          agg.set(b.partNo, (agg.get(b.partNo) ?? 0) + b.qtyPerUnit);
+        }
+        const reqs: Requirement[] = [];
+        for (const [partNo, qty] of agg) {
+          const objId = (pointsOfUse.get(st.id) ?? []).find((id) =>
+            this.slots.has(slotKeyOf(id, partNo)),
+          );
+          const slot = objId ? this.slots.get(slotKeyOf(objId, partNo)) : undefined;
+          if (!slot || !objId)
+            throw new Error(`Station ${st.id}: kein Bereitstellplatz für ${partNo}`);
+          this.slotStation.set(slotKeyOf(objId, partNo), { line: li, station: si });
+          reqs.push({ slot, qty });
+        }
+        needs.set(v.id, reqs);
+      }
+      return {
+        id: st.id,
+        processTime: st.processTimeS,
+        rng: this.streams.stream(`process/${st.id}`),
+        needs,
+        unit: undefined,
+        state: 'empty',
+        timer: this.stats.register(new StateTimer<StationState>(0, 'empty')),
+        missingInCycle: false,
+      };
+    });
+    return {
+      spec,
+      stations,
+      buffers: spec.stations.slice(1).map(() => []),
+      bufferCaps: spec.buffersBetween ?? spec.stations.slice(1).map(() => 0),
+      queue: [],
+      mixRng: this.streams.stream(`program/${spec.id}`),
+      arrivalRng: this.streams.stream(`arrival/${spec.id}`),
+      due: 0,
+      stoppedSince: undefined,
+      lineTimer: this.stats.register(new StateTimer<'running' | 'stopped'>(0, 'running')),
+      wip: this.stats.register(new TimeWeighted(0, 0)),
+      leadTime: this.stats.register(new Tally()),
+      finished: 0,
+      stops: { missingPart: { count: 0, seconds: 0 }, overrun: { count: 0, seconds: 0 } },
+      stopsByStation: new Map(),
+    };
+  }
+
+  private buildTugger(routeId: string, ri: number): TuggerRt {
+    const s = this.scenario;
+    const route = s.tuggerRoutes[ri];
+    const vehicle = s.fleet.find((v) => v.id === route?.vehicleId);
+    const type = s.catalog.vehicleTypes.find((t) => t.id === vehicle?.typeId);
+    const source = s.supply.find((p) => p.kind === 'kanban' && p.tuggerRouteId === routeId);
+    const sm = s.layout.objects.find((o) => source?.kind === 'kanban' && o.id === source.sourceId);
+    if (!route || !vehicle || !type) throw new Error(`Route ${routeId}: Fahrzeug oder Typ fehlt`);
+    if (!this.routes.has(type.kind))
+      this.routes.set(type.kind, new RouteTable(this.graph, type.kind));
+    const start = this.graph.accessPoints.get(route.startAccessPointId);
+    return {
+      routeId,
+      vehicleId: vehicle.id,
+      type,
+      startAp: route.startAccessPointId,
+      stopAps: route.stops.map((st) => st.accessPointId),
+      intervalS: route.cycle.intervalS,
+      offsetS: route.cycle.offsetS,
+      pickTime: sm?.type === 'supermarket' ? sm.pickTimePerLtS : { kind: 'const', value: 0 },
+      rngHandling: this.streams.stream(`handling/${vehicle.id}`),
+      rngPick: this.streams.stream(`picking/${routeId}`),
+      mailbox: new Map(route.stops.map((st) => [st.accessPointId, []])),
+      pickQueue: [],
+      picking: false,
+      prepared: [],
+      onBoardFull: [],
+      onBoardEmpty: 0,
+      collected: [],
+      plan: [],
+      busy: false,
+      pendingDeparture: false,
+      scheduledDeparture: 0,
+      tourStart: 0,
+      state: 'idle',
+      timer: this.stats.register(new StateTimer<TuggerState>(0, 'idle')),
+      motion: undefined,
+      position: start ? { ...start.position } : { x: 0, y: 0 },
+      distanceLoadedM: 0,
+      distanceEmptyM: 0,
+      tours: 0,
+      lateDepartures: 0,
+      tourTime: this.stats.register(new Tally()),
+      loadFactor: this.stats.register(new Tally()),
+      edgePasses: new Map(),
+    };
+  }
+
+  // ---------------------------------------------------------------- Ereignisse
+
+  private handle(ev: ModelEvent): void {
+    switch (ev.k) {
+      case 'arrival':
+        this.onArrival(ev.line);
+        break;
+      case 'taktDue':
+        this.onTaktDue(ev.line);
+        break;
+      case 'processEnd':
+        this.onProcessEnd(ev.line, ev.station);
+        break;
+      case 'tuggerDeparture':
+        this.onDeparture(ev.route);
+        break;
+      case 'tuggerTaskDone':
+        this.runNextStep(ev.route);
+        break;
+      case 'pickDone':
+        this.onPickDone(ev.route);
+        break;
+      case 'warmUpEnd':
+        this.onWarmUpEnd();
+        break;
+      case 'endOfRun':
+        this.ended = true;
+        this.sim.stop();
+        break;
+    }
+  }
+
+  private onWarmUpEnd(): void {
+    const now = this.sim.now;
+    this.stats.resetAll(now);
+    for (const l of this.lines) {
+      l.finished = 0;
+      l.stops.missingPart = { count: 0, seconds: 0 };
+      l.stops.overrun = { count: 0, seconds: 0 };
+      l.stopsByStation.clear();
+      // Ein laufender Stillstand wird ab dem Ende der Einschwingphase gezählt.
+      if (l.stoppedSince !== undefined) l.stoppedSince = now;
+    }
+    for (const t of this.tuggers) {
+      t.distanceLoadedM = 0;
+      t.distanceEmptyM = 0;
+      t.tours = 0;
+      t.lateDepartures = 0;
+      t.edgePasses.clear();
+    }
+    this.missingEvents.clear();
+    this.warmUpDone = true;
+  }
+
+  private setStation(st: StationRt, state: StationState): void {
+    st.state = state;
+    st.timer.set(this.sim.now, state);
+  }
+
+  private newUnit(line: LineRt): WorkUnit {
+    const u = line.mixRng.nextFloat();
+    let acc = 0;
+    let variantId = this.scenario.products[this.scenario.products.length - 1]?.id ?? '';
+    for (const p of this.scenario.products) {
+      acc += p.mixShare;
+      if (u < acc) {
+        variantId = p.id;
+        break;
+      }
+    }
+    return { id: this.nextUnitId++, variantId, released: this.sim.now };
+  }
+
+  private finishUnit(line: LineRt, unit: WorkUnit): void {
+    line.finished++;
+    line.leadTime.add(this.sim.now - unit.released);
+    line.wip.add(this.sim.now, -1);
+  }
+
+  /** Startet die Bearbeitung, sofern alle Teile verfügbar sind; sonst Fehlteil. */
+  private startWork(li: number, si: number): void {
+    const line = this.lines[li];
+    const st = line?.stations[si];
+    if (!line || !st?.unit) return;
+    const reqs = st.needs.get(st.unit.variantId) ?? [];
+    const missing = reqs.filter((r) => availablePcs(r.slot) < r.qty);
+    if (missing.length > 0) {
+      if (st.state !== 'missingPart') {
+        for (const r of missing)
+          this.missingEvents.set(r.slot.partNo, (this.missingEvents.get(r.slot.partNo) ?? 0) + 1);
+      }
+      st.missingInCycle = true;
+      this.setStation(st, 'missingPart');
+      return;
+    }
+    for (const r of reqs) this.withdraw(r.slot, r.qty);
+    this.setStation(st, 'working');
+    this.sim.schedule(Math.max(0, sample(st.processTime, st.rng)), {
+      k: 'processEnd',
+      line: li,
+      station: si,
+    });
+  }
+
+  private withdraw(slot: SlotState, qty: number): void {
+    const key = this.keyOfSlot(slot);
+    const events = consume(slot, qty);
+    this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
+    for (const e of events) this.onContainerEvent(key, e);
+  }
+
+  private keyOfSlot(slot: SlotState): string {
+    const key = this.slotKeys.get(slot);
+    if (key === undefined) throw new Error('unbekannter Bereitstellplatz');
+    return key;
+  }
+
+  private onContainerEvent(key: string, e: ContainerEvent): void {
+    const kb = this.kanbanBySlot.get(key);
+    if (!kb) return;
+    const fires =
+      (kb.trigger === 'onEmpty' && e.kind === 'emptied') ||
+      (kb.trigger === 'onFirstPick' && e.kind === 'opened');
+    if (!fires) return;
+    this.tuggers[kb.route]?.mailbox
+      .get(kb.stopAp)
+      ?.push({ partNo: e.partNo, slotKey: key, stopAp: kb.stopAp });
+  }
+
+  // -------- synchrone Linie
+
+  private transfer(li: number): void {
+    const line = this.lines[li];
+    if (!line) return;
+    const now = this.sim.now;
+    const n = line.stations.length;
+    const last = line.stations[n - 1];
+    if (last?.unit) this.finishUnit(line, last.unit);
+    for (let i = n - 1; i > 0; i--) {
+      const st = line.stations[i];
+      const prev = line.stations[i - 1];
+      if (st && prev) st.unit = prev.unit;
+    }
+    const first = line.stations[0];
+    if (first) {
+      first.unit = line.spec.release.kind === 'takt' ? this.newUnit(line) : line.queue.shift();
+      if (first.unit) line.wip.add(now, 1);
+    }
+    line.stations.forEach((st, si) => {
+      st.missingInCycle = false;
+      if (st.unit) {
+        this.setStation(st, 'empty');
+        this.startWork(li, si);
+      } else this.setStation(st, 'empty');
+    });
+    line.due = now + line.spec.taktTimeS;
+    this.sim.scheduleAt(line.due, { k: 'taktDue', line: li });
+  }
+
+  private lineReady(line: LineRt): boolean {
+    return line.stations.every((st) => st.state === 'done' || st.state === 'empty');
+  }
+
+  private onTaktDue(li: number): void {
+    const line = this.lines[li];
+    if (!line) return;
+    if (this.lineReady(line)) {
+      this.transfer(li);
+      return;
+    }
+    line.stoppedSince = this.sim.now;
+    line.lineTimer.set(this.sim.now, 'stopped');
+  }
+
+  private trySyncTransfer(li: number, lastStation: StationRt): void {
+    const line = this.lines[li];
+    if (!line || this.sim.now < line.due || !this.lineReady(line)) return;
+    if (line.stoppedSince !== undefined) {
+      const duration = this.sim.now - line.stoppedSince;
+      const cause: StopCause = lastStation.missingInCycle ? 'missingPart' : 'overrun';
+      if (duration > 0) {
+        line.stops[cause].count++;
+        line.stops[cause].seconds += duration;
+        line.stopsByStation.set(
+          lastStation.id,
+          (line.stopsByStation.get(lastStation.id) ?? 0) + duration,
+        );
+      }
+      line.stoppedSince = undefined;
+      line.lineTimer.set(this.sim.now, 'running');
+    }
+    this.transfer(li);
+  }
+
+  // -------- asynchrone Linie
+
+  private scheduleArrival(li: number, delay: number): void {
+    this.sim.schedule(delay, { k: 'arrival', line: li });
+  }
+
+  private onArrival(li: number): void {
+    const line = this.lines[li];
+    if (!line) return;
+    const unit = this.newUnit(line);
+    line.wip.add(this.sim.now, 1);
+    line.queue.push(unit);
+    const rel = line.spec.release;
+    const delay =
+      rel.kind === 'arrival' ? sample(rel.interArrivalS, line.arrivalRng) : line.spec.taktTimeS;
+    this.scheduleArrival(li, Math.max(0, delay));
+    this.tryStartAsync(li, 0);
+  }
+
+  private takeInput(li: number, si: number): WorkUnit | undefined {
+    const line = this.lines[li];
+    if (!line) return undefined;
+    if (si === 0) return line.queue.shift();
+    const buffer = line.buffers[si - 1];
+    const prev = line.stations[si - 1];
+    if (!buffer || !prev) return undefined;
+    if (buffer.length > 0) {
+      const u = buffer.shift();
+      if (prev.state === 'blocked' && prev.unit) {
+        buffer.push(prev.unit);
+        prev.unit = undefined;
+        this.setStation(prev, 'empty');
+        this.tryStartAsync(li, si - 1);
+      }
+      return u;
+    }
+    if (prev.state === 'blocked' && prev.unit) {
+      const u = prev.unit;
+      prev.unit = undefined;
+      this.setStation(prev, 'empty');
+      this.tryStartAsync(li, si - 1);
+      return u;
+    }
+    return undefined;
+  }
+
+  private tryStartAsync(li: number, si: number): void {
+    const line = this.lines[li];
+    const st = line?.stations[si];
+    if (!st || (st.state !== 'empty' && st.state !== 'starved')) return;
+    const unit = this.takeInput(li, si);
+    if (!unit) {
+      this.setStation(st, 'starved');
+      return;
+    }
+    st.unit = unit;
+    this.startWork(li, si);
+  }
+
+  private onProcessEnd(li: number, si: number): void {
+    const line = this.lines[li];
+    const st = line?.stations[si];
+    if (!line || !st?.unit) return;
+    if (line.spec.mode === 'synchronous') {
+      this.setStation(st, 'done');
+      this.trySyncTransfer(li, st);
+      return;
+    }
+    const n = line.stations.length;
+    if (si === n - 1) {
+      this.finishUnit(line, st.unit);
+      st.unit = undefined;
+      this.setStation(st, 'empty');
+      this.tryStartAsync(li, si);
+      return;
+    }
+    const buffer = line.buffers[si];
+    const cap = line.bufferCaps[si] ?? 0;
+    this.setStation(st, 'blocked');
+    if (buffer && buffer.length < cap) {
+      buffer.push(st.unit);
+      st.unit = undefined;
+      this.setStation(st, 'empty');
+      this.tryStartAsync(li, si + 1);
+      this.tryStartAsync(li, si);
+    } else {
+      this.tryStartAsync(li, si + 1);
+    }
+  }
+
+  /** Nach einer Anlieferung: wartende Stationen erneut prüfen. */
+  private onReplenished(slotKey: string): void {
+    const ref = this.slotStation.get(slotKey);
+    const st = ref ? this.lines[ref.line]?.stations[ref.station] : undefined;
+    if (ref && st?.state === 'missingPart') this.startWork(ref.line, ref.station);
+  }
+
+  // -------- Routenzug und Kommissionierung
+
+  private onDeparture(ri: number): void {
+    const t = this.tuggers[ri];
+    if (!t) return;
+    t.scheduledDeparture = this.sim.now;
+    this.sim.schedule(t.intervalS, { k: 'tuggerDeparture', route: ri });
+    if (t.busy) {
+      t.pendingDeparture = true;
+      return;
+    }
+    this.startTour(ri);
+  }
+
+  private startTour(ri: number): void {
+    const t = this.tuggers[ri];
+    if (!t) return;
+    if (this.sim.now > t.scheduledDeparture) t.lateDepartures++;
+    t.busy = true;
+    t.tourStart = this.sim.now;
+    const rt = this.routes.get(t.type.kind);
+    if (!rt) return;
+    const plan: TourStep[] = [{ kind: 'loadAtStation' }];
+    let from = t.startAp;
+    for (const ap of [...t.stopAps, t.startAp]) {
+      for (const edge of rt.path(from, ap) ?? []) plan.push({ kind: 'drive', edge });
+      plan.push(ap === t.startAp ? { kind: 'unloadAtStation' } : { kind: 'stop', ap });
+      from = ap;
+    }
+    t.plan = plan;
+    this.runNextStep(ri);
+  }
+
+  private setTugger(t: TuggerRt, state: TuggerState): void {
+    t.state = state;
+    t.timer.set(this.sim.now, state);
+  }
+
+  private handling(t: TuggerRt, dist: Dist, n: number): number {
+    let total = 0;
+    for (let i = 0; i < n; i++) total += Math.max(0, sample(dist, t.rngHandling));
+    return total;
+  }
+
+  private runNextStep(ri: number): void {
+    const t = this.tuggers[ri];
+    if (!t) return;
+    const step = t.plan.shift();
+    t.motion = undefined;
+    if (!step) {
+      this.finishTour(ri);
+      return;
+    }
+    const capacity = t.type.capacity.amount;
+    let duration = 0;
+    switch (step.kind) {
+      case 'loadAtStation': {
+        const n = Math.min(capacity, t.prepared.length);
+        t.onBoardFull = t.prepared.splice(0, n);
+        duration = this.handling(t, t.type.loadTimePerLtS, n);
+        t.loadFactor.add(n / capacity);
+        this.setTugger(t, 'handling');
+        break;
+      }
+      case 'drive': {
+        const e = this.graph.edges[step.edge];
+        const a = e ? this.graph.nodes[e.from] : undefined;
+        const b = e ? this.graph.nodes[e.to] : undefined;
+        if (!e || !a || !b) break;
+        const loaded = t.onBoardFull.length + t.onBoardEmpty > 0;
+        const v = Math.min(
+          loaded ? t.type.speedLoadedMps : t.type.speedEmptyMps,
+          e.speedLimitMps ?? Number.POSITIVE_INFINITY,
+        );
+        duration = e.lengthM / v;
+        if (loaded) t.distanceLoadedM += e.lengthM;
+        else t.distanceEmptyM += e.lengthM;
+        t.edgePasses.set(step.edge, (t.edgePasses.get(step.edge) ?? 0) + 1);
+        t.motion = {
+          x0: a.pos.x,
+          y0: a.pos.y,
+          x1: b.pos.x,
+          y1: b.pos.y,
+          t0: this.sim.now,
+          t1: this.sim.now + duration,
+        };
+        t.position = { x: b.pos.x, y: b.pos.y };
+        this.setTugger(t, loaded ? 'travelLoaded' : 'travelEmpty');
+        break;
+      }
+      case 'stop': {
+        const deliver = t.onBoardFull.filter((c) => c.stopAp === step.ap);
+        t.onBoardFull = t.onBoardFull.filter((c) => c.stopAp !== step.ap);
+        for (const c of deliver) {
+          const slot = this.slots.get(c.slotKey);
+          if (!slot) continue;
+          receiveFull(slot, 1);
+          this.stockStats.get(c.slotKey)?.update(this.sim.now, onHandPcs(slot));
+        }
+        let empties = 0;
+        for (const [key, slot] of this.slots) {
+          if (this.kanbanBySlot.get(key)?.stopAp !== step.ap) continue;
+          const free = capacity - t.onBoardFull.length - t.onBoardEmpty - empties;
+          empties += takeEmpties(slot, free);
+        }
+        t.onBoardEmpty += empties;
+        const box = t.mailbox.get(step.ap) ?? [];
+        t.collected.push(...box.splice(0, box.length));
+        duration =
+          Math.max(0, sample(t.type.stopOverheadS, t.rngHandling)) +
+          this.handling(t, t.type.unloadTimePerLtS, deliver.length) +
+          this.handling(t, t.type.loadTimePerLtS, empties);
+        this.setTugger(t, 'handling');
+        // Die Ware gilt ab Beginn des Halts als bereitgestellt (Vereinfachung).
+        for (const c of deliver) this.onReplenished(c.slotKey);
+        break;
+      }
+      case 'unloadAtStation': {
+        duration = this.handling(t, t.type.unloadTimePerLtS, t.onBoardEmpty);
+        t.onBoardEmpty = 0;
+        t.pickQueue.push(...t.collected.splice(0, t.collected.length));
+        this.setTugger(t, 'handling');
+        this.startPicking(ri);
+        break;
+      }
+    }
+    this.sim.schedule(duration, { k: 'tuggerTaskDone', route: ri });
+  }
+
+  private finishTour(ri: number): void {
+    const t = this.tuggers[ri];
+    if (!t) return;
+    t.busy = false;
+    t.tours++;
+    t.tourTime.add(this.sim.now - t.tourStart);
+    this.setTugger(t, 'idle');
+    if (t.pendingDeparture) {
+      t.pendingDeparture = false;
+      this.startTour(ri);
+    }
+  }
+
+  private startPicking(ri: number): void {
+    const t = this.tuggers[ri];
+    if (!t || t.picking || t.pickQueue.length === 0) return;
+    t.picking = true;
+    this.sim.schedule(Math.max(0, sample(t.pickTime, t.rngPick)), { k: 'pickDone', route: ri });
+  }
+
+  private onPickDone(ri: number): void {
+    const t = this.tuggers[ri];
+    if (!t) return;
+    const card = t.pickQueue.shift();
+    if (card) t.prepared.push(card); // Supermarkt unbegrenzt nachversorgt (Annahme A-10)
+    t.picking = false;
+    this.startPicking(ri);
+  }
+
+  // ---------------------------------------------------------------- Lauf und Ergebnisse
+
+  /** Simuliert bis `until` (Standard: Ende des Auswertungszeitraums), höchstens `maxEvents` Ereignisse. */
+  advance(until = this.endTime, maxEvents = Number.POSITIVE_INFINITY) {
+    if (this.ended) return 'stopped' as const;
+    return this.sim.run(Math.min(until, this.endTime), maxEvents);
+  }
+
+  run(): RunResult {
+    this.advance();
+    return this.results();
+  }
+
+  get finished(): boolean {
+    return this.ended;
+  }
+
+  private evalDuration(): number {
+    return Math.max(0, this.sim.now - (this.warmUpDone ? this.evalStart : 0));
+  }
+
+  kpis(): Record<string, number> {
+    const now = this.sim.now;
+    const hours = this.evalDuration() / 3600;
+    const out: Record<string, number> = {};
+    this.lines.forEach((l, i) => {
+      const p = i === 0 ? '' : `${l.spec.id}.`;
+      const th = hours > 0 ? l.finished / hours : 0;
+      const w = l.leadTime.mean;
+      const L = l.wip.mean(now);
+      const running = l.stoppedSince !== undefined ? now - l.stoppedSince : 0;
+      out[`${p}throughputPerH`] = th;
+      out[`${p}finishedUnits`] = l.finished;
+      out[`${p}leadTimeMeanMin`] = w / 60;
+      out[`${p}wipMean`] = L;
+      // Little: L = λ·W mit λ = Ausbringung je s und W in s
+      out[`${p}littleDeviation`] =
+        L > 0 && Number.isFinite(w) ? (L - (th / 3600) * w) / L : Number.NaN;
+      const evalS = this.evalDuration();
+      out[`${p}stopMissingPartMin`] = l.stops.missingPart.seconds / 60;
+      out[`${p}stopOverrunMin`] = l.stops.overrun.seconds / 60;
+      out[`${p}stopOngoingMin`] = running / 60;
+      out[`${p}stopShare`] =
+        evalS > 0 ? (l.stops.missingPart.seconds + l.stops.overrun.seconds + running) / evalS : 0;
+      out[`${p}stopsMissingPart`] = l.stops.missingPart.count;
+    });
+    out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
+    this.tuggers.forEach((t, i) => {
+      const p = i === 0 ? 'tugger.' : `tugger.${t.routeId}.`;
+      const d = t.timer.durations(now);
+      const total = [...d.values()].reduce((a, b) => a + b, 0);
+      const busy = total - (d.get('idle') ?? 0);
+      out[`${p}utilization`] = total > 0 ? busy / total : 0;
+      out[`${p}distanceKm`] = (t.distanceLoadedM + t.distanceEmptyM) / 1000;
+      out[`${p}emptyRunShare`] =
+        t.distanceLoadedM + t.distanceEmptyM > 0
+          ? t.distanceEmptyM / (t.distanceLoadedM + t.distanceEmptyM)
+          : 0;
+      out[`${p}tours`] = t.tours;
+      out[`${p}tourTimeMeanMin`] = t.tourTime.mean / 60;
+      out[`${p}loadFactorMean`] = t.loadFactor.mean;
+      out[`${p}lateDepartures`] = t.lateDepartures;
+    });
+    return out;
+  }
+
+  results(): RunResult {
+    const now = this.sim.now;
+    const states = (timer: StateTimer<string>) => Object.fromEntries(timer.durations(now));
+    const stationStates: Record<string, Record<string, number>> = {};
+    for (const l of this.lines)
+      for (const st of l.stations) stationStates[st.id] = states(st.timer);
+    const tuggerStates: Record<string, Record<string, number>> = {};
+    const edgePasses: Record<string, number> = {};
+    for (const t of this.tuggers) {
+      tuggerStates[t.vehicleId] = states(t.timer);
+      for (const [e, n] of t.edgePasses) edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
+    }
+    const stockMean: Record<string, number> = {};
+    for (const [key, tw] of this.stockStats) stockMean[key] = tw.mean(now);
+    const conservation: ConservationRecord[] = [...this.slots].map(([slotKey, s]) => ({
+      slotKey,
+      initialPcs: s.initialPcs,
+      receivedPcs: s.receivedPcs,
+      consumedPcs: s.consumedPcs,
+      onHandPcs: onHandPcs(s),
+    }));
+    return {
+      eventCount: this.sim.eventCount,
+      eventLogHash: this.sim.logHash,
+      kpis: this.kpis(),
+      stationStates,
+      tuggerStates,
+      missingPartEvents: Object.fromEntries(this.missingEvents),
+      stockMean,
+      edgePasses,
+      conservation,
+    };
+  }
+
+  snapshot(): Snapshot {
+    const now = this.sim.now;
+    return {
+      time: now,
+      stations: this.lines.flatMap((l) =>
+        l.stations.map((st) => ({
+          id: st.id,
+          state: st.state,
+          ...(st.unit ? { unit: st.unit.variantId } : {}),
+        })),
+      ),
+      lines: this.lines.map((l) => ({
+        id: l.spec.id,
+        stopped: l.stoppedSince !== undefined,
+        finished: l.finished,
+      })),
+      vehicles: this.tuggers.map((t) => ({
+        id: t.vehicleId,
+        state: t.state,
+        x: t.position.x,
+        y: t.position.y,
+        motion: t.motion,
+        fullOnBoard: t.onBoardFull.length,
+        emptyOnBoard: t.onBoardEmpty,
+      })),
+      slots: [...this.slots]
+        .filter(([, s]) => !s.unlimited)
+        .map(([key, s]) => ({ key, fullLT: s.fullLT, maxFullLT: s.maxFullLT, openPcs: s.openPcs })),
+      kpis: this.kpis(),
+    };
+  }
+}

@@ -27,7 +27,7 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   Andienpunkt-Anbindung, Fahrzeugartfreigabe); Dijkstra mit Pfadrekonstruktion und Wegetabelle;
   Property-Test gegen Bellman-Ford.
 - US-108 bis US-110: Fabrikmodell mit synchron getakteter Linie (Stillstandsursachen Fehlteil und
-  Überzug), asynchronem Modus mit Puffern und Blockierung, Materialverbrauch nach Stückliste am
+  Taktüberschreitung), asynchronem Modus mit Puffern und Blockierung, Materialverbrauch nach Stückliste am
   Verbauort, Kanban-Regelkreisen (Auslöser onEmpty/onFirstPick), Routenzug nach Fahrplan mit
   Haltestellen, Leergutrücknahme und Kapazitätsgrenze, Kommissionierung im Supermarkt;
   Kennzahlen Ausbringung, DLZ, WIP, Little-Prüfung, Stillstand je Ursache, Fehlteilereignisse,

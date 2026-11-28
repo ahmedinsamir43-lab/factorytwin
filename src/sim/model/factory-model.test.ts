@@ -40,10 +40,10 @@ describe('Getaktete Linie (synchron)', () => {
     expect(r.kpis.leadTimeMeanMin).toBeCloseTo((3 * 72) / 60, 9);
   });
 
-  it('Taktüberschreitung: Ausbringung = 1/max(Takt, t_i), Stillstand als Überzug', () => {
+  it('Taktüberschreitung: Ausbringung = 1/max(Takt, t_i), Stillstand als Taktüberschreitung', () => {
     const r = run(lineOnly([60, 80, 65], 'synchronous'));
     expect(r.kpis.throughputPerH).toBeCloseTo(3600 / 80, 6);
-    // je Zyklus 8 s Überzug: Anteil 8/80 = 10 % der Auswertungszeit
+    // je Zyklus 8 s Taktüberschreitung: Anteil 8/80 = 10 % der Auswertungszeit
     expect((r.kpis.stopOverrunMin ?? 0) + (r.kpis.stopOngoingMin ?? 0)).toBeCloseTo(
       (36_000 * 0.1) / 60,
       6,
@@ -140,7 +140,7 @@ describe('Weitere Modellpfade', () => {
     expect(r.kpis['tugger.loadFactorMean'] ?? 0).toBeGreaterThan(0);
   });
 
-  it('Kapazitätsgrenze des Routenzugs: Ladefaktor ≤ 1, Überhang wartet auf den nächsten Umlauf', () => {
+  it('Kapazitätsgrenze des Routenzugs: Ladefaktor ≤ 1, Rest wartet auf den nächsten Umlauf', () => {
     const s = structuredClone(demo);
     const vt = s.catalog.vehicleTypes[0];
     if (vt) vt.capacity.amount = 5;

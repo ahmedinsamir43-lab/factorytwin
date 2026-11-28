@@ -6,7 +6,7 @@
     "description": "Synthetisches Demo-Szenario nach docs/demo-szenario.md, Version v0 (M1): getaktete Linie mit 7 Stationen, Kanban-Kreislauf (13 Regelkreise) mit einem Routenzug; GLT-Teile auf GLT-Bereitstellflächen, Kabelsatz auf einem JIS-Platzhalter, in v0 als unbegrenzt verfügbar angenommen.",
     "perspective": "OEM",
     "synthetic": true,
-    "assumptionsNote": "Alle Werte sind synthetische Annahmen; Herleitung in docs/demo-szenario.md. Bewusste Schwachstelle S-1: Airbag LL mit 10 statt 13 Kanban-Karten (regelmäßige Fehlteile erwartet)."
+    "assumptionsNote": "Alle Werte sind synthetische Annahmen; Herleitung in docs/demo-szenario.md. Bewusste Schwachstelle S-1: Airbag LL mit 10 statt 14 Kanban-Karten (regelmäßige Fehlteile erwartet)."
   },
   "layout": {
     "widthM": 80,
@@ -135,8 +135,8 @@
         "slots": [
           {
             "partNo": "07-0950",
-            "maxFullLT": 2,
-            "initialFullLT": 2
+            "maxFullLT": 3,
+            "initialFullLT": 3
           }
         ]
       },
@@ -165,8 +165,8 @@
         "slots": [
           {
             "partNo": "07-0812",
-            "maxFullLT": 2,
-            "initialFullLT": 2
+            "maxFullLT": 3,
+            "initialFullLT": 3
           }
         ]
       },
@@ -195,8 +195,8 @@
         "slots": [
           {
             "partNo": "07-0812",
-            "maxFullLT": 2,
-            "initialFullLT": 2
+            "maxFullLT": 3,
+            "initialFullLT": 3
           }
         ]
       },
@@ -225,18 +225,18 @@
         "slots": [
           {
             "partNo": "81-5001-L",
-            "maxFullLT": 13,
+            "maxFullLT": 14,
             "initialFullLT": 10
           },
           {
             "partNo": "81-5001-R",
-            "maxFullLT": 3,
-            "initialFullLT": 3
+            "maxFullLT": 4,
+            "initialFullLT": 4
           },
           {
             "partNo": "07-0812",
-            "maxFullLT": 2,
-            "initialFullLT": 2
+            "maxFullLT": 3,
+            "initialFullLT": 3
           }
         ]
       },
@@ -265,28 +265,28 @@
         "slots": [
           {
             "partNo": "81-6001",
-            "maxFullLT": 4,
-            "initialFullLT": 4
+            "maxFullLT": 5,
+            "initialFullLT": 5
           },
           {
             "partNo": "81-6002",
-            "maxFullLT": 8,
-            "initialFullLT": 8
-          },
-          {
-            "partNo": "81-6101",
-            "maxFullLT": 6,
-            "initialFullLT": 6
-          },
-          {
-            "partNo": "81-6102",
             "maxFullLT": 9,
             "initialFullLT": 9
           },
           {
+            "partNo": "81-6101",
+            "maxFullLT": 7,
+            "initialFullLT": 7
+          },
+          {
+            "partNo": "81-6102",
+            "maxFullLT": 10,
+            "initialFullLT": 10
+          },
+          {
             "partNo": "81-6103",
-            "maxFullLT": 5,
-            "initialFullLT": 5
+            "maxFullLT": 6,
+            "initialFullLT": 6
           }
         ]
       },
@@ -315,13 +315,13 @@
         "slots": [
           {
             "partNo": "81-7001",
-            "maxFullLT": 6,
-            "initialFullLT": 6
+            "maxFullLT": 7,
+            "initialFullLT": 7
           },
           {
             "partNo": "07-0812",
-            "maxFullLT": 2,
-            "initialFullLT": 2
+            "maxFullLT": 3,
+            "initialFullLT": 3
           }
         ]
       },
@@ -1378,7 +1378,7 @@
       "partNo": "07-0950",
       "pointOfUseId": "LR-010",
       "sourceId": "SM-1",
-      "cards": 2,
+      "cards": 3,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1427,7 +1427,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-020",
       "sourceId": "SM-1",
-      "cards": 2,
+      "cards": 3,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1441,7 +1441,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-030",
       "sourceId": "SM-1",
-      "cards": 2,
+      "cards": 3,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1469,7 +1469,7 @@
       "partNo": "81-5001-R",
       "pointOfUseId": "LR-040",
       "sourceId": "SM-1",
-      "cards": 3,
+      "cards": 4,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1478,7 +1478,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-040",
       "sourceId": "SM-1",
-      "cards": 2,
+      "cards": 3,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1497,7 +1497,7 @@
       "partNo": "81-6001",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 4,
+      "cards": 5,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1506,7 +1506,7 @@
       "partNo": "81-6002",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 8,
+      "cards": 9,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1515,7 +1515,7 @@
       "partNo": "81-6101",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 6,
+      "cards": 7,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1524,7 +1524,7 @@
       "partNo": "81-6102",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 9,
+      "cards": 10,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1533,7 +1533,7 @@
       "partNo": "81-6103",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 5,
+      "cards": 6,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1542,7 +1542,7 @@
       "partNo": "81-7001",
       "pointOfUseId": "LR-060",
       "sourceId": "SM-1",
-      "cards": 6,
+      "cards": 7,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1551,7 +1551,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-060",
       "sourceId": "SM-1",
-      "cards": 2,
+      "cards": 3,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },

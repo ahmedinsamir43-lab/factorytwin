@@ -50,7 +50,7 @@ function loopOf(s: Scenario, key: string) {
 }
 
 function supplyIndex(s: Scenario, key: string): number {
-  const i = s.supply.findIndex((p) => `${p.pointOfUseId}/${p.partNo}` === key);
+  const i = s.supply.findIndex((p) => p.kind !== 'jis' && `${p.pointOfUseId}/${p.partNo}` === key);
   expect(i).toBeGreaterThanOrEqual(0);
   return i;
 }

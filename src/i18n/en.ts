@@ -124,6 +124,8 @@ export const en: Record<MessageKey, string> = {
   'type.emptiesArea': 'Empties area',
   'type.shipping': 'Shipping / hand-over',
   'type.parking': 'Parking area',
+  'type.storage': 'Storage',
+  'type.dock': 'Goods receipt (dock)',
   'rule.objectOverlap': '{a} overlaps {b}.',
   'rule.wayBlocked': 'Traffic way {a} is blocked by {b}.',
   'rule.outsideHall': '{a} lies outside the hall.',

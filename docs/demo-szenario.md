@@ -163,7 +163,7 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
   - Damit ist der Zielkonflikt zwischen Bestand am Verbauort und Fördermitteleinsatz quantifizierbar.
 - **Limitation:** Schleppkurven des 10 m langen Zugs in den 90°-Ecken bei 3 m Wegbreite werden nicht betrachtet (Annahme A-02). In der Praxis werden Kurven häufig auf 3,5–4,5 m aufgeweitet (Erfahrungswert).
 
-### 6.3 Stapler (GLT, ab M2)
+### 6.3 Stapler (GLT, ab M2; umgesetzt in v1, Abschnitt 11)
 
 | Transportart                                                                                                                                   | Menge                 | Zeit je Spiel       | Stapler-Äquivalente |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------- | ------------------- |
@@ -252,6 +252,38 @@ Alle Wirkungen sind **Erwartungen** aus der Planungsrechnung. Sie werden nach de
 | Supermarkt-Nachschub                             | unbegrenzt (Annahme A-10)                                                                      | Bestellpunktverfahren aus Lager                                   |
 | Wareneingang, Schichtmodell, Personal, Störungen | –                                                                                              | vollständig                                                       |
 | Leergutsammelplatz                               | ohne Anbindung                                                                                 | nach Tagesmenge, getrennt nach KLT und GLT dimensioniert (US-210) |
+
+## 11 Version v1 (M2): Wareneingang, Lager, Stapler
+
+Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen durch eine geschlossene Versorgungskette. Das M1-Szenario bleibt als Referenz für die Validierung unter `scenarios/reference/demo-cockpit-v0.json` erhalten.
+
+**Kette:** LKW → Wareneingang (Dock) → Stapler → Lager → Stapler → GLT-Bereitstellfläche bzw. Supermarkt → Routenzug → Linienregal.
+
+| Element               | Festlegung v1                                                                                                                                                                                                               | Status                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Lager `STO-1`         | Nordwand, 48 m × 8 m, Hochregal bzw. Blocklager; Ein- und Auslagerzuschlag 45 s; Anfangsbestand ≈ 8 h Bedarf je Sachnummer; Gesamtkapazität 1 500 LT (wird in v1 nicht als Grenze erzwungen, A-30)                          | Annahme                                   |
+| Wareneingang `DOCK-1` | Nordwand, 2 Tore                                                                                                                                                                                                            | Annahme                                   |
+| Anlieferung           | 24 Zeitfenster je Tag (stündlich, Beginn jeweils xx:30 ab Kalenderbeginn); Verspätung Dreieck(−10; 0; 30) min; je LKW der Bedarf einer Stunde bei 50 Einheiten/h (kumulativ gerundet), im Mittel ≈ 32 Ladeeinheiten (25–41) | Annahme (A-31)                            |
+| Ladeeinheiten         | GLT einzeln; KLT 6147 als Palette mit 24 KLT, KLT 3147 als Gebinde mit 8 KLT                                                                                                                                                | Annahme                                   |
+| Staplerring           | 4 m breit, beidseitig (F-N, F-E, F-S, F-W), getrennt vom Routenzug-Rundkurs; nach ASR-Rechnung 2 · 1,2 + 2 · 0,5 + 0,4 = 3,8 m für Begegnungsverkehr ausreichend `[Quelle prüfen: ASR A1.8]`                                | Annahme                                   |
+| Stapler               | 5 Fahrzeuge, 2,0 / 1,7 m/s, Lastaufnahme und -abgabe je 20 s, 1 LE je Fahrt; Pool mit Disposition FCFS an das nächstgelegene freie Fahrzeug                                                                                 | Annahme                                   |
+| GLT-Bereitstellung    | Bestellpunktverfahren mit Q = 1; s = 1, wenn die Reichweite je GLT ≥ 15 min ist, sonst s = 2 (Querträger LL, Klimagerät, Instrumententafel LL). Doppelspiel: Leergut zum Leergutplatz `EMP-1`                               | Annahme (Hinweis des `logistik-reviewer`) |
+| Supermarkt            | Bestand je Sachnummer; Nachschub (s, Q) aus dem Lager mit s = ⌈0,5 h Bedarf⌉ + 2 KLT; Q = 24 KLT (Bedarf ≥ 6 KLT/h), 12 KLT (übrige 6147) bzw. 8 KLT (3147)                                                                 | Annahme                                   |
+| Kabelsatz             | weiterhin JIS-Platzhalter, unbegrenzt bis US-208                                                                                                                                                                            | Annahme                                   |
+
+**Probelauf** (4 Replikationen à 24 h nach 3 h Einschwingphase):
+
+| Kennzahl                                                | Sollfall                | Basisfall S-1               |
+| ------------------------------------------------------- | ----------------------- | --------------------------- |
+| Ausbringung                                             | 49,88–49,92 Einheiten/h | 43,8–44,4 Einheiten/h       |
+| GLT-Fehlteile                                           | 0                       | 0 (Fehlteile nur Airbag LL) |
+| Staplerauslastung                                       | 67–68 %                 | 62–63 %                     |
+| Transportaufträge                                       | ≈ 65 /h                 | ≈ 61 /h                     |
+| Mittlere Auftragsdurchlaufzeit (Anforderung bis Abgabe) | ≈ 7 min                 | ≈ 7 min                     |
+| LKW je Tag / Wartezeit am Tor / Standzeit               | 24 / 0 min / ≈ 15 min   | 24 / 0 min / ≈ 15 min       |
+| Fehlbestände im Supermarkt                              | 0                       | 0                           |
+
+Die Staplerauslastung liegt im Bereich von 65–88 %, den die Planungsrechnung (Abschnitt 6.3) und der `logistik-reviewer` erwarten. Die formale Prüfung übernimmt der `sim-validator`.
 
 ## 10 Simulationsergebnisse v0 (M1)
 

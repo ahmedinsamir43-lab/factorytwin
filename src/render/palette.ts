@@ -56,6 +56,8 @@ export const objectColor: Record<LayoutObject['type'], number> = {
   emptiesArea: 0xcfcfcf,
   shipping: 0xe6bfa8,
   parking: 0xdce3e6,
+  storage: 0xc9b79c,
+  dock: 0xa9c4c4,
 };
 
 const DARK = 0x1c2430;

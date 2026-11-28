@@ -24,7 +24,7 @@ export function relErr(actual: number, expected: number): number {
 
 export function loadDemo(): Scenario {
   const text = readFileSync(
-    new URL('../../../scenarios/demo-cockpit.json', import.meta.url),
+    new URL('../../../scenarios/reference/demo-cockpit-v0.json', import.meta.url),
     'utf-8',
   );
   const r = parseScenarioJson(text);

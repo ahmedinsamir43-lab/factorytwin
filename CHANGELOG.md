@@ -2,6 +2,19 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – M2
+
+### Neu
+
+- US-201 bis US-203: Wareneingang mit Toren und LKW-Zeitfenstern, Lager, Staplerpool (FCFS, nächstgelegenes
+  freies Fahrzeug, Doppelspiel mit Leergut), Bestellpunktverfahren für GLT-Bereitstellung und Supermarkt-Nachschub;
+  Supermarkt mit Bestand und Fehlbestandszählung; Demo-Szenario v1; Referenzszenario v0 für die Validierung.
+
+### Behoben
+
+- Kommissionierung: Ein leeres Supermarktfach blockierte die ganze Kartenwarteschlange, und eine verschachtelte
+  Kommissionierung überschrieb Karten (Kartenverlust). Jetzt werden betroffene Karten übersprungen und nachgeholt.
+
 ## M1 – MVP (2026-11-28)
 
 Umgesetzt: US-101 bis US-115. Offener Befund: V-9 (siehe `docs/validierung.md`).

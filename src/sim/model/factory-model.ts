@@ -6,10 +6,13 @@ import type { RngStreams, Xoshiro128ss } from '../core/rng';
 import { Simulator } from '../core/simulator';
 import { StateTimer, StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
+import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
+import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
 import {
   availablePcs,
   consume,
   createSlot,
+  dispatchFull,
   onHandPcs,
   receiveFull,
   takeEmpties,
@@ -23,19 +26,9 @@ import {
  * Kanban-Regelkreise mit Routenzug nach Fahrplan, Kommissionierung im Supermarkt.
  */
 
-type ModelEvent =
-  | { readonly k: 'arrival'; readonly line: number }
-  | { readonly k: 'taktDue'; readonly line: number }
-  | { readonly k: 'processEnd'; readonly line: number; readonly station: number }
-  | { readonly k: 'tuggerDeparture'; readonly route: number }
-  | { readonly k: 'tuggerTaskDone'; readonly route: number }
-  | { readonly k: 'pickDone'; readonly route: number }
-  | { readonly k: 'warmUpEnd' }
-  | { readonly k: 'endOfRun' };
-
 export type StationState = 'empty' | 'working' | 'done' | 'missingPart' | 'starved' | 'blocked';
 export type StopCause = 'missingPart' | 'overrun';
-export type TuggerState = 'idle' | 'travelLoaded' | 'travelEmpty' | 'handling';
+export type TuggerState = VehicleState;
 
 interface WorkUnit {
   readonly id: number;
@@ -86,15 +79,8 @@ interface Card {
   readonly partNo: string;
   readonly slotKey: string;
   readonly stopAp: string;
-}
-
-interface Motion {
-  readonly x0: number;
-  readonly y0: number;
-  readonly x1: number;
-  readonly y1: number;
-  readonly t0: number;
-  readonly t1: number;
+  /** Platz im Supermarkt, falls dieser Bestand führt (sonst unbegrenzt, A-10). */
+  readonly smKey: string | undefined;
 }
 
 type TourStep =
@@ -119,6 +105,9 @@ interface TuggerRt {
   /** Vom Fahrer eingesammelte, noch nicht kommissionierte Karten. */
   readonly pickQueue: Card[];
   picking: boolean;
+  /** Karten, deren Supermarktfach leer war (Fehlbestand); sie werden nach Nachschub nachgeholt. */
+  readonly blockedCards: Set<Card>;
+  currentPick: Card | undefined;
   /** Kommissionierte volle Ladungsträger am Bahnhof. */
   readonly prepared: Card[];
   /** Volle Ladungsträger an Bord. */
@@ -165,6 +154,7 @@ export interface ConservationRecord {
 
 export interface VehicleSnapshot {
   readonly id: string;
+  readonly kind: 'tugger' | 'forklift';
   readonly state: TuggerState;
   readonly x: number;
   readonly y: number;
@@ -216,8 +206,10 @@ export class FactoryModel {
   private readonly slotStation = new Map<string, { line: number; station: number }>();
   private readonly kanbanBySlot = new Map<
     string,
-    { trigger: 'onEmpty' | 'onFirstPick'; route: number; stopAp: string }
+    { trigger: 'onEmpty' | 'onFirstPick'; route: number; stopAp: string; smKey: string | undefined }
   >();
+  private readonly logistics: Intralogistics;
+  private smShortages = 0;
   private readonly stockStats = new Map<string, TimeWeighted>();
   private readonly missingEvents = new Map<string, number>();
   private readonly pendingMissing: string[] = [];
@@ -232,12 +224,7 @@ export class FactoryModel {
     private readonly scenario: Scenario,
     private readonly streams: RngStreams,
   ) {
-    this.sim = new Simulator<ModelEvent>({
-      describe: (e) => ({
-        type: e.k,
-        entityId: 'line' in e ? String(e.line) : 'route' in e ? String(e.route) : '-',
-      }),
-    });
+    this.sim = new Simulator<ModelEvent>({ describe: describeEvent });
     this.sim.setHandler((ev) => {
       this.handle(ev.payload);
     });
@@ -248,6 +235,18 @@ export class FactoryModel {
     this.buildSlots();
     scenario.lines.forEach((l, i) => this.lines.push(this.buildLine(l, i)));
     scenario.tuggerRoutes.forEach((r, i) => this.tuggers.push(this.buildTugger(r.id, i)));
+    this.logistics = new Intralogistics({
+      sim: this.sim,
+      scenario,
+      graph: this.graph,
+      streams,
+      stats: this.stats,
+      slot: (key) => this.slots.get(key),
+      stockChanged: (key) => {
+        this.stockChanged(key);
+      },
+    });
+    for (const key of this.slots.keys()) this.logistics.checkReorder(key);
     if (this.evalStart > 0) this.sim.scheduleAt(this.evalStart, { k: 'warmUpEnd' }, -10);
     // Auswertungszeitraum halboffen [warmUp, Ende): Das Ende-Ereignis hat Vorrang vor gleichzeitigen Ereignissen.
     this.sim.scheduleAt(this.endTime, { k: 'endOfRun' }, -20);
@@ -274,8 +273,13 @@ export class FactoryModel {
     );
     const routeIndex = new Map(s.tuggerRoutes.map((r, i) => [r.id, i]));
     for (const o of s.layout.objects) {
-      if (o.type !== 'lineRack' && o.type !== 'stagingArea') continue;
-      for (const sl of o.slots) {
+      const objSlots =
+        o.type === 'lineRack' || o.type === 'stagingArea' || o.type === 'storage'
+          ? o.slots
+          : o.type === 'supermarket'
+            ? (o.slots ?? [])
+            : [];
+      for (const sl of objSlots) {
         const key = slotKeyOf(o.id, sl.partNo);
         const part = parts.get(sl.partNo);
         if (!part) continue;
@@ -304,10 +308,12 @@ export class FactoryModel {
           `Kanban ${p.partNo}@${p.pointOfUseId}: Haltestelle ${stopAp} liegt nicht auf Route ${p.tuggerRouteId}`,
         );
       }
+      const smKey = slotKeyOf(p.sourceId, p.partNo);
       this.kanbanBySlot.set(slotKeyOf(p.pointOfUseId, p.partNo), {
         trigger: p.trigger,
         route,
         stopAp,
+        smKey: this.slots.has(smKey) ? smKey : undefined,
       });
     }
   }
@@ -400,6 +406,8 @@ export class FactoryModel {
       mailbox: new Map(route.stops.map((st) => [st.accessPointId, []])),
       pickQueue: [],
       picking: false,
+      blockedCards: new Set(),
+      currentPick: undefined,
       prepared: [],
       onBoardFull: [],
       onBoardEmpty: 0,
@@ -442,7 +450,7 @@ export class FactoryModel {
         );
       }
       for (let i = 0; i < extra; i++)
-        t.pickQueue.push({ partNo: p.partNo, slotKey: key, stopAp: kb.stopAp });
+        t.pickQueue.push({ partNo: p.partNo, slotKey: key, stopAp: kb.stopAp, smKey: kb.smKey });
     }
     this.tuggers.forEach((_t, i) => {
       this.startPicking(i);
@@ -470,6 +478,12 @@ export class FactoryModel {
         break;
       case 'pickDone':
         this.onPickDone(ev.route);
+        break;
+      case 'forkliftTaskDone':
+        this.logistics.onTaskDone(ev.vehicle);
+        break;
+      case 'truckArrival':
+        this.logistics.onTruckArrival(ev.window);
         break;
       case 'warmUpEnd':
         this.onWarmUpEnd();
@@ -506,6 +520,9 @@ export class FactoryModel {
       t.lateDepartures = 0;
       t.edgePasses.clear();
     }
+    this.logistics.resetForWarmUp();
+    // Fehlbestände, die in der Einschwingphase begannen und andauern, zählen im Auswertungszeitraum.
+    this.smShortages = this.tuggers.reduce((a, t) => a + t.blockedCards.size, 0);
     this.missingEvents.clear();
     for (const partNo of this.pendingMissing.splice(0)) {
       this.missingEvents.set(partNo, (this.missingEvents.get(partNo) ?? 0) + 1);
@@ -571,6 +588,24 @@ export class FactoryModel {
     const events = consume(slot, qty);
     this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
     for (const e of events) this.onContainerEvent(key, e);
+    this.logistics.checkReorder(key);
+  }
+
+  /**
+   * Zentrale Reaktion auf Bestandsänderungen eines Platzes: Statistik, wartende Stationen,
+   * blockierte Kommissionierung und Bestellpunktprüfung.
+   */
+  private stockChanged(key: string): void {
+    const slot = this.slots.get(key);
+    if (!slot) return;
+    this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
+    this.onReplenished(key);
+    if (slot.fullLT > 0) {
+      this.tuggers.forEach((t, i) => {
+        if (t.blockedCards.size > 0) this.startPicking(i);
+      });
+    }
+    this.logistics.checkReorder(key);
   }
 
   private keyOfSlot(slot: SlotState): string {
@@ -588,7 +623,7 @@ export class FactoryModel {
     if (!fires) return;
     this.tuggers[kb.route]?.mailbox
       .get(kb.stopAp)
-      ?.push({ partNo: e.partNo, slotKey: key, stopAp: kb.stopAp });
+      ?.push({ partNo: e.partNo, slotKey: key, stopAp: kb.stopAp, smKey: kb.smKey });
   }
 
   // -------- synchrone Linie
@@ -897,18 +932,43 @@ export class FactoryModel {
     }
   }
 
+  /**
+   * Kommissionierung in Kartenreihenfolge. Ist das Supermarktfach einer Karte leer (Fehlbestand),
+   * überspringt die Kommissionierkraft sie und holt sie nach, sobald Nachschub eintrifft.
+   */
   private startPicking(ri: number): void {
     const t = this.tuggers[ri];
     if (!t || t.picking || t.pickQueue.length === 0) return;
+    const idx = t.pickQueue.findIndex((c) => {
+      const sm = c.smKey ? this.slots.get(c.smKey) : undefined;
+      const ok = !sm || sm.fullLT > 0;
+      if (!ok && !t.blockedCards.has(c)) {
+        t.blockedCards.add(c);
+        this.smShortages++;
+      }
+      return ok;
+    });
+    const card = idx >= 0 ? t.pickQueue[idx] : undefined;
+    if (!card) return;
+    t.pickQueue.splice(idx, 1);
+    t.blockedCards.delete(card);
+    // Erst als beschäftigt markieren, dann Bestand melden: Die Meldung kann startPicking erneut
+    // aufrufen und darf die laufende Kommissionierung nicht überschreiben.
+    t.currentPick = card;
     t.picking = true;
+    const sm = card.smKey ? this.slots.get(card.smKey) : undefined;
+    if (card.smKey && sm) {
+      dispatchFull(sm, 1);
+      this.stockChanged(card.smKey);
+    }
     this.sim.schedule(Math.max(0, sample(t.pickTime, t.rngPick)), { k: 'pickDone', route: ri });
   }
 
   private onPickDone(ri: number): void {
     const t = this.tuggers[ri];
     if (!t) return;
-    const card = t.pickQueue.shift();
-    if (card) t.prepared.push(card); // Supermarkt unbegrenzt nachversorgt (Annahme A-10)
+    if (t.currentPick) t.prepared.push(t.currentPick);
+    t.currentPick = undefined;
     t.picking = false;
     this.startPicking(ri);
   }
@@ -960,6 +1020,8 @@ export class FactoryModel {
       out[`${p}stopsMissingPart`] = l.stops.missingPart.count;
     });
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
+    out['supermarket.shortageEvents'] = this.smShortages;
+    Object.assign(out, this.logistics.kpis(now, hours));
     this.tuggers.forEach((t, i) => {
       const p = i === 0 ? 'tugger.' : `tugger.${t.routeId}.`;
       const d = t.timer.durations(now);
@@ -990,6 +1052,10 @@ export class FactoryModel {
     for (const t of this.tuggers) {
       tuggerStates[t.vehicleId] = states(t.timer);
       for (const [e, n] of t.edgePasses) edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
+    }
+    Object.assign(tuggerStates, this.logistics.states(now));
+    for (const [e, n] of this.logistics.edgePasses) {
+      edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
     }
     const stockMean: Record<string, number> = {};
     for (const [key, tw] of this.stockStats) stockMean[key] = tw.mean(now);
@@ -1037,17 +1103,32 @@ export class FactoryModel {
                 .filter((st) => st.state === 'working' || st.state === 'missingPart')
                 .map((st) => ({ station: st.id, state: st.state, parts: [...st.missingParts] })),
       })),
-      vehicles: this.tuggers.map((t) => ({
-        id: t.vehicleId,
-        state: t.state,
-        x: t.position.x,
-        y: t.position.y,
-        motion: t.motion,
-        fullOnBoard: t.onBoardFull.length,
-        emptyOnBoard: t.onBoardEmpty,
-      })),
+      vehicles: [
+        ...this.tuggers.map((t) => ({
+          id: t.vehicleId,
+          kind: 'tugger' as const,
+          state: t.state,
+          x: t.position.x,
+          y: t.position.y,
+          motion: t.motion,
+          fullOnBoard: t.onBoardFull.length,
+          emptyOnBoard: t.onBoardEmpty,
+        })),
+        ...this.logistics.snapshots().map((f: ForkliftSnapshot) => ({
+          id: f.id,
+          kind: 'forklift' as const,
+          state: f.state,
+          x: f.x,
+          y: f.y,
+          motion: f.motion,
+          fullOnBoard: f.carrying,
+          emptyOnBoard: 0,
+        })),
+      ],
       slots: [...this.slots]
-        .filter(([, s]) => !s.unlimited)
+        .filter(
+          ([key, s]) => !s.unlimited && (this.slotStation.has(key) || this.kanbanBySlot.has(key)),
+        )
         .map(([key, s]) => ({ key, fullLT: s.fullLT, maxFullLT: s.maxFullLT, openPcs: s.openPcs })),
       kpis: this.kpis(),
     };

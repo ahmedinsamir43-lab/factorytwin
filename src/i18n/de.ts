@@ -124,6 +124,8 @@ export const de = {
   'type.emptiesArea': 'Leergutplatz',
   'type.shipping': 'Warenausgang / Übergabe',
   'type.parking': 'Parkfläche',
+  'type.storage': 'Lager',
+  'type.dock': 'Wareneingang (Dock)',
   'rule.objectOverlap': '{a} überschneidet {b}.',
   'rule.wayBlocked': 'Verkehrsweg {a} ist durch {b} verstellt.',
   'rule.outsideHall': '{a} liegt außerhalb der Halle.',

@@ -7,7 +7,10 @@ import { FactoryModel } from './factory-model';
 
 const demo = scenarioSchema.parse(
   JSON.parse(
-    readFileSync(new URL('../../../scenarios/demo-cockpit.json', import.meta.url), 'utf-8'),
+    readFileSync(
+      new URL('../../../scenarios/reference/demo-cockpit-v0.json', import.meta.url),
+      'utf-8',
+    ),
   ),
 );
 const c = (value: number): Dist => ({ kind: 'const', value });

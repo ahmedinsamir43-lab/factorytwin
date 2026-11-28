@@ -1,0 +1,1623 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "demo-cockpit",
+    "name": "Cockpit-Vormontage (OEM) – Demo v0",
+    "description": "Synthetisches Demo-Szenario nach docs/demo-szenario.md, Version v0 (M1): getaktete Linie mit 7 Stationen, Kanban-Kreislauf (13 Regelkreise) mit einem Routenzug; GLT-Teile auf GLT-Bereitstellflächen, Kabelsatz auf einem JIS-Platzhalter, in v0 als unbegrenzt verfügbar angenommen.",
+    "perspective": "OEM",
+    "synthetic": true,
+    "assumptionsNote": "Alle Werte sind synthetische Annahmen; Herleitung in docs/demo-szenario.md. Bewusste Schwachstelle S-1: Airbag LL mit 10 statt 14 Kanban-Karten (regelmäßige Fehlteile erwartet)."
+  },
+  "layout": {
+    "widthM": 80,
+    "depthM": 50,
+    "objects": [
+      {
+        "id": "OBJ-ST-010",
+        "name": "ST-010",
+        "type": "station",
+        "lineId": "L-CP",
+        "rect": {
+          "x": 20,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "OBJ-ST-020",
+        "name": "ST-020",
+        "type": "station",
+        "lineId": "L-CP",
+        "rect": {
+          "x": 26,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "OBJ-ST-030",
+        "name": "ST-030",
+        "type": "station",
+        "lineId": "L-CP",
+        "rect": {
+          "x": 32,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "OBJ-ST-040",
+        "name": "ST-040",
+        "type": "station",
+        "lineId": "L-CP",
+        "rect": {
+          "x": 38,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "OBJ-ST-050",
+        "name": "ST-050",
+        "type": "station",
+        "lineId": "L-CP",
+        "rect": {
+          "x": 44,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "OBJ-ST-060",
+        "name": "ST-060",
+        "type": "station",
+        "lineId": "L-CP",
+        "rect": {
+          "x": 50,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "OBJ-ST-070",
+        "name": "ST-070",
+        "type": "station",
+        "lineId": "L-CP",
+        "rect": {
+          "x": 56,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "LR-010",
+        "name": "Linienregal ST-010",
+        "type": "lineRack",
+        "stationId": "ST-010",
+        "rect": {
+          "x": 21,
+          "y": 35,
+          "w": 4,
+          "h": 2
+        },
+        "rotation": 0,
+        "accessPoints": [
+          {
+            "id": "AP-LR-010",
+            "local": {
+              "x": 2,
+              "y": 0
+            },
+            "role": "both"
+          }
+        ],
+        "slots": [
+          {
+            "partNo": "07-0950",
+            "maxFullLT": 3,
+            "initialFullLT": 3
+          }
+        ]
+      },
+      {
+        "id": "LR-020",
+        "name": "Linienregal ST-020",
+        "type": "lineRack",
+        "stationId": "ST-020",
+        "rect": {
+          "x": 27,
+          "y": 35,
+          "w": 4,
+          "h": 2
+        },
+        "rotation": 0,
+        "accessPoints": [
+          {
+            "id": "AP-LR-020",
+            "local": {
+              "x": 2,
+              "y": 0
+            },
+            "role": "both"
+          }
+        ],
+        "slots": [
+          {
+            "partNo": "07-0812",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "LR-030",
+        "name": "Linienregal ST-030",
+        "type": "lineRack",
+        "stationId": "ST-030",
+        "rect": {
+          "x": 33,
+          "y": 35,
+          "w": 4,
+          "h": 2
+        },
+        "rotation": 0,
+        "accessPoints": [
+          {
+            "id": "AP-LR-030",
+            "local": {
+              "x": 2,
+              "y": 0
+            },
+            "role": "both"
+          }
+        ],
+        "slots": [
+          {
+            "partNo": "07-0812",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "LR-040",
+        "name": "Linienregal ST-040",
+        "type": "lineRack",
+        "stationId": "ST-040",
+        "rect": {
+          "x": 39,
+          "y": 35,
+          "w": 4,
+          "h": 2
+        },
+        "rotation": 0,
+        "accessPoints": [
+          {
+            "id": "AP-LR-040",
+            "local": {
+              "x": 2,
+              "y": 0
+            },
+            "role": "both"
+          }
+        ],
+        "slots": [
+          {
+            "partNo": "81-5001-L",
+            "maxFullLT": 14,
+            "initialFullLT": 10
+          },
+          {
+            "partNo": "81-5001-R",
+            "maxFullLT": 4,
+            "initialFullLT": 4
+          },
+          {
+            "partNo": "07-0812",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "LR-050",
+        "name": "Linienregal ST-050",
+        "type": "lineRack",
+        "stationId": "ST-050",
+        "rect": {
+          "x": 45,
+          "y": 35,
+          "w": 4,
+          "h": 2
+        },
+        "rotation": 0,
+        "accessPoints": [
+          {
+            "id": "AP-LR-050",
+            "local": {
+              "x": 2,
+              "y": 0
+            },
+            "role": "both"
+          }
+        ],
+        "slots": [
+          {
+            "partNo": "81-6001",
+            "maxFullLT": 5,
+            "initialFullLT": 5
+          },
+          {
+            "partNo": "81-6002",
+            "maxFullLT": 9,
+            "initialFullLT": 9
+          },
+          {
+            "partNo": "81-6101",
+            "maxFullLT": 7,
+            "initialFullLT": 7
+          },
+          {
+            "partNo": "81-6102",
+            "maxFullLT": 10,
+            "initialFullLT": 10
+          },
+          {
+            "partNo": "81-6103",
+            "maxFullLT": 6,
+            "initialFullLT": 6
+          }
+        ]
+      },
+      {
+        "id": "LR-060",
+        "name": "Linienregal ST-060",
+        "type": "lineRack",
+        "stationId": "ST-060",
+        "rect": {
+          "x": 51,
+          "y": 35,
+          "w": 4,
+          "h": 2
+        },
+        "rotation": 0,
+        "accessPoints": [
+          {
+            "id": "AP-LR-060",
+            "local": {
+              "x": 2,
+              "y": 0
+            },
+            "role": "both"
+          }
+        ],
+        "slots": [
+          {
+            "partNo": "81-7001",
+            "maxFullLT": 7,
+            "initialFullLT": 7
+          },
+          {
+            "partNo": "07-0812",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "SM-1",
+        "name": "Supermarkt",
+        "type": "supermarket",
+        "rect": {
+          "x": 20,
+          "y": 12,
+          "w": 20,
+          "h": 10
+        },
+        "rotation": 0,
+        "accessPoints": [
+          {
+            "id": "AP-SM-1",
+            "local": {
+              "x": 10,
+              "y": 10
+            },
+            "role": "both"
+          }
+        ],
+        "pickTimePerLtS": {
+          "kind": "const",
+          "value": 15
+        }
+      },
+      {
+        "id": "SHIP-1",
+        "name": "Übergabe Endmontage",
+        "type": "shipping",
+        "rect": {
+          "x": 74,
+          "y": 38,
+          "w": 4,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "EMP-1",
+        "name": "Leergutsammelplatz",
+        "type": "emptiesArea",
+        "capacityLT": 200,
+        "rect": {
+          "x": 42,
+          "y": 12,
+          "w": 6,
+          "h": 6
+        },
+        "rotation": 0,
+        "accessPoints": []
+      },
+      {
+        "id": "BF-010",
+        "name": "GLT-Bereitstellfläche ST-010",
+        "type": "stagingArea",
+        "stationId": "ST-010",
+        "rect": {
+          "x": 20,
+          "y": 42,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": [],
+        "slots": [
+          {
+            "partNo": "81-1001-L",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          },
+          {
+            "partNo": "81-1001-R",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "BF-020",
+        "name": "GLT-Bereitstellfläche ST-020",
+        "type": "stagingArea",
+        "stationId": "ST-020",
+        "rect": {
+          "x": 26,
+          "y": 42,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": [],
+        "slots": [
+          {
+            "partNo": "81-3001",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "BF-030",
+        "name": "GLT-Bereitstellfläche ST-030",
+        "type": "stagingArea",
+        "stationId": "ST-030",
+        "rect": {
+          "x": 32,
+          "y": 42,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": [],
+        "slots": [
+          {
+            "partNo": "81-4001-L",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          },
+          {
+            "partNo": "81-4001-R",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "BF-040",
+        "name": "GLT-Bereitstellfläche ST-040",
+        "type": "stagingArea",
+        "stationId": "ST-040",
+        "rect": {
+          "x": 38,
+          "y": 42,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": [],
+        "slots": [
+          {
+            "partNo": "81-5101-L",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          },
+          {
+            "partNo": "81-5101-R",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "BF-060",
+        "name": "GLT-Bereitstellfläche ST-060",
+        "type": "stagingArea",
+        "stationId": "ST-060",
+        "rect": {
+          "x": 50,
+          "y": 42,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": [],
+        "slots": [
+          {
+            "partNo": "81-8001-L",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          },
+          {
+            "partNo": "81-8001-R",
+            "maxFullLT": 2,
+            "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "JIS-010",
+        "name": "JIS-Bereitstellplatz Kabelsatz (Platzhalter bis US-208)",
+        "type": "stagingArea",
+        "stationId": "ST-010",
+        "rect": {
+          "x": 14,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": [],
+        "slots": [
+          {
+            "partNo": "81-2001",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2002",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2003",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2004",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2005",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2006",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          }
+        ]
+      }
+    ],
+    "ways": [
+      {
+        "id": "W-N",
+        "from": {
+          "x": 10,
+          "y": 23.5
+        },
+        "to": {
+          "x": 70,
+          "y": 23.5
+        },
+        "widthM": 3,
+        "usage": "vehicle",
+        "direction": "forward",
+        "allowedVehicleKinds": ["tugger"]
+      },
+      {
+        "id": "W-E",
+        "from": {
+          "x": 70,
+          "y": 23.5
+        },
+        "to": {
+          "x": 70,
+          "y": 33.5
+        },
+        "widthM": 3,
+        "usage": "vehicle",
+        "direction": "forward",
+        "allowedVehicleKinds": ["tugger"]
+      },
+      {
+        "id": "W-S",
+        "from": {
+          "x": 70,
+          "y": 33.5
+        },
+        "to": {
+          "x": 10,
+          "y": 33.5
+        },
+        "widthM": 3,
+        "usage": "vehicle",
+        "direction": "forward",
+        "allowedVehicleKinds": ["tugger"]
+      },
+      {
+        "id": "W-W",
+        "from": {
+          "x": 10,
+          "y": 33.5
+        },
+        "to": {
+          "x": 10,
+          "y": 23.5
+        },
+        "widthM": 3,
+        "usage": "vehicle",
+        "direction": "forward",
+        "allowedVehicleKinds": ["tugger"]
+      }
+    ],
+    "obstacles": [
+      {
+        "id": "COL-1",
+        "kind": "column",
+        "rect": {
+          "x": 20,
+          "y": 25,
+          "w": 1,
+          "h": 1
+        }
+      },
+      {
+        "id": "COL-2",
+        "kind": "column",
+        "rect": {
+          "x": 40,
+          "y": 25,
+          "w": 1,
+          "h": 1
+        }
+      },
+      {
+        "id": "COL-3",
+        "kind": "column",
+        "rect": {
+          "x": 60,
+          "y": 25,
+          "w": 1,
+          "h": 1
+        }
+      }
+    ]
+  },
+  "catalog": {
+    "containerTypes": [
+      {
+        "id": "KLT-3147",
+        "class": "KLT",
+        "designation": "VDA-KLT 3147",
+        "outerMm": {
+          "l": 300,
+          "w": 200,
+          "h": 147
+        },
+        "foldable": false
+      },
+      {
+        "id": "KLT-4147",
+        "class": "KLT",
+        "designation": "VDA-KLT 4147",
+        "outerMm": {
+          "l": 400,
+          "w": 300,
+          "h": 147
+        },
+        "foldable": false
+      },
+      {
+        "id": "KLT-6147",
+        "class": "KLT",
+        "designation": "VDA-KLT 6147",
+        "outerMm": {
+          "l": 600,
+          "w": 400,
+          "h": 147
+        },
+        "foldable": false
+      },
+      {
+        "id": "GLT-GB",
+        "class": "GLT",
+        "designation": "Gitterboxpalette",
+        "outerMm": {
+          "l": 1240,
+          "w": 835,
+          "h": 970
+        },
+        "foldable": false
+      },
+      {
+        "id": "GLT-SG",
+        "class": "GLT",
+        "designation": "Sondergestell (Querträger, Instrumententafel)",
+        "outerMm": {
+          "l": 1600,
+          "w": 1200,
+          "h": 1100
+        },
+        "foldable": false
+      },
+      {
+        "id": "JIS-SG",
+        "class": "GLT",
+        "designation": "JIS-Sequenzgestell (10 Plätze)",
+        "outerMm": {
+          "l": 1600,
+          "w": 1000,
+          "h": 1200
+        },
+        "foldable": false
+      }
+    ],
+    "vehicleTypes": [
+      {
+        "id": "VT-RZ",
+        "kind": "tugger",
+        "name": "Routenzug (3 Anhänger)",
+        "speedEmptyMps": 1.7,
+        "speedLoadedMps": 1.4,
+        "capacity": {
+          "unit": "KLT",
+          "amount": 36
+        },
+        "lengthM": 10,
+        "widthM": 1.2,
+        "loadTimePerLtS": {
+          "kind": "const",
+          "value": 10
+        },
+        "unloadTimePerLtS": {
+          "kind": "const",
+          "value": 10
+        },
+        "stopOverheadS": {
+          "kind": "const",
+          "value": 30
+        },
+        "costs": {
+          "investEur": 0,
+          "operatingEurPerH": 0
+        },
+        "requiresDriver": true
+      }
+    ]
+  },
+  "parts": [
+    {
+      "partNo": "81-1001-L",
+      "description": "Querträger Cockpit LL",
+      "containerTypeId": "GLT-SG",
+      "qtyPerContainer": 8,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-1001-R",
+      "description": "Querträger Cockpit RL",
+      "containerTypeId": "GLT-SG",
+      "qtyPerContainer": 8,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-2001",
+      "description": "Kabelsatz Cockpit LL Basis",
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-2002",
+      "description": "Kabelsatz Cockpit LL Komfort",
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-2003",
+      "description": "Kabelsatz Cockpit LL Premium",
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-2004",
+      "description": "Kabelsatz Cockpit RL Basis",
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-2005",
+      "description": "Kabelsatz Cockpit RL Komfort",
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-2006",
+      "description": "Kabelsatz Cockpit RL Premium",
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-3001",
+      "description": "Klimagerät",
+      "containerTypeId": "GLT-GB",
+      "qtyPerContainer": 6,
+      "variantSpecific": false
+    },
+    {
+      "partNo": "81-4001-L",
+      "description": "Lenksäule LL",
+      "containerTypeId": "GLT-GB",
+      "qtyPerContainer": 12,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-4001-R",
+      "description": "Lenksäule RL",
+      "containerTypeId": "GLT-GB",
+      "qtyPerContainer": 12,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-5001-L",
+      "description": "Airbagmodul Beifahrer LL",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 4,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-5001-R",
+      "description": "Airbagmodul Beifahrer RL",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 4,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-5101-L",
+      "description": "Handschuhkasten LL",
+      "containerTypeId": "GLT-GB",
+      "qtyPerContainer": 16,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-5101-R",
+      "description": "Handschuhkasten RL",
+      "containerTypeId": "GLT-GB",
+      "qtyPerContainer": 16,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-6001",
+      "description": "Kombiinstrument analog",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 6,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-6002",
+      "description": "Kombiinstrument digital",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 6,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-6101",
+      "description": "Head Unit Basis",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 4,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-6102",
+      "description": "Head Unit Komfort",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 4,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-6103",
+      "description": "Head Unit Premium",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 4,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-7001",
+      "description": "Luftdüsen-Set",
+      "containerTypeId": "KLT-6147",
+      "qtyPerContainer": 10,
+      "variantSpecific": false
+    },
+    {
+      "partNo": "07-0812",
+      "description": "Schraube M6",
+      "containerTypeId": "KLT-3147",
+      "qtyPerContainer": 500,
+      "variantSpecific": false
+    },
+    {
+      "partNo": "07-0950",
+      "description": "Befestigungsclip",
+      "containerTypeId": "KLT-3147",
+      "qtyPerContainer": 1000,
+      "variantSpecific": false
+    },
+    {
+      "partNo": "81-8001-L",
+      "description": "Instrumententafel (Oberschale) LL",
+      "containerTypeId": "GLT-SG",
+      "qtyPerContainer": 6,
+      "variantSpecific": true
+    },
+    {
+      "partNo": "81-8001-R",
+      "description": "Instrumententafel (Oberschale) RL",
+      "containerTypeId": "GLT-SG",
+      "qtyPerContainer": 6,
+      "variantSpecific": true
+    }
+  ],
+  "products": [
+    {
+      "id": "V-LL-B",
+      "name": "LL Basis",
+      "mixShare": 0.27
+    },
+    {
+      "id": "V-LL-K",
+      "name": "LL Komfort",
+      "mixShare": 0.45
+    },
+    {
+      "id": "V-LL-P",
+      "name": "LL Premium",
+      "mixShare": 0.18
+    },
+    {
+      "id": "V-RL-B",
+      "name": "RL Basis",
+      "mixShare": 0.03
+    },
+    {
+      "id": "V-RL-K",
+      "name": "RL Komfort",
+      "mixShare": 0.05
+    },
+    {
+      "id": "V-RL-P",
+      "name": "RL Premium",
+      "mixShare": 0.02
+    }
+  ],
+  "bom": [
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-010",
+      "partNo": "81-1001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-010",
+      "partNo": "81-2001",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-030",
+      "partNo": "81-4001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-040",
+      "partNo": "81-5001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-040",
+      "partNo": "81-5101-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-050",
+      "partNo": "81-6001",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-050",
+      "partNo": "81-6101",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-010",
+      "partNo": "81-1001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-010",
+      "partNo": "81-2002",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-030",
+      "partNo": "81-4001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-040",
+      "partNo": "81-5001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-040",
+      "partNo": "81-5101-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-050",
+      "partNo": "81-6002",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-050",
+      "partNo": "81-6102",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-010",
+      "partNo": "81-1001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-010",
+      "partNo": "81-2003",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-030",
+      "partNo": "81-4001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-040",
+      "partNo": "81-5001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-040",
+      "partNo": "81-5101-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-050",
+      "partNo": "81-6002",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-050",
+      "partNo": "81-6103",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-010",
+      "partNo": "81-1001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-010",
+      "partNo": "81-2004",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-030",
+      "partNo": "81-4001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-040",
+      "partNo": "81-5001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-040",
+      "partNo": "81-5101-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-050",
+      "partNo": "81-6001",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-050",
+      "partNo": "81-6101",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-010",
+      "partNo": "81-1001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-010",
+      "partNo": "81-2005",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-030",
+      "partNo": "81-4001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-040",
+      "partNo": "81-5001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-040",
+      "partNo": "81-5101-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-050",
+      "partNo": "81-6002",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-050",
+      "partNo": "81-6102",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-010",
+      "partNo": "81-1001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-010",
+      "partNo": "81-2006",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-030",
+      "partNo": "81-4001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-040",
+      "partNo": "81-5001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-040",
+      "partNo": "81-5101-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-050",
+      "partNo": "81-6002",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-050",
+      "partNo": "81-6103",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "*",
+      "stationId": "ST-010",
+      "partNo": "07-0950",
+      "qtyPerUnit": 20
+    },
+    {
+      "productVariantId": "*",
+      "stationId": "ST-020",
+      "partNo": "81-3001",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "*",
+      "stationId": "ST-020",
+      "partNo": "07-0812",
+      "qtyPerUnit": 6
+    },
+    {
+      "productVariantId": "*",
+      "stationId": "ST-030",
+      "partNo": "07-0812",
+      "qtyPerUnit": 4
+    },
+    {
+      "productVariantId": "*",
+      "stationId": "ST-040",
+      "partNo": "07-0812",
+      "qtyPerUnit": 2
+    },
+    {
+      "productVariantId": "*",
+      "stationId": "ST-060",
+      "partNo": "81-7001",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-B",
+      "stationId": "ST-060",
+      "partNo": "81-8001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-K",
+      "stationId": "ST-060",
+      "partNo": "81-8001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-LL-P",
+      "stationId": "ST-060",
+      "partNo": "81-8001-L",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-B",
+      "stationId": "ST-060",
+      "partNo": "81-8001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-K",
+      "stationId": "ST-060",
+      "partNo": "81-8001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "V-RL-P",
+      "stationId": "ST-060",
+      "partNo": "81-8001-R",
+      "qtyPerUnit": 1
+    },
+    {
+      "productVariantId": "*",
+      "stationId": "ST-060",
+      "partNo": "07-0812",
+      "qtyPerUnit": 4
+    }
+  ],
+  "lines": [
+    {
+      "id": "L-CP",
+      "name": "Cockpit-Vormontage",
+      "mode": "synchronous",
+      "taktTimeS": 72,
+      "release": {
+        "kind": "takt"
+      },
+      "outputBufferUnits": 10,
+      "stations": [
+        {
+          "id": "ST-010",
+          "name": "Querträger auflegen, Kabelsatz einlegen und clipsen",
+          "processTimeS": {
+            "kind": "triangular",
+            "min": 57.6,
+            "mode": 64.8,
+            "max": 73.44
+          }
+        },
+        {
+          "id": "ST-020",
+          "name": "Klimagerät montieren",
+          "processTimeS": {
+            "kind": "triangular",
+            "min": 57.6,
+            "mode": 64.8,
+            "max": 73.44
+          }
+        },
+        {
+          "id": "ST-030",
+          "name": "Lenksäule montieren",
+          "processTimeS": {
+            "kind": "triangular",
+            "min": 57.6,
+            "mode": 64.8,
+            "max": 73.44
+          }
+        },
+        {
+          "id": "ST-040",
+          "name": "Beifahrerairbag und Handschuhkasten montieren",
+          "processTimeS": {
+            "kind": "triangular",
+            "min": 57.6,
+            "mode": 64.8,
+            "max": 73.44
+          }
+        },
+        {
+          "id": "ST-050",
+          "name": "Kombiinstrument und Head Unit montieren",
+          "processTimeS": {
+            "kind": "triangular",
+            "min": 57.6,
+            "mode": 64.8,
+            "max": 73.44
+          }
+        },
+        {
+          "id": "ST-060",
+          "name": "Instrumententafel aufsetzen und verschrauben, Luftdüsen montieren",
+          "processTimeS": {
+            "kind": "triangular",
+            "min": 57.6,
+            "mode": 64.8,
+            "max": 73.44
+          }
+        },
+        {
+          "id": "ST-070",
+          "name": "Elektrische Prüfung und Sichtkontrolle",
+          "processTimeS": {
+            "kind": "triangular",
+            "min": 61.2,
+            "mode": 66.96,
+            "max": 75.6
+          }
+        }
+      ]
+    }
+  ],
+  "supply": [
+    {
+      "kind": "kanban",
+      "partNo": "07-0950",
+      "pointOfUseId": "LR-010",
+      "sourceId": "SM-1",
+      "cards": 3,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-1001-L",
+      "pointOfUseId": "BF-010"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-1001-R",
+      "pointOfUseId": "BF-010"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-2001",
+      "pointOfUseId": "JIS-010"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-2002",
+      "pointOfUseId": "JIS-010"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-2003",
+      "pointOfUseId": "JIS-010"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-2004",
+      "pointOfUseId": "JIS-010"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-2005",
+      "pointOfUseId": "JIS-010"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-2006",
+      "pointOfUseId": "JIS-010"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "07-0812",
+      "pointOfUseId": "LR-020",
+      "sourceId": "SM-1",
+      "cards": 2,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-3001",
+      "pointOfUseId": "BF-020"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "07-0812",
+      "pointOfUseId": "LR-030",
+      "sourceId": "SM-1",
+      "cards": 2,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-4001-L",
+      "pointOfUseId": "BF-030"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-4001-R",
+      "pointOfUseId": "BF-030"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-5001-L",
+      "pointOfUseId": "LR-040",
+      "sourceId": "SM-1",
+      "cards": 10,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-5001-R",
+      "pointOfUseId": "LR-040",
+      "sourceId": "SM-1",
+      "cards": 4,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "07-0812",
+      "pointOfUseId": "LR-040",
+      "sourceId": "SM-1",
+      "cards": 2,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-5101-L",
+      "pointOfUseId": "BF-040"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-5101-R",
+      "pointOfUseId": "BF-040"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-6001",
+      "pointOfUseId": "LR-050",
+      "sourceId": "SM-1",
+      "cards": 5,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-6002",
+      "pointOfUseId": "LR-050",
+      "sourceId": "SM-1",
+      "cards": 9,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-6101",
+      "pointOfUseId": "LR-050",
+      "sourceId": "SM-1",
+      "cards": 7,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-6102",
+      "pointOfUseId": "LR-050",
+      "sourceId": "SM-1",
+      "cards": 10,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-6103",
+      "pointOfUseId": "LR-050",
+      "sourceId": "SM-1",
+      "cards": 6,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "81-7001",
+      "pointOfUseId": "LR-060",
+      "sourceId": "SM-1",
+      "cards": 7,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "kanban",
+      "partNo": "07-0812",
+      "pointOfUseId": "LR-060",
+      "sourceId": "SM-1",
+      "cards": 2,
+      "trigger": "onEmpty",
+      "tuggerRouteId": "RZ-ROUTE-1"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-8001-L",
+      "pointOfUseId": "BF-060"
+    },
+    {
+      "kind": "unlimited",
+      "partNo": "81-8001-R",
+      "pointOfUseId": "BF-060"
+    }
+  ],
+  "fleet": [
+    {
+      "id": "RZ-1",
+      "typeId": "VT-RZ",
+      "homeAccessPointId": "AP-SM-1"
+    }
+  ],
+  "tuggerRoutes": [
+    {
+      "id": "RZ-ROUTE-1",
+      "vehicleId": "RZ-1",
+      "startAccessPointId": "AP-SM-1",
+      "stops": [
+        {
+          "accessPointId": "AP-LR-060"
+        },
+        {
+          "accessPointId": "AP-LR-050"
+        },
+        {
+          "accessPointId": "AP-LR-040"
+        },
+        {
+          "accessPointId": "AP-LR-030"
+        },
+        {
+          "accessPointId": "AP-LR-020"
+        },
+        {
+          "accessPointId": "AP-LR-010"
+        }
+      ],
+      "cycle": {
+        "kind": "fixedInterval",
+        "intervalS": 1800,
+        "offsetS": 0
+      }
+    }
+  ],
+  "program": {
+    "kind": "mix"
+  },
+  "rules": {
+    "sideClearanceM": 0.5,
+    "passingClearanceM": 0.4,
+    "pedestrianMinWidthM": 0.875,
+    "enforce": "warn"
+  },
+  "experiment": {
+    "seed": 2026,
+    "warmUpS": 10800,
+    "runLengthS": 86400,
+    "replications": 10
+  }
+}

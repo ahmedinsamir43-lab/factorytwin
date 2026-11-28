@@ -65,7 +65,25 @@ export const layoutObjectSchema = z.discriminatedUnion('type', [
     stationId: id,
     slots: z.array(slotSchema),
   }),
-  z.object({ ...objectBase, type: z.literal('supermarket'), pickTimePerLtS: distSchema }),
+  /** Supermarkt; ohne `slots` gilt er als unbegrenzt nachversorgt (Annahme A-10). */
+  z.object({
+    ...objectBase,
+    type: z.literal('supermarket'),
+    pickTimePerLtS: distSchema,
+    slots: z.array(slotSchema).optional(),
+  }),
+  /** Lager (Hochregal oder Blocklager) mit Bestand je Sachnummer (US-201). */
+  z.object({
+    ...objectBase,
+    type: z.literal('storage'),
+    storageKind: z.enum(['highBay', 'block']),
+    capacityLT: posInt,
+    /** Zuschlag je Ein- bzw. Auslagerung, z. B. Hubzeit im Hochregal. */
+    handlingTimeS: distSchema,
+    slots: z.array(slotSchema),
+  }),
+  /** Wareneingang mit Toren (US-201). */
+  z.object({ ...objectBase, type: z.literal('dock'), doors: posInt }),
   z.object({ ...objectBase, type: z.literal('buffer'), capacityUnits: posInt }),
   z.object({ ...objectBase, type: z.literal('emptiesArea'), capacityLT: posInt }),
   z.object({ ...objectBase, type: z.literal('shipping') }),
@@ -181,13 +199,48 @@ export const kanbanPolicySchema = z.object({
   trigger: z.enum(['onEmpty', 'onFirstPick']),
   tuggerRouteId: id,
 });
+/**
+ * Bestellpunktverfahren (s, Q) mit Stapler aus dem Lager (US-202/US-203): Unterschreitet der
+ * Disponible Bestand (volle LT + offene Aufträge) den Bestellpunkt s, wird Q nachgefordert.
+ * Für GLT am Verbauort entspricht s = 1, Q = 1 dem Zweibehälterprinzip.
+ */
+export const reorderPointPolicySchema = z.object({
+  kind: z.literal('reorderPoint'),
+  partNo: z.string().min(1),
+  /** GLT-Bereitstellfläche oder Supermarkt */
+  pointOfUseId: id,
+  /** Lager */
+  sourceId: id,
+  reorderPointLT: nonNegInt,
+  orderQtyLT: posInt,
+  /** Leergut im Doppelspiel zu diesem Leergutplatz bringen (nur GLT-Bereitstellung). */
+  emptiesToId: id.optional(),
+});
+
 export const supplyPolicySchema = z.discriminatedUnion('kind', [
   kanbanPolicySchema,
+  reorderPointPolicySchema,
   /** Teil gilt als unbegrenzt verfügbar (Annahme, z. B. GLT-Teile in Demo v0). */
   z.object({ kind: z.literal('unlimited'), partNo: z.string().min(1), pointOfUseId: id }),
 ]);
 
 export const vehicleSchema = z.object({ id, typeId: id, homeAccessPointId: id });
+
+/** Täglich wiederkehrendes Anlieferzeitfenster eines LKW (US-201). */
+export const inboundWindowSchema = z.object({
+  id,
+  dockId: id,
+  storageId: id,
+  /** Beginn des Zeitfensters in s ab Kalenderbeginn (t = 0) und Wiederholabstand in s. */
+  startS: nonNegative,
+  periodS: positive,
+  /** Abweichung der Ankunft vom Fensterbeginn in s (negativ = früher). */
+  delayS: distSchema.optional(),
+  /** Ladung in Ladeeinheiten (LE): je LE `containersPerUnit` Ladungsträger einer Sachnummer. */
+  load: z
+    .array(z.object({ partNo: z.string().min(1), units: nonNegInt, containersPerUnit: posInt }))
+    .min(1),
+});
 
 export const tuggerRouteSchema = z.object({
   id,
@@ -239,6 +292,7 @@ const scenarioObject = z.object({
   supply: z.array(supplyPolicySchema),
   fleet: z.array(vehicleSchema),
   tuggerRoutes: z.array(tuggerRouteSchema),
+  inbound: z.object({ windows: z.array(inboundWindowSchema) }).optional(),
   program: programSchema,
   rules: layoutRulesSchema,
   experiment: experimentSchema,
@@ -249,6 +303,8 @@ export type LayoutObject = z.infer<typeof layoutObjectSchema>;
 export type TrafficWay = z.infer<typeof trafficWaySchema>;
 export type AssemblyLine = z.infer<typeof assemblyLineSchema>;
 export type SupplyPolicy = z.infer<typeof supplyPolicySchema>;
+export type ReorderPointPolicy = z.infer<typeof reorderPointPolicySchema>;
+export type InboundWindow = z.infer<typeof inboundWindowSchema>;
 export type VehicleType = z.infer<typeof vehicleTypeSchema>;
 
 function duplicates(values: readonly string[]): string[] {
@@ -290,6 +346,10 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
   const routes = new Set(s.tuggerRoutes.map((r) => r.id));
   const aps = new Set(apIds);
   const stations = new Set(stationIds);
+  const forkliftTypes = new Set(
+    s.catalog.vehicleTypes.filter((t) => t.kind === 'forklift').map((t) => t.id),
+  );
+  const hasForklift = s.fleet.some((v) => forkliftTypes.has(v.typeId));
   const lineIds = new Set(s.lines.map((l) => l.id));
 
   const mixSum = s.products.reduce((a, p) => a + p.mixShare, 0);
@@ -313,10 +373,16 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
     }
     if (o.type === 'station' && !lineIds.has(o.lineId))
       issue(['layout', 'objects', i, 'lineId'], `unbekannte Linie ${o.lineId}`);
-    if (o.type === 'lineRack' || o.type === 'stagingArea') {
-      if (!stations.has(o.stationId))
-        issue(['layout', 'objects', i, 'stationId'], `unbekannte Station ${o.stationId}`);
-      o.slots.forEach((sl, j) => {
+    if ((o.type === 'lineRack' || o.type === 'stagingArea') && !stations.has(o.stationId))
+      issue(['layout', 'objects', i, 'stationId'], `unbekannte Station ${o.stationId}`);
+    const slotsOf =
+      o.type === 'lineRack' || o.type === 'stagingArea' || o.type === 'storage'
+        ? o.slots
+        : o.type === 'supermarket'
+          ? (o.slots ?? [])
+          : [];
+    {
+      slotsOf.forEach((sl, j) => {
         if (!parts.has(sl.partNo))
           issue(
             ['layout', 'objects', i, 'slots', j, 'partNo'],
@@ -340,6 +406,34 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
         ['supply', i, 'pointOfUseId'],
         `Verbauort ${p.pointOfUseId} ist weder Linienregal noch GLT-Bereitstellfläche`,
       );
+    if (p.kind === 'reorderPoint') {
+      const target = pou?.type === 'stagingArea' || pou?.type === 'supermarket' ? pou : undefined;
+      if (!target)
+        issue(
+          ['supply', i, 'pointOfUseId'],
+          `Ziel ${p.pointOfUseId} ist weder GLT-Bereitstellfläche noch Supermarkt`,
+        );
+      const tSlot = (target?.slots ?? []).find((sl) => sl.partNo === p.partNo);
+      if (target && !tSlot)
+        issue(['supply', i], `${p.pointOfUseId} hat keinen Platz für ${p.partNo}`);
+      else if (tSlot && p.reorderPointLT + p.orderQtyLT > tSlot.maxFullLT)
+        issue(
+          ['supply', i, 'orderQtyLT'],
+          `Bestellpunkt + Bestellmenge (${String(p.reorderPointLT + p.orderQtyLT)}) übersteigen die Platzkapazität ${String(tSlot.maxFullLT)}`,
+        );
+      const src = objects.get(p.sourceId);
+      if (src?.type !== 'storage')
+        issue(['supply', i, 'sourceId'], `Quelle ${p.sourceId} ist kein Lager`);
+      else if (!src.slots.some((sl) => sl.partNo === p.partNo))
+        issue(['supply', i, 'sourceId'], `Lager ${p.sourceId} führt ${p.partNo} nicht`);
+      if (p.emptiesToId !== undefined && objects.get(p.emptiesToId)?.type !== 'emptiesArea')
+        issue(['supply', i, 'emptiesToId'], `${p.emptiesToId} ist kein Leergutplatz`);
+      if (!hasForklift)
+        issue(
+          ['supply', i],
+          'Bestellpunktverfahren erfordert mindestens einen Stapler in der Flotte',
+        );
+    }
     if (p.kind === 'kanban') {
       if (objects.get(p.sourceId)?.type !== 'supermarket')
         issue(['supply', i, 'sourceId'], `Quelle ${p.sourceId} ist kein Supermarkt`);
@@ -372,6 +466,27 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
           `Kartenanzahl ${p.cards} übersteigt Regalkapazität ${slot.maxFullLT}`,
         );
     }
+  });
+  (s.inbound?.windows ?? []).forEach((w, i) => {
+    if (objects.get(w.dockId)?.type !== 'dock')
+      issue(['inbound', 'windows', i, 'dockId'], `${w.dockId} ist kein Dock`);
+    const st = objects.get(w.storageId);
+    if (st?.type !== 'storage')
+      issue(['inbound', 'windows', i, 'storageId'], `${w.storageId} ist kein Lager`);
+    w.load.forEach((l, j) => {
+      if (!parts.has(l.partNo))
+        issue(['inbound', 'windows', i, 'load', j, 'partNo'], `unbekannte Sachnummer ${l.partNo}`);
+      else if (st?.type === 'storage' && !st.slots.some((sl) => sl.partNo === l.partNo))
+        issue(
+          ['inbound', 'windows', i, 'load', j, 'partNo'],
+          `Lager ${w.storageId} führt ${l.partNo} nicht`,
+        );
+    });
+    if (!hasForklift)
+      issue(
+        ['inbound', 'windows', i],
+        'Anlieferung erfordert mindestens einen Stapler in der Flotte',
+      );
   });
   s.fleet.forEach((v, i) => {
     if (!vehicleTypes.has(v.typeId))

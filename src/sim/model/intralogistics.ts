@@ -1,0 +1,549 @@
+import type { WayGraph } from '../../domain/layout/way-graph';
+import type { Dist } from '../../domain/schema/dist';
+import type { ReorderPointPolicy, Scenario, VehicleType } from '../../domain/schema/scenario';
+import { sample } from '../core/distributions';
+import type { RngStreams, Xoshiro128ss } from '../core/rng';
+import type { Simulator } from '../core/simulator';
+import { StateTimer, type StatsRegistry, Tally } from '../core/stats';
+import { RouteTable } from '../routing/shortest-path';
+import type { ModelEvent, Motion, VehicleState } from './events';
+import { dispatchFull, receiveFull, takeEmpties, type SlotState } from './material';
+
+/**
+ * Intralogistik ab Wareneingang (US-201 bis US-203): LKW-Anlieferung in Zeitfenstern über Tore,
+ * Einlagerung, Bestellpunktverfahren (s, Q) für GLT-Bereitstellung und Supermarkt-Nachschub,
+ * Staplerpool mit Disposition FCFS an das nächstgelegene freie Fahrzeug, Doppelspiel mit Leergut.
+ */
+
+export interface LogisticsHost {
+  readonly sim: Simulator<ModelEvent>;
+  readonly scenario: Scenario;
+  readonly graph: WayGraph;
+  readonly streams: RngStreams;
+  readonly stats: StatsRegistry;
+  slot(key: string): SlotState | undefined;
+  /** Nach jeder Bestandsänderung eines Platzes (Statistik, wartende Stationen, Kommissionierung). */
+  stockChanged(key: string): void;
+}
+
+const keyOf = (objectId: string, partNo: string) => `${objectId}/${partNo}`;
+
+interface PolicyRt {
+  readonly policy: ReorderPointPolicy;
+  readonly targetKey: string;
+  readonly sourceKey: string;
+  readonly fromAp: string;
+  readonly toAp: string;
+  readonly emptiesAp: string | undefined;
+  readonly sourceHandling: Dist;
+  readonly perTransport: number;
+  onOrder: number;
+}
+
+interface Truck {
+  readonly id: number;
+  readonly window: number;
+  readonly arrived: number;
+  docked: number | undefined;
+  unitsLeft: number;
+}
+
+interface Order {
+  readonly id: number;
+  readonly kind: 'replenish' | 'unload';
+  readonly fromAp: string;
+  readonly toAp: string;
+  readonly targetKey: string;
+  readonly qtyLT: number;
+  readonly created: number;
+  readonly sourceKey?: string;
+  readonly sourceHandling?: Dist;
+  readonly targetHandling?: Dist;
+  readonly policy?: PolicyRt;
+  readonly truck?: Truck;
+  readonly emptiesAp?: string;
+}
+
+type Step =
+  | { readonly kind: 'drive'; readonly edge: number }
+  | { readonly kind: 'load' }
+  | { readonly kind: 'unload' }
+  | { readonly kind: 'pickEmpty' }
+  | { readonly kind: 'dropEmpty' };
+
+interface ForkliftRt {
+  readonly id: string;
+  readonly index: number;
+  readonly type: VehicleType;
+  readonly rng: Xoshiro128ss;
+  atAp: string;
+  order: Order | undefined;
+  plan: Step[];
+  carrying: number;
+  carryingEmpty: number;
+  state: VehicleState;
+  readonly timer: StateTimer<VehicleState>;
+  motion: Motion | undefined;
+  position: { x: number; y: number };
+  distanceLoadedM: number;
+  distanceEmptyM: number;
+}
+
+export interface ForkliftSnapshot {
+  readonly id: string;
+  readonly state: VehicleState;
+  readonly x: number;
+  readonly y: number;
+  readonly motion: Motion | undefined;
+  readonly carrying: number;
+}
+
+export class Intralogistics {
+  private readonly policies = new Map<string, PolicyRt>();
+  private readonly forklifts: ForkliftRt[] = [];
+  private readonly queue: Order[] = [];
+  private readonly reserved = new Map<string, number>();
+  private readonly docks = new Map<string, { doors: number; inUse: number; waiting: Truck[] }>();
+  private readonly windowRng: Xoshiro128ss[] = [];
+  private readonly windowCount: number[] = [];
+  private readonly routes: RouteTable | undefined;
+  private nextOrderId = 0;
+  private nextTruckId = 0;
+  // Kennzahlen im Auswertungszeitraum
+  private ordersDone = 0;
+  private readonly orderLeadTime: Tally;
+  private readonly dockWait: Tally;
+  private readonly truckDwell: Tally;
+  private trucksArrived = 0;
+  private emptiesDelivered = 0;
+  readonly edgePasses = new Map<number, number>();
+
+  constructor(private readonly host: LogisticsHost) {
+    const s = host.scenario;
+    this.orderLeadTime = host.stats.register(new Tally());
+    this.dockWait = host.stats.register(new Tally());
+    this.truckDwell = host.stats.register(new Tally());
+    const objects = new Map(s.layout.objects.map((o) => [o.id, o]));
+    const ap = (id: string): string => {
+      const a = objects.get(id)?.accessPoints[0]?.id;
+      if (!a) throw new Error(`Objekt ${id} hat keinen Andienpunkt für Stapler`);
+      return a;
+    };
+    const types = new Map(s.catalog.vehicleTypes.map((t) => [t.id, t]));
+    s.fleet.forEach((v) => {
+      const type = types.get(v.typeId);
+      if (type?.kind !== 'forklift') return;
+      const home = host.graph.accessPoints.get(v.homeAccessPointId);
+      this.forklifts.push({
+        id: v.id,
+        index: this.forklifts.length,
+        type,
+        rng: host.streams.stream(`handling/${v.id}`),
+        atAp: v.homeAccessPointId,
+        order: undefined,
+        plan: [],
+        carrying: 0,
+        carryingEmpty: 0,
+        state: 'idle',
+        timer: host.stats.register(new StateTimer<VehicleState>(0, 'idle')),
+        motion: undefined,
+        position: home ? { ...home.position } : { x: 0, y: 0 },
+        distanceLoadedM: 0,
+        distanceEmptyM: 0,
+      });
+    });
+    this.routes = this.forklifts.length > 0 ? new RouteTable(host.graph, 'forklift') : undefined;
+    const containerClass = new Map(s.catalog.containerTypes.map((c) => [c.id, c.class]));
+    const partClass = (partNo: string) =>
+      containerClass.get(s.parts.find((p) => p.partNo === partNo)?.containerTypeId ?? '');
+    for (const p of s.supply) {
+      if (p.kind !== 'reorderPoint') continue;
+      const src = objects.get(p.sourceId);
+      const fork = this.forklifts[0];
+      if (!fork) throw new Error('Bestellpunktverfahren ohne Stapler');
+      const rt: PolicyRt = {
+        policy: p,
+        targetKey: keyOf(p.pointOfUseId, p.partNo),
+        sourceKey: keyOf(p.sourceId, p.partNo),
+        fromAp: ap(p.sourceId),
+        toAp: this.forkliftAp(p.pointOfUseId),
+        emptiesAp: p.emptiesToId ? ap(p.emptiesToId) : undefined,
+        sourceHandling: src?.type === 'storage' ? src.handlingTimeS : { kind: 'const', value: 0 },
+        // GLT einzeln je Fahrt (Kapazität des Staplers), KLT als eine Palette je Auftrag (Annahme A-29)
+        perTransport: partClass(p.partNo) === 'GLT' ? fork.type.capacity.amount : p.orderQtyLT,
+        onOrder: 0,
+      };
+      this.policies.set(rt.targetKey, rt);
+    }
+    for (const o of s.layout.objects) {
+      if (o.type === 'dock') this.docks.set(o.id, { doors: o.doors, inUse: 0, waiting: [] });
+    }
+    (s.inbound?.windows ?? []).forEach((w, i) => {
+      this.windowRng.push(host.streams.stream(`inbound/${w.id}`));
+      this.windowCount.push(0);
+      this.scheduleTruck(i);
+    });
+  }
+
+  /** Andienpunkt für Stapler: bei GLT-Bereitstellflächen der erste, beim Supermarkt der letzte (Nordseite). */
+  private forkliftAp(objectId: string): string {
+    const obj = this.host.scenario.layout.objects.find((o) => o.id === objectId);
+    const aps = obj?.accessPoints ?? [];
+    const reachable = aps.filter((a) => this.host.graph.accessPoints.get(a.id)?.node !== undefined);
+    const pick =
+      reachable.find((a) => {
+        const node = this.host.graph.accessPoints.get(a.id)?.node;
+        return (
+          node !== undefined &&
+          (this.host.graph.outgoing[node] ?? []).some((e) =>
+            this.host.graph.edges[e]?.allowed.includes('forklift'),
+          )
+        );
+      }) ?? reachable[0];
+    if (!pick) throw new Error(`Objekt ${objectId} hat keinen Andienpunkt`);
+    return pick.id;
+  }
+
+  // ------------------------------------------------------------ Bestellpunktverfahren
+
+  /** Prüft nach einer Entnahme, ob der Bestellpunkt erreicht ist. */
+  checkReorder(key: string): void {
+    const pol = this.policies.get(key);
+    const slot = this.host.slot(key);
+    if (!pol || !slot) return;
+    while (slot.fullLT + pol.onOrder <= pol.policy.reorderPointLT) {
+      let remaining = pol.policy.orderQtyLT;
+      pol.onOrder += remaining;
+      while (remaining > 0) {
+        const qty = Math.min(remaining, pol.perTransport);
+        remaining -= qty;
+        this.enqueue({
+          id: this.nextOrderId++,
+          kind: 'replenish',
+          fromAp: pol.fromAp,
+          toAp: pol.toAp,
+          targetKey: pol.targetKey,
+          qtyLT: qty,
+          created: this.host.sim.now,
+          sourceKey: pol.sourceKey,
+          sourceHandling: pol.sourceHandling,
+          policy: pol,
+          ...(pol.emptiesAp ? { emptiesAp: pol.emptiesAp } : {}),
+        });
+      }
+    }
+  }
+
+  /** Nach Wareneingang im Lager: auf Bestand wartende Aufträge erneut disponieren. */
+  storageReceived(): void {
+    this.dispatch();
+  }
+
+  // ------------------------------------------------------------ LKW und Tore
+
+  private scheduleTruck(wi: number): void {
+    const w = this.host.scenario.inbound?.windows[wi];
+    const rng = this.windowRng[wi];
+    const k = this.windowCount[wi];
+    if (!w || !rng || k === undefined) return;
+    const delay = w.delayS ? sample(w.delayS, rng) : 0;
+    const at = Math.max(this.host.sim.now, w.startS + k * w.periodS + delay);
+    this.windowCount[wi] = k + 1;
+    this.host.sim.scheduleAt(at, { k: 'truckArrival', window: wi });
+  }
+
+  onTruckArrival(wi: number): void {
+    const w = this.host.scenario.inbound?.windows[wi];
+    if (!w) return;
+    this.scheduleTruck(wi);
+    this.trucksArrived++;
+    const units = w.load.reduce((a, l) => a + l.units, 0);
+    const truck: Truck = {
+      id: this.nextTruckId++,
+      window: wi,
+      arrived: this.host.sim.now,
+      docked: undefined,
+      unitsLeft: units,
+    };
+    const dock = this.docks.get(w.dockId);
+    if (!dock) return;
+    if (dock.inUse < dock.doors) this.dockTruck(truck);
+    else dock.waiting.push(truck);
+  }
+
+  private dockTruck(truck: Truck): void {
+    const s = this.host.scenario;
+    const w = s.inbound?.windows[truck.window];
+    const dock = w ? this.docks.get(w.dockId) : undefined;
+    if (!w || !dock) return;
+    dock.inUse++;
+    truck.docked = this.host.sim.now;
+    this.dockWait.add(this.host.sim.now - truck.arrived);
+    const storage = s.layout.objects.find((o) => o.id === w.storageId);
+    const handling = storage?.type === 'storage' ? storage.handlingTimeS : undefined;
+    for (const l of w.load) {
+      for (let i = 0; i < l.units; i++) {
+        this.enqueue({
+          id: this.nextOrderId++,
+          kind: 'unload',
+          fromAp: this.forkliftAp(w.dockId),
+          toAp: this.forkliftAp(w.storageId),
+          targetKey: keyOf(w.storageId, l.partNo),
+          qtyLT: l.containersPerUnit,
+          created: this.host.sim.now,
+          truck,
+          ...(handling ? { targetHandling: handling } : {}),
+        });
+      }
+    }
+    if (truck.unitsLeft === 0) this.releaseTruck(truck);
+  }
+
+  private releaseTruck(truck: Truck): void {
+    const w = this.host.scenario.inbound?.windows[truck.window];
+    const dock = w ? this.docks.get(w.dockId) : undefined;
+    if (!dock) return;
+    dock.inUse--;
+    this.truckDwell.add(this.host.sim.now - (truck.docked ?? truck.arrived));
+    const next = dock.waiting.shift();
+    if (next) this.dockTruck(next);
+  }
+
+  // ------------------------------------------------------------ Disposition
+
+  private enqueue(order: Order): void {
+    this.queue.push(order);
+    this.dispatch();
+  }
+
+  private available(order: Order): boolean {
+    if (!order.sourceKey) return true;
+    const slot = this.host.slot(order.sourceKey);
+    if (!slot) return false;
+    return slot.fullLT - (this.reserved.get(order.sourceKey) ?? 0) >= 1;
+  }
+
+  /** FCFS: ältester ausführbarer Auftrag an das nächstgelegene freie Fahrzeug. */
+  private dispatch(): void {
+    const routes = this.routes;
+    if (!routes) return;
+    for (;;) {
+      const idle = this.forklifts.filter((f) => !f.order);
+      if (idle.length === 0) return;
+      const oi = this.queue.findIndex((o) => this.available(o));
+      if (oi < 0) return;
+      const order = this.queue[oi];
+      if (!order) return;
+      let best: ForkliftRt | undefined;
+      let bestD = Number.POSITIVE_INFINITY;
+      for (const f of idle) {
+        const d = routes.distance(f.atAp, order.fromAp);
+        if (d < bestD) {
+          bestD = d;
+          best = f;
+        }
+      }
+      if (!best || !Number.isFinite(bestD))
+        throw new Error(`Kein Stapler erreicht ${order.fromAp}`);
+      this.queue.splice(oi, 1);
+      if (order.sourceKey) {
+        this.reserved.set(order.sourceKey, (this.reserved.get(order.sourceKey) ?? 0) + order.qtyLT);
+      }
+      this.start(best, order);
+    }
+  }
+
+  private start(f: ForkliftRt, order: Order): void {
+    const routes = this.routes;
+    if (!routes) return;
+    f.order = order;
+    const plan: Step[] = [];
+    const drive = (from: string, to: string) => {
+      const path = routes.path(from, to);
+      if (!path) throw new Error(`Kein Fahrweg für Stapler von ${from} nach ${to}`);
+      for (const edge of path) plan.push({ kind: 'drive', edge });
+    };
+    drive(f.atAp, order.fromAp);
+    plan.push({ kind: 'load' });
+    drive(order.fromAp, order.toAp);
+    plan.push({ kind: 'unload' });
+    if (order.emptiesAp) plan.push({ kind: 'pickEmpty' });
+    f.plan = plan;
+    this.next(f.index);
+  }
+
+  private setState(f: ForkliftRt, state: VehicleState): void {
+    f.state = state;
+    f.timer.set(this.host.sim.now, state);
+  }
+
+  private dur(f: ForkliftRt, d: Dist | undefined): number {
+    return d ? Math.max(0, sample(d, f.rng)) : 0;
+  }
+
+  onTaskDone(vi: number): void {
+    this.next(vi);
+  }
+
+  private next(vi: number): void {
+    const f = this.forklifts[vi];
+    const routes = this.routes;
+    if (!f || !routes) return;
+    const order = f.order;
+    const step = f.plan.shift();
+    f.motion = undefined;
+    if (!step || !order) {
+      f.order = undefined;
+      this.setState(f, 'idle');
+      this.dispatch();
+      return;
+    }
+    const now = this.host.sim.now;
+    let duration = 0;
+    switch (step.kind) {
+      case 'drive': {
+        const e = this.host.graph.edges[step.edge];
+        const a = e ? this.host.graph.nodes[e.from] : undefined;
+        const b = e ? this.host.graph.nodes[e.to] : undefined;
+        if (!e || !a || !b) break;
+        const loaded = f.carrying + f.carryingEmpty > 0;
+        const v = Math.min(
+          loaded ? f.type.speedLoadedMps : f.type.speedEmptyMps,
+          e.speedLimitMps ?? Number.POSITIVE_INFINITY,
+        );
+        duration = e.lengthM / v;
+        if (loaded) f.distanceLoadedM += e.lengthM;
+        else f.distanceEmptyM += e.lengthM;
+        this.edgePasses.set(step.edge, (this.edgePasses.get(step.edge) ?? 0) + 1);
+        f.motion = {
+          x0: a.pos.x,
+          y0: a.pos.y,
+          x1: b.pos.x,
+          y1: b.pos.y,
+          t0: now,
+          t1: now + duration,
+        };
+        f.position = { x: b.pos.x, y: b.pos.y };
+        this.setState(f, loaded ? 'travelLoaded' : 'travelEmpty');
+        break;
+      }
+      case 'load': {
+        f.atAp = order.fromAp;
+        duration = this.dur(f, f.type.loadTimePerLtS) + this.dur(f, order.sourceHandling);
+        if (order.sourceKey) {
+          const slot = this.host.slot(order.sourceKey);
+          this.reserved.set(
+            order.sourceKey,
+            Math.max(0, (this.reserved.get(order.sourceKey) ?? 0) - order.qtyLT),
+          );
+          f.carrying = slot ? dispatchFull(slot, order.qtyLT) : 0;
+          this.host.stockChanged(order.sourceKey);
+        } else {
+          f.carrying = order.qtyLT;
+        }
+        if (order.truck) {
+          order.truck.unitsLeft--;
+          if (order.truck.unitsLeft === 0) this.releaseTruck(order.truck);
+        }
+        this.setState(f, 'handling');
+        break;
+      }
+      case 'unload': {
+        f.atAp = order.toAp;
+        duration = this.dur(f, f.type.unloadTimePerLtS) + this.dur(f, order.targetHandling);
+        const slot = this.host.slot(order.targetKey);
+        if (slot) receiveFull(slot, f.carrying);
+        if (order.policy) order.policy.onOrder = Math.max(0, order.policy.onOrder - order.qtyLT);
+        f.carrying = 0;
+        this.ordersDone++;
+        this.orderLeadTime.add(now - order.created);
+        this.host.stockChanged(order.targetKey);
+        if (order.kind === 'unload') this.storageReceived();
+        this.setState(f, 'handling');
+        break;
+      }
+      case 'pickEmpty': {
+        const slot = this.host.slot(order.targetKey);
+        const n = slot ? takeEmpties(slot, f.type.capacity.amount) : 0;
+        if (n > 0 && order.emptiesAp) {
+          f.carryingEmpty = n;
+          duration = this.dur(f, f.type.loadTimePerLtS);
+          const path = routes.path(order.toAp, order.emptiesAp) ?? [];
+          f.plan.push(...path.map((edge) => ({ kind: 'drive' as const, edge })), {
+            kind: 'dropEmpty',
+          });
+          this.setState(f, 'handling');
+        }
+        break;
+      }
+      case 'dropEmpty': {
+        if (order.emptiesAp) f.atAp = order.emptiesAp;
+        duration = this.dur(f, f.type.unloadTimePerLtS);
+        this.emptiesDelivered += f.carryingEmpty;
+        f.carryingEmpty = 0;
+        this.setState(f, 'handling');
+        break;
+      }
+    }
+    this.host.sim.schedule(duration, { k: 'forkliftTaskDone', vehicle: vi });
+  }
+
+  // ------------------------------------------------------------ Kennzahlen
+
+  resetForWarmUp(): void {
+    this.ordersDone = 0;
+    this.trucksArrived = 0;
+    this.emptiesDelivered = 0;
+    this.edgePasses.clear();
+    for (const f of this.forklifts) {
+      f.distanceLoadedM = 0;
+      f.distanceEmptyM = 0;
+    }
+  }
+
+  get hasForklifts(): boolean {
+    return this.forklifts.length > 0;
+  }
+
+  kpis(now: number, hours: number): Record<string, number> {
+    if (!this.hasForklifts) return {};
+    let busy = 0;
+    let total = 0;
+    let dist = 0;
+    for (const f of this.forklifts) {
+      const d = f.timer.durations(now);
+      const t = [...d.values()].reduce((a, b) => a + b, 0);
+      total += t;
+      busy += t - (d.get('idle') ?? 0);
+      dist += f.distanceLoadedM + f.distanceEmptyM;
+    }
+    return {
+      'forklift.utilization': total > 0 ? busy / total : 0,
+      'forklift.ordersPerH': hours > 0 ? this.ordersDone / hours : 0,
+      'forklift.orderLeadTimeMeanMin': this.orderLeadTime.mean / 60,
+      'forklift.distanceKm': dist / 1000,
+      'forklift.queueLength': this.queue.length,
+      'inbound.trucks': this.trucksArrived,
+      'inbound.dockWaitMeanMin': this.dockWait.mean / 60,
+      'inbound.dwellMeanMin': this.truckDwell.mean / 60,
+      'empties.deliveredLT': this.emptiesDelivered,
+    };
+  }
+
+  states(now: number): Record<string, Record<string, number>> {
+    return Object.fromEntries(
+      this.forklifts.map((f) => [f.id, Object.fromEntries(f.timer.durations(now))]),
+    );
+  }
+
+  snapshots(): ForkliftSnapshot[] {
+    return this.forklifts.map((f) => ({
+      id: f.id,
+      state: f.state,
+      x: f.position.x,
+      y: f.position.y,
+      motion: f.motion,
+      carrying: f.carrying + f.carryingEmpty,
+    }));
+  }
+}

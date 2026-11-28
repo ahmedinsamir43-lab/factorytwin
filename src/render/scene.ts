@@ -593,12 +593,21 @@ export class FactoryScene {
       if (!view) {
         const body = new Container();
         const g = new Graphics();
-        // Zugmaschine mit drei Anhängern, schematisch (Fahrtrichtung nach rechts)
-        g.rect(1.6, -0.6, 1.4, 1.2).fill({ color: TUGGER_BODY });
-        for (let i = 0; i < 3; i++) {
-          g.rect(-3 + i * 1.5, -0.55, 1.3, 1.1)
-            .fill({ color: 0x90a4ae })
+        if (veh.kind === 'forklift') {
+          // Stapler: Fahrzeugkörper mit Gabel in Fahrtrichtung, schematisch
+          g.rect(-1.4, -0.6, 2.2, 1.2)
+            .fill({ color: 0xf9a825 })
             .stroke({ width: 0.08, color: TUGGER_BODY });
+          g.rect(0.8, -0.45, 1.0, 0.15).fill({ color: TUGGER_BODY });
+          g.rect(0.8, 0.3, 1.0, 0.15).fill({ color: TUGGER_BODY });
+        } else {
+          // Zugmaschine mit drei Anhängern, schematisch (Fahrtrichtung nach rechts)
+          g.rect(1.6, -0.6, 1.4, 1.2).fill({ color: TUGGER_BODY });
+          for (let i = 0; i < 3; i++) {
+            g.rect(-3 + i * 1.5, -0.55, 1.3, 1.1)
+              .fill({ color: 0x90a4ae })
+              .stroke({ width: 0.08, color: TUGGER_BODY });
+          }
         }
         body.addChild(g);
         const label = new Text({
@@ -620,7 +629,10 @@ export class FactoryScene {
       const p = positionAt(veh.motion, t, { x: veh.x, y: veh.y });
       view.body.position.set(p.x, p.y);
       view.body.rotation = p.angle;
-      const text = `${veh.id} ${tuggerStateStyle[veh.state].symbol}  ${String(veh.fullOnBoard)} voll · ${String(veh.emptyOnBoard)} leer`;
+      const text =
+        veh.kind === 'forklift'
+          ? `${veh.id} ${tuggerStateStyle[veh.state].symbol}${veh.fullOnBoard > 0 ? ' · 1 LE' : ''}`
+          : `${veh.id} ${tuggerStateStyle[veh.state].symbol}  ${String(veh.fullOnBoard)} voll · ${String(veh.emptyOnBoard)} leer`;
       if (text !== view.labelValue) {
         view.label.text = text;
         view.labelValue = text;

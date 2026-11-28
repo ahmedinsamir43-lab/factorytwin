@@ -233,16 +233,16 @@ Alle Wirkungen sind **Erwartungen** aus der Planungsrechnung. Sie werden nach de
 
 ## 8 Layout (Grobkonzept)
 
-| Merkmal             | Festlegung                                                                                                                                                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Halle               | 80 m × 50 m, Stützenraster 20 m × 25 m (Annahme); Innenstützen bei (20; 25), (40; 25), (60; 25)                                                                                                                                                               |
-| Wareneingang        | Nordwand (Nordosten), ein Dock mit 2 Toren; Leergutsammelplatz `EMP-1` mittig nördlich des Supermarkts, angebunden an den Staplerring                                                                                                                         |
-| Lager               | Nordwand (Nordwesten), 48 m × 8 m, Zugang am Westende: Frontstapler-Palettenregal mit 4–5 Ebenen für GLT und KLT-Paletten                                                                                                                                     |
-| Supermarkt          | zentral, mit Bahnhof für den Routenzug                                                                                                                                                                                                                        |
-| Montagelinie        | Südseite, Ost-West-Richtung, 7 Stationen, Stationsteilung 6 m (Annahme)                                                                                                                                                                                       |
-| Bereitstellung      | Linienregale (KLT-Durchlaufregale) auf der Nordseite der Linie, befüllt vom Routenzug; GLT-Bereitstellflächen auf der Südseite der Linie (je Station 6 m × 4 m), versorgt vom Stapler                                                                         |
-| Übergabe Endmontage | Ostwand (Senke, Sequenzpuffer)                                                                                                                                                                                                                                |
-| Verkehrswege        | Einbahn-Rundkurs 140 m für den Routenzug zwischen Supermarkt und Linie (3 m breit); in v1 zusätzlich ein beidseitig befahrener Staplerring (4 m) um Supermarkt und Linie. Gehwege und Überwege fehlen in v0 und v1; sie folgen mit US-207 (Wegbreitenprüfung) |
+| Merkmal             | Festlegung                                                                                                                                                                                                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Halle               | 80 m × 50 m, Stützenraster 20 m × 25 m (Annahme); Innenstützen bei (20; 25), (40; 25), (60; 25)                                                                                                                                                                                                                                    |
+| Wareneingang        | Nordwand (Nordosten), ein Dock mit 2 Toren; Leergutsammelplatz `EMP-1` mittig nördlich des Supermarkts, angebunden an den Staplerring                                                                                                                                                                                              |
+| Lager               | Nordwand (Nordwesten), 48 m × 8 m, Zugang am Westende: Frontstapler-Palettenregal mit 4–5 Ebenen für GLT und KLT-Paletten                                                                                                                                                                                                          |
+| Supermarkt          | zentral, mit Bahnhof für den Routenzug                                                                                                                                                                                                                                                                                             |
+| Montagelinie        | Südseite, Ost-West-Richtung, 7 Stationen, Stationsteilung 6 m (Annahme)                                                                                                                                                                                                                                                            |
+| Bereitstellung      | Linienregale (KLT-Durchlaufregale) auf der Nordseite der Linie, befüllt vom Routenzug; GLT-Bereitstellflächen auf der Südseite der Linie (je Station 6 m × 4 m), versorgt vom Stapler                                                                                                                                              |
+| Übergabe Endmontage | Ostwand (Senke, Sequenzpuffer)                                                                                                                                                                                                                                                                                                     |
+| Verkehrswege        | Einbahn-Rundkurs 140 m für den Routenzug zwischen Supermarkt und Linie (3 m, W-S an den Linienregalen als Mischverkehr); beidseitig befahrener Staplerring (4 m) um Supermarkt und Linie; Gehwege je 1 m vom Personaleingang an der Ostwand mit Überweg über F-E und entlang der Linie zwischen Linienregalen und Stationen (A-50) |
 
 ## 9 Abgrenzung von Version v0 (M1) zur finalen Version (M5)
 
@@ -295,20 +295,22 @@ Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen 
 | Personal (US-211)      | je Schicht 7 Werker:innen, 1 Routenzugfahrer:in, 6 Staplerfahrer:innen, 1 Kommissionierkraft, 1 Person Wareneingang; Kostensätze 60 / 48 / 45 €/h, Zuschläge Nacht 25 %, Sa 25 %, So 50 % (A-42, A-43)                                                                                            | Annahme                                   |
 | Kabelsatz (US-208)     | JIS vom Lieferanten: Abruf 130 min vor Verbau, Gestell mit 10 Positionen, Transfer Dreieck(80; 90; 110) min bis zum Dock, Stapler mit Linienvorrang zu `JIS-010` (jetzt an F-S angebunden), Vertauschungsquote 0,5 ‰, Notversorgung Dreieck(10; 20; 40) min (A-47)                                | Annahme                                   |
 
-**Probelauf** (4 Replikationen; Kalenderbeginn Montag 06:00, 3 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen und Pausen; Spannweite über die Replikationen):
+**Probelauf** (10 Replikationen, Seed 2026; Kalenderbeginn Montag 06:00, 3,5 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen, Pausen und JIS; Mittelwert ± Halbbreite des 95-%-Konfidenzintervalls):
 
-| Kennzahl                                          | Sollfall                    | Basisfall S-1               |
-| ------------------------------------------------- | --------------------------- | --------------------------- |
-| Ausbringung je Betriebsstunde / je Kalenderstunde | 46,5–47,4 / 43,6–44,4       | 40,2–41,0 / 37,7–38,4       |
-| Bandstillstand gesamt / davon Störung je Tag      | 4,9–6,4 % / 64–90 min       | 17,0–18,3 % / 57–76 min     |
-| Fehlteile außer Airbag LL                         | 0                           | 0                           |
-| Staplerauslastung (6 Stapler, verfügbare Zeit)    | 67–69 %                     | 58–61 %                     |
-| Nachschubzeit an die Linie, Mittel / Maximum      | 2,7–2,8 / 18–19 min         | 2,5–2,8 / 18–19 min         |
-| Ersatzaufträge nach Staplerausfall                | 0–1                         | 0–1                         |
-| LKW je Tag / Standzeit                            | 24 / 44–46 min              | 24 / 40–41 min              |
-| Lagerfüllgrad, Mittel                             | 73–74 %                     | 75 %                        |
-| Wartezeit vor belegten Segmenten, Summe je Tag    | 2,5–3,2 min                 | 2,1–2,8 min                 |
-| Auslastung Werker:innen / Kommissionierung / WE   | 85–86 % / 16 % / 20–23 %    | 73–75 % / 14 % / 20–23 %    |
-| Ausbringung je Personalstunde / Personalkosten    | 2,9–3,0 / 19,3–19,7 € je E. | 2,5–2,6 / 22,4–22,8 € je E. |
+| Kennzahl                                                  | Sollfall                  | Basisfall S-1              |
+| --------------------------------------------------------- | ------------------------- | -------------------------- |
+| Ausbringung je Betriebsstunde                             | 46,0 ± 1,0                | 42,2 ± 0,6                 |
+| Ausbringung je Kalenderstunde                             | 43,1 ± 0,9                | 39,6 ± 0,6                 |
+| Bandstillstand (Anteil Betriebszeit)                      | 7,5 ± 1,8 %               | 14,6 ± 1,2 %               |
+| davon Störung / Fehlteile je Tag                          | 83 ± 12 min / 21 ± 26 min | 78 ± 11 min / 130 ± 20 min |
+| Fehlteile außer Airbag LL und Kabelsatz                   | 0                         | 0                          |
+| JIS: Gestelle je Tag / Vertauschungen / am Verbauort      | 104 ± 3 / 0,5 ± 0,6 / ≈ 3 | 95 ± 2 / 0,5 ± 0,6 / ≈ 4   |
+| Staplerauslastung (6 Stapler, verfügbare Zeit)            | 71 ± 2 %                  | 65 ± 1 %                   |
+| Nachschubzeit GLT an die Linie, Mittel / Maximum          | 2,8 / 18,4 min            | 2,7 / 18,6 min             |
+| LKW je Tag / Standzeit am Tor                             | 23,8 / 44,0 ± 1,2 min     | 23,8 / 41,3 ± 1,1 min      |
+| Lagerfüllgrad, Mittel                                     | 74 %                      | 75 %                       |
+| Wartezeit vor belegten Segmenten, Summe je Tag            | 3,3 ± 0,3 min             | 3,1 ± 0,4 min              |
+| Auslastung Werker:innen / Kommissionierung / WE           | 84 % / 18 % / 21 %        | 77 % / 17 % / 21 %         |
+| Ausbringung je Personalstunde / Personalkosten je Einheit | 2,87 / 19,9 €             | 2,64 / 21,7 €              |
 
-Die Ausbringung je Betriebsstunde liegt im Sollfall bei 46,5–47,4 Einheiten und damit an der in Abschnitt 4 erwarteten störungsbedingten Grenze von ≈ 46,0 Einheiten/h. Die Pausen (6 × 15 min je Tag) senken die Ausbringung je Kalenderstunde um 6,25 %. Im Basisfall S-1 verstärken die Pausen den Engpass: Der Routenzug pausiert mit der Linie (A-09), die Wiederbeschaffungszeit des Airbag-Regelkreises verlängert sich, und der Fehlteilstillstand steigt gegenüber dem Lauf ohne Pausen. Die Maxima der Nachschubzeit entstehen, wenn eine Bestellung kurz vor einer Pause ausgelöst wird. Ein gestörter Stapler blockiert den 4 m breiten Ring nicht mehr, weil Nachfolger über die Gegenspur vorbeifahren (A-40). Die Kommissionierkraft ist schwach ausgelastet (Missionshebel, Abschnitt 6.5). Die formale Prüfung übernimmt der `sim-validator`.
+Die Ausbringung je Betriebsstunde entspricht im Sollfall der in Abschnitt 4 erwarteten störungsbedingten Grenze von ≈ 46,0 Einheiten/h. Die Pausen (6 × 15 min je Tag) senken die Ausbringung je Kalenderstunde um 6,25 %; je Betriebsstunde sind sie neutral, weil Linie, Routenzug-Fahrplan und JIS-Lieferant in Betriebszeit takten (A-48, A-47). Der Rückgang von S-1 gegenüber v0 (44,1 Einheiten/h) folgt aus den Störungen seit US-205. Die Kabelsatz-Fehlteile stammen aus Vertauschungen (≈ 0,5 je Tag) mit 10–40 min Notversorgung. Die Maxima der Nachschubzeit entstehen, wenn eine Bestellung kurz vor einer Pause ausgelöst wird. **Hinweis zu den Personalkennzahlen:** Wegen der verdichteten Linie mit 7 Stationen (A-17) und der vollen Zurechnung von Wareneingang und Lager zu einer Linie stehen 9 Logistikkräfte 7 Werker:innen gegenüber; die Personalkosten je Einheit sind daher nicht auf reale Werke übertragbar (A-12). Die formale Prüfung übernimmt der `sim-validator`.

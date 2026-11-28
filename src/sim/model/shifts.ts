@@ -33,9 +33,18 @@ interface Acc {
   readonly paidS: Record<string, number>;
   readonly busyS: Record<string, number>;
   costEur: number;
+  /** Personalkosten ohne Werker:innen (Logistik), Planungsgröße nach `logistik-reviewer`. */
+  logisticsCostEur: number;
 }
 
-const emptyAcc = (): Acc => ({ operatingS: 0, finished: 0, paidS: {}, busyS: {}, costEur: 0 });
+const emptyAcc = (): Acc => ({
+  operatingS: 0,
+  finished: 0,
+  paidS: {},
+  busyS: {},
+  costEur: 0,
+  logisticsCostEur: 0,
+});
 
 /**
  * Schichtsteuerung (US-206, US-211, ADR-0009).
@@ -221,7 +230,9 @@ export class ShiftController {
       const paid = n * operating;
       acc.paidS[r] = (acc.paidS[r] ?? 0) + paid;
       acc.busyS[r] = (acc.busyS[r] ?? 0) + Math.max(0, busy[r] - (this.busyAtSeg[r] ?? 0));
-      acc.costEur += (paid / 3600) * (this.roleCost.get(r) ?? 0) * (1 + surcharge);
+      const cost = (paid / 3600) * (this.roleCost.get(r) ?? 0) * (1 + surcharge);
+      acc.costEur += cost;
+      if (r !== 'assembler') acc.logisticsCostEur += cost;
     }
   }
 
@@ -264,12 +275,14 @@ export class ShiftController {
     let finishedAll = 0;
     let operatingAll = 0;
     let cost = 0;
+    let logisticsCost = 0;
     const paidByRole: Record<string, number> = {};
     const busyByRole: Record<string, number> = {};
     for (const [type, a] of snapshot) {
       finishedAll += a.finished;
       operatingAll += a.operatingS;
       cost += a.costEur;
+      logisticsCost += a.logisticsCostEur;
       if (this.hasCalendar) {
         out[`shift.${type}.operatingH`] = a.operatingS / 3600;
         out[`shift.${type}.throughputPerH`] =
@@ -297,6 +310,7 @@ export class ShiftController {
       out['personnel.outputPerPersonH'] = finishedAll / (paidAll / 3600);
       out['personnel.costEur'] = cost;
       out['personnel.costEurPerUnit'] = finishedAll > 0 ? cost / finishedAll : 0;
+      out['personnel.logisticsCostEurPerUnit'] = finishedAll > 0 ? logisticsCost / finishedAll : 0;
     }
     return out;
   }

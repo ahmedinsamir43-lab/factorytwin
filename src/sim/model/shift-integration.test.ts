@@ -160,6 +160,11 @@ describe('Personal je Schicht (US-211)', () => {
     const costDay = 16 * (7 * 50 + 40 + 40);
     const costNight = 8 * (7 * 50 + 40 + 2 * 40) * 1.25;
     expect(r.kpis['personnel.costEur']).toBeCloseTo(costDay + costNight, 6);
+    // Logistikanteil: Routenzug und Kommissionierung (ohne Werker:innen)
+    const logDay = 16 * (40 + 40);
+    const logNight = 8 * (40 + 2 * 40) * 1.25;
+    const units = r.kpis['finishedUnits'] ?? 1;
+    expect(r.kpis['personnel.logisticsCostEurPerUnit']).toBeCloseTo((logDay + logNight) / units, 6);
     // Zwei Kommissionierkräfte in der Nacht halbieren deren Auslastung ungefähr
     const day = r.kpis['personnel.picker.F.utilization'] ?? 0;
     const night = r.kpis['personnel.picker.N.utilization'] ?? 1;

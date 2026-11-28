@@ -40,6 +40,12 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   `control.forkliftDispatch`.
 - Fahrzeugstörungen nach `logistik-reviewer`: Vorbeifahren auf begegnungstauglichen Wegen, sonst Bergezeit;
   Ersatzauftrag für beladene Linienaufträge; MTBF/MTTR 150 h / 45 min (A-40).
+- Befunde `sim-validator` Prüflauf 7: Standort des Staplers nach der Entladung (V-16), Deadlock-Markierung der ganzen
+  Komponente (V-17), Routenzug-Fahrplan in Betriebszeit (V-18, A-48).
+- Befunde `ui-reviewer`: Stillstandsursache aus der Simulation (K1), Fahrzeuglegende (H1), Hervorhebung gestörter und
+  blockierter Fahrzeuge (H2), Kontraste (H3), Hinweis bei Verklemmung (H4), Pausenhinweis und Kalenderuhr (H5).
+- Demo v1 nach `logistik-reviewer`: Gehwege mit Überweg (A-50), W-S als Mischverkehr, Einschwingphase 3,5 h,
+  JIS-Transfer in Betriebszeit; Kennzahl Logistik-Personalkosten je Einheit.
 - Befunde `sim-validator` Prüflauf 6: Torfreigabe nach der letzten Entladung (V-10), Teillieferungen mit
   Rückstandsauftrag (V-11), Kanban-Karten vor dem ersten Takt (V-12, ändert die v0-Hashes), Bestellpunkt löst bei
   Unterschreiten aus (V-13), Leergut im Stapler-Snapshot (V-14), eindeutige IDs (V-15).

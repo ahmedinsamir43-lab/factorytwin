@@ -12,6 +12,7 @@ import type { RngStreams, Xoshiro128ss } from '../core/rng';
 import type { Simulator } from '../core/simulator';
 import { StateTimer, type StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
+import { replanDrives } from '../routing/astar';
 import type { TrafficControl } from '../routing/traffic';
 import {
   Breakdown,
@@ -40,6 +41,12 @@ export interface LogisticsHost {
   readonly traffic: TrafficControl;
   /** Hinterlegt die Fortsetzung nach Zuteilung eines Wegsegments. */
   registerResume(agent: string, resume: () => void): void;
+  /** Meldet Vorrang und Neuplanung eines Fahrzeugs für die Deadlock-Auflösung an (US-213). */
+  registerReroute(
+    agent: string,
+    priority: () => number,
+    replan: (blockedEdge: number) => boolean,
+  ): void;
   /** Meldet das Störungsmodell eines Fahrzeugs an (US-205). */
   registerBreakdown(res: string, bd: Breakdown): void;
   /** Ein Fahrzeug ist ausgefallen: Wegsegment nach Bergezeit freigeben (A-40). */
@@ -299,6 +306,19 @@ export class Intralogistics {
       host.registerResume(f.id, () => {
         this.next(f.index);
       });
+      host.registerReroute(
+        f.id,
+        () => (f.carrying > 0 ? 1 : 0),
+        (blocked) =>
+          replanDrives(
+            f.plan,
+            (st) => (st.kind === 'drive' ? st.edge : undefined),
+            (edge) => ({ kind: 'drive' as const, edge }),
+            host.graph,
+            f.type.kind,
+            blocked,
+          ),
+      );
     }
     this.routes = this.forklifts.length > 0 ? new RouteTable(host.graph, 'forklift') : undefined;
     const containerClass = new Map(s.catalog.containerTypes.map((c) => [c.id, c.class]));

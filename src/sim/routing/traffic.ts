@@ -26,6 +26,8 @@ export interface DeadlockRecord {
   readonly timeS: number;
   readonly agents: readonly string[];
   readonly edges: readonly number[];
+  /** Auflösung durch Umplanung (US-213): umgeplantes Fahrzeug oder `undefined` ohne Ausweichweg. */
+  resolvedBy?: string | undefined;
 }
 
 interface AgentRt {
@@ -61,6 +63,8 @@ export class TrafficControl {
     capacityByWay: ReadonlyMap<string, number | undefined>,
     private readonly now: () => number,
     private readonly onGrant: (agentId: string) => void,
+    /** Wird bei jedem erkannten Deadlock aufgerufen (Umplanung, US-213). */
+    private readonly onDeadlock?: (record: DeadlockRecord) => void,
   ) {
     this.edges = graph.edges.map((e) => ({
       occupants: new Set(),
@@ -212,11 +216,33 @@ export class TrafficControl {
     const cycle = [start, ...path];
     const members = [...cycle, ...component.filter((a) => !cycle.includes(a))];
     for (const c of members) this.deadlocked.add(c.agent.id);
-    this.deadlockLog.push({
+    const record: DeadlockRecord = {
       timeS: this.now(),
       agents: members.map((c) => c.agent.id),
       edges: members.map((c) => c.waitingFor ?? -1),
-    });
+    };
+    this.deadlockLog.push(record);
+    this.onDeadlock?.(record);
+  }
+
+  /**
+   * Ein wartendes Fahrzeug verlässt die Warteschlange (Umplanung, US-213). Die bisher belegte Kante
+   * bleibt belegt; die Wartezeit wird abgeschlossen und Nachfolgende werden ggf. eingelassen.
+   */
+  withdraw(agentId: string): void {
+    const a = this.rt(agentId);
+    const edge = a.waitingFor;
+    if (edge === undefined) return;
+    const e = this.edgeRt(edge);
+    const i = e.queue.indexOf(a);
+    if (i >= 0) e.queue.splice(i, 1);
+    e.waitCount++;
+    e.waitSumS += this.now() - a.waitSince;
+    a.waitingFor = undefined;
+    // Andere Mitglieder bleiben verklemmt, bis sie zugeteilt werden; die Markierung des
+    // Umgeplanten entfällt.
+    this.deadlocked.delete(agentId);
+    this.admit(edge);
   }
 
   // ------------------------------------------------------------ Abfragen und Kennzahlen
@@ -269,6 +295,8 @@ export class TrafficControl {
       'traffic.waitTotalMin': sum / 60,
       'traffic.waitMeanS': count > 0 ? sum / count : 0,
       'traffic.deadlocks': this.deadlockLog.length,
+      'traffic.deadlocksResolved': this.deadlockLog.filter((d) => d.resolvedBy !== undefined)
+        .length,
       'traffic.waitingAtEnd': this.waitingNow,
     };
   }

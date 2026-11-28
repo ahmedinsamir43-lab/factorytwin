@@ -6,6 +6,7 @@ import type { RngStreams, Xoshiro128ss } from '../core/rng';
 import { Simulator } from '../core/simulator';
 import { StateTimer, StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
+import { replanDrives } from '../routing/astar';
 import { TrafficControl, type DeadlockRecord } from '../routing/traffic';
 import {
   compileCalendar,
@@ -300,6 +301,11 @@ export class FactoryModel {
   private readonly traffic: TrafficControl;
   /** Fortsetzung eines Fahrzeugs nach Zuteilung eines Wegsegments, je Fahrzeug-ID. */
   private readonly resumeAfterGrant = new Map<string, () => void>();
+  /** Umplanung je Fahrzeug bei Deadlock (US-213): Vorrang und Neuplanung der Fahrschritte. */
+  private readonly reroutes = new Map<
+    string,
+    { priority: () => number; replan: (blockedEdge: number) => boolean }
+  >();
   /** Störungsmodelle aller Ressourcen nach Ressourcen-ID (US-205). */
   private readonly breakdowns = new Map<string, Breakdown>();
   private smShortages = 0;
@@ -336,6 +342,9 @@ export class FactoryModel {
       (agent) => {
         this.sim.schedule(0, { k: 'trafficGrant', agent });
       },
+      (record) => {
+        this.resolveDeadlock(record);
+      },
     );
     this.evalStart = scenario.experiment.warmUpS;
     this.endTime = scenario.experiment.warmUpS + scenario.experiment.runLengthS;
@@ -360,6 +369,19 @@ export class FactoryModel {
       this.resumeAfterGrant.set(t.vehicleId, () => {
         this.runNextStep(i);
       });
+      this.reroutes.set(t.vehicleId, {
+        // Vorrang (US-213): Routenzug vor Stapler; umgeplant wird das Fahrzeug mit dem kleinsten Wert.
+        priority: () => 2,
+        replan: (blocked) =>
+          replanDrives(
+            t.plan,
+            (st) => (st.kind === 'drive' ? st.edge : undefined),
+            (edge) => ({ kind: 'drive' as const, edge }),
+            this.graph,
+            t.type.kind,
+            blocked,
+          ),
+      });
     });
     this.logistics = new Intralogistics({
       sim: this.sim,
@@ -373,6 +395,9 @@ export class FactoryModel {
       },
       registerBreakdown: (res, bd) => {
         this.breakdowns.set(res, bd);
+      },
+      registerReroute: (agent, priority, replan) => {
+        this.reroutes.set(agent, { priority, replan });
       },
       vehicleFailed: (agent, widthM) => {
         this.onVehicleFailed(agent, widthM);
@@ -1502,6 +1527,30 @@ export class FactoryModel {
     pk.job = undefined;
     this.pickersBusy.add(this.sim.now, -1);
     this.startPicking();
+  }
+
+  /**
+   * Deadlock auflösen (US-213): Das Fahrzeug mit dem geringsten Vorrang (bei Gleichstand das zuletzt
+   * im Fuhrpark aufgeführte) plant per A* ohne die blockierte Kante um. Gelingt das für kein
+   * Zyklusmitglied, bleibt der Deadlock protokolliert (Kennzahl traffic.deadlocks − resolved).
+   */
+  private resolveDeadlock(record: DeadlockRecord): void {
+    const order = this.scenario.fleet.map((v) => v.id);
+    const candidates = record.agents
+      .map((id, i) => ({ id, edge: record.edges[i] ?? -1, r: this.reroutes.get(id) }))
+      .filter((c) => c.r && c.edge >= 0)
+      .sort(
+        (a, b) =>
+          (a.r?.priority() ?? 0) - (b.r?.priority() ?? 0) ||
+          order.indexOf(b.id) - order.indexOf(a.id),
+      );
+    for (const c of candidates) {
+      if (!c.r?.replan(c.edge)) continue;
+      this.traffic.withdraw(c.id);
+      record.resolvedBy = c.id;
+      this.sim.schedule(0, { k: 'trafficGrant', agent: c.id });
+      return;
+    }
   }
 
   /**

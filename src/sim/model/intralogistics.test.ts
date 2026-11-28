@@ -49,8 +49,10 @@ describe('Intralogistik (US-201 bis US-203)', () => {
     }
     const rec = run(s).conservation.find((c) => c.slotKey === 'STO-1/81-3001');
     if (!rec) throw new Error('Lagerplatz fehlt');
-    // 24 h Lauf + 3 h Einschwingphase: Zugang ≈ Abgang (± eine Stunde Bedarf ≈ 50 Klimageräte)
-    expect(Math.abs(rec.receivedPcs - rec.consumedPcs)).toBeLessThan(60);
+    // Abruf nach Verbrauch: Die Anlieferung folgt der Auslagerung mit höchstens zwei Abrufintervallen
+    // Verzug (Abruf bei LKW-Ankunft, Einlagerung danach), also |Zugang − Abgang| < 2 h Bedarf ≈ 100.
+    expect(Math.abs(rec.receivedPcs - rec.consumedPcs)).toBeLessThan(100);
+    expect(Math.abs(rec.onHandPcs - rec.initialPcs)).toBeLessThan(100);
   });
 
   it('ohne Lagerbestand fehlen GLT-Teile an der Linie (Wirkkette Lager → Stapler → Linie)', () => {

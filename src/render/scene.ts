@@ -631,7 +631,7 @@ export class FactoryScene {
       view.body.rotation = p.angle;
       const text =
         veh.kind === 'forklift'
-          ? `${veh.id} ${tuggerStateStyle[veh.state].symbol}${veh.fullOnBoard > 0 ? ' · 1 LE' : ''}`
+          ? `${veh.id} ${tuggerStateStyle[veh.state].symbol}${veh.fullOnBoard > 0 ? ' · 1 LE' : veh.emptyOnBoard > 0 ? ' · 1 leer' : ''}`
           : `${veh.id} ${tuggerStateStyle[veh.state].symbol}  ${String(veh.fullOnBoard)} voll · ${String(veh.emptyOnBoard)} leer`;
       if (text !== view.labelValue) {
         view.label.text = text;

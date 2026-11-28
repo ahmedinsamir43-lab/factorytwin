@@ -10,11 +10,14 @@ export type ModelEvent =
   | { readonly k: 'truckArrival'; readonly window: number }
   | { readonly k: 'truckReady'; readonly truck: number }
   | { readonly k: 'trafficGrant'; readonly agent: string }
+  | { readonly k: 'breakdown'; readonly res: string }
+  | { readonly k: 'repaired'; readonly res: string }
   | { readonly k: 'warmUpEnd' }
   | { readonly k: 'endOfRun' };
 
-/** `blocked`: wartet vor einem belegten Wegsegment (US-204). */
-export type VehicleState = 'idle' | 'travelLoaded' | 'travelEmpty' | 'handling' | 'blocked';
+/** `blocked`: wartet vor einem belegten Wegsegment (US-204); `down`: Störung (US-205). */
+export type VehicleState =
+  'idle' | 'travelLoaded' | 'travelEmpty' | 'handling' | 'blocked' | 'down';
 
 export interface Motion {
   readonly x0: number;
@@ -40,6 +43,8 @@ export function describeEvent(e: ModelEvent): { type: string; entityId: string }
               ? `LKW${String(e.truck)}`
               : 'agent' in e
                 ? e.agent
-                : '-';
+                : 'res' in e
+                  ? e.res
+                  : '-';
   return { type: e.k, entityId: entity };
 }

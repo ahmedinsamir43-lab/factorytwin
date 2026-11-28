@@ -222,7 +222,8 @@ export const reorderPointPolicySchema = z.object({
   pointOfUseId: id,
   /** Lager */
   sourceId: id,
-  reorderPointLT: nonNegInt,
+  /** Bestellpunkt s ≥ 1: Auslösung, wenn die Bestandsposition s unterschreitet. */
+  reorderPointLT: posInt,
   orderQtyLT: posInt,
   /** Leergut im Doppelspiel zu diesem Leergutplatz bringen (nur GLT-Bereitstellung). */
   emptiesToId: id.optional(),
@@ -303,7 +304,17 @@ const scenarioObject = z.object({
   supply: z.array(supplyPolicySchema),
   fleet: z.array(vehicleSchema),
   tuggerRoutes: z.array(tuggerRouteSchema),
-  inbound: z.object({ windows: z.array(inboundWindowSchema) }).optional(),
+  inbound: z
+    .object({
+      windows: z.array(inboundWindowSchema),
+      /**
+       * fixed: Ladung wie in `load` angegeben; consumption: Abruf nach Verbrauch, d. h. je
+       * Sachnummer die seit dem letzten Abruf ausgelagerten Ladungsträger, aufgerundet auf volle LE; `load.units`
+       * ist dann nur Planwert. Standard fixed (A-31).
+       */
+      callOff: z.enum(['fixed', 'consumption']).optional(),
+    })
+    .optional(),
   /** Steuerungsregeln der Intralogistik; Standard: Linienversorgung vor Supermarkt vor Einlagerung (A-32). */
   control: z.object({ forkliftDispatch: z.enum(['linePriority', 'fcfs']).optional() }).optional(),
   program: programSchema,
@@ -349,6 +360,13 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
   for (const d of duplicates(apIds)) issue(['layout'], `Andienpunkt-ID mehrfach vergeben: ${d}`);
   for (const d of duplicates(s.parts.map((p) => p.partNo)))
     issue(['parts'], `Sachnummer mehrfach: ${d}`);
+  // Zufallszahlenströme und Ergebnisschlüssel werden aus diesen IDs gebildet (V-15).
+  for (const d of duplicates(s.fleet.map((v) => v.id)))
+    issue(['fleet'], `Fahrzeug-ID mehrfach vergeben: ${d}`);
+  for (const d of duplicates(s.tuggerRoutes.map((r) => r.id)))
+    issue(['tuggerRoutes'], `Routen-ID mehrfach vergeben: ${d}`);
+  for (const d of duplicates((s.inbound?.windows ?? []).map((w) => w.id)))
+    issue(['inbound', 'windows'], `Zeitfenster-ID mehrfach vergeben: ${d}`);
 
   const objects = new Map(s.layout.objects.map((o) => [o.id, o]));
   const parts = new Set(s.parts.map((p) => p.partNo));

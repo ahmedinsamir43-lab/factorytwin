@@ -76,6 +76,7 @@ export const stationStateStyle: Record<StationState, StateStyle> = {
   blocked: { color: 0xf9a825, symbol: '■', symbolColor: DARK },
   starved: { color: 0xeceff1, symbol: '…', symbolColor: DARK },
   empty: { color: 0xeceff1, symbol: '○', symbolColor: DARK },
+  down: { color: 0x6a1b9a, symbol: '✕', symbolColor: WHITE },
 };
 
 /** Routenzug: neutrale Fahrzeugfarbe, Zustand über Symbol im Etikett. */
@@ -85,6 +86,7 @@ export const tuggerStateStyle: Record<TuggerState, { symbol: string }> = {
   travelEmpty: { symbol: '▷' },
   handling: { symbol: '⇅' },
   blocked: { symbol: '■' },
+  down: { symbol: '✕' },
 };
 
 export const TUGGER_BODY = 0x37474f;

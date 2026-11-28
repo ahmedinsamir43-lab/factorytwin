@@ -7,6 +7,7 @@ import { Simulator } from '../core/simulator';
 import { StateTimer, StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
 import { TrafficControl, type DeadlockRecord } from '../routing/traffic';
+import { Breakdown, freezeMotion, resumeMotion } from './breakdown';
 import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
 import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
 import {
@@ -27,8 +28,9 @@ import {
  * Kanban-Regelkreise mit Routenzug nach Fahrplan, Kommissionierung im Supermarkt.
  */
 
-export type StationState = 'empty' | 'working' | 'done' | 'missingPart' | 'starved' | 'blocked';
-export type StopCause = 'missingPart' | 'overrun';
+export type StationState =
+  'empty' | 'working' | 'done' | 'missingPart' | 'starved' | 'blocked' | 'down';
+export type StopCause = 'missingPart' | 'failure' | 'overrun';
 export type TuggerState = VehicleState;
 
 interface WorkUnit {
@@ -56,6 +58,9 @@ interface StationRt {
   missingParts: string[];
   /** Fehlteilereignisse an dieser Station im Auswertungszeitraum. */
   missingCount: number;
+  /** Störungsmodell (US-205). */
+  readonly bd: Breakdown;
+  failedInCycle: boolean;
 }
 
 interface LineRt {
@@ -131,6 +136,9 @@ interface TuggerRt {
   readonly tourTime: Tally;
   readonly loadFactor: Tally;
   readonly edgePasses: Map<number, number>;
+  readonly bd: Breakdown;
+  stateBeforeDown: TuggerState;
+  frozenEnd: { x: number; y: number } | undefined;
 }
 
 export interface RunResult {
@@ -216,6 +224,8 @@ export class FactoryModel {
   private readonly traffic: TrafficControl;
   /** Fortsetzung eines Fahrzeugs nach Zuteilung eines Wegsegments, je Fahrzeug-ID. */
   private readonly resumeAfterGrant = new Map<string, () => void>();
+  /** Störungsmodelle aller Ressourcen nach Ressourcen-ID (US-205). */
+  private readonly breakdowns = new Map<string, Breakdown>();
   private smShortages = 0;
   private readonly stockStats = new Map<string, TimeWeighted>();
   private readonly missingEvents = new Map<string, number>();
@@ -266,6 +276,9 @@ export class FactoryModel {
       registerResume: (agent, resume) => {
         this.resumeAfterGrant.set(agent, resume);
       },
+      registerBreakdown: (res, bd) => {
+        this.breakdowns.set(res, bd);
+      },
       slot: (key) => this.slots.get(key),
       stockChanged: (key) => {
         this.stockChanged(key);
@@ -275,11 +288,13 @@ export class FactoryModel {
     if (this.evalStart > 0) this.sim.scheduleAt(this.evalStart, { k: 'warmUpEnd' }, -10);
     // Auswertungszeitraum halboffen [warmUp, Ende): Das Ende-Ereignis hat Vorrang vor gleichzeitigen Ereignissen.
     this.sim.scheduleAt(this.endTime, { k: 'endOfRun' }, -20);
+    // Karten vor dem ersten Takt anlegen: Danach öffnet ST-010 bereits einen Behälter, und die
+    // Rechnung cards − volle LT ergäbe eine Karte zu viel (V-12).
+    this.seedKanbanLoops();
     this.lines.forEach((l, i) => {
       if (l.spec.mode === 'synchronous') this.transfer(i);
       else this.scheduleArrival(i, 0);
     });
-    this.seedKanbanLoops();
     this.tuggers.forEach((t, i) => {
       t.scheduledDeparture = t.offsetS;
       this.sim.scheduleAt(t.offsetS, { k: 'tuggerDeparture', route: i });
@@ -374,7 +389,25 @@ export class FactoryModel {
         }
         needs.set(v.id, reqs);
       }
-      return {
+      const holder: { st?: StationRt } = {};
+      const bd = new Breakdown(
+        this.sim,
+        st.failure,
+        this.streams.stream(`failure/${st.id}`),
+        st.id,
+        {
+          onDown: () => {
+            if (!holder.st) return;
+            holder.st.failedInCycle = true;
+            this.setStation(holder.st, 'down');
+          },
+          onUp: () => {
+            if (holder.st) this.setStation(holder.st, 'working');
+          },
+        },
+      );
+      this.breakdowns.set(st.id, bd);
+      const rt: StationRt = {
         id: st.id,
         processTime: st.processTimeS,
         rng: this.streams.stream(`process/${st.id}`),
@@ -385,7 +418,11 @@ export class FactoryModel {
         missingInCycle: false,
         missingParts: [],
         missingCount: 0,
+        bd,
+        failedInCycle: false,
       };
+      holder.st = rt;
+      return rt;
     });
     return {
       spec,
@@ -401,7 +438,11 @@ export class FactoryModel {
       wip: this.stats.register(new TimeWeighted(0, 0)),
       leadTime: this.stats.register(new Tally()),
       finished: 0,
-      stops: { missingPart: { count: 0, seconds: 0 }, overrun: { count: 0, seconds: 0 } },
+      stops: {
+        missingPart: { count: 0, seconds: 0 },
+        failure: { count: 0, seconds: 0 },
+        overrun: { count: 0, seconds: 0 },
+      },
       stopsByStation: new Map(),
     };
   }
@@ -417,7 +458,30 @@ export class FactoryModel {
     if (!this.routes.has(type.kind))
       this.routes.set(type.kind, new RouteTable(this.graph, type.kind));
     const start = this.graph.accessPoints.get(route.startAccessPointId);
-    return {
+    const holder: { t?: TuggerRt } = {};
+    const bd = new Breakdown(
+      this.sim,
+      type.failure,
+      this.streams.stream(`failure/${vehicle.id}`),
+      vehicle.id,
+      {
+        onDown: () => {
+          const t = holder.t;
+          if (!t) return;
+          t.stateBeforeDown = t.state;
+          freezeMotion(t, this.sim.now);
+          this.setTugger(t, 'down');
+        },
+        onUp: () => {
+          const t = holder.t;
+          if (!t) return;
+          this.setTugger(t, t.stateBeforeDown);
+          resumeMotion(t, this.sim.now, t.bd.suspendedTaskS);
+        },
+      },
+    );
+    this.breakdowns.set(vehicle.id, bd);
+    const rt: TuggerRt = {
       routeId,
       vehicleId: vehicle.id,
       type,
@@ -453,7 +517,12 @@ export class FactoryModel {
       tourTime: this.stats.register(new Tally()),
       loadFactor: this.stats.register(new Tally()),
       edgePasses: new Map(),
+      bd,
+      stateBeforeDown: 'idle',
+      frozenEnd: undefined,
     };
+    holder.t = rt;
+    return rt;
   }
 
   /**
@@ -516,6 +585,12 @@ export class FactoryModel {
       case 'trafficGrant':
         this.resumeAfterGrant.get(ev.agent)?.();
         break;
+      case 'breakdown':
+        this.breakdowns.get(ev.res)?.onBreakdown();
+        break;
+      case 'repaired':
+        this.breakdowns.get(ev.res)?.onRepaired();
+        break;
       case 'warmUpEnd':
         this.onWarmUpEnd();
         break;
@@ -533,6 +608,7 @@ export class FactoryModel {
       l.finished = 0;
       l.stops.missingPart = { count: 0, seconds: 0 };
       l.stops.overrun = { count: 0, seconds: 0 };
+      l.stops.failure = { count: 0, seconds: 0 };
       l.stopsByStation.clear();
       for (const st of l.stations) st.missingCount = 0;
       // Ein Fehlteil, das in der Einschwingphase begann und andauert, zählt im Auswertungszeitraum (V-7).
@@ -553,6 +629,7 @@ export class FactoryModel {
     }
     this.logistics.resetForWarmUp();
     this.traffic.resetStats();
+    for (const bd of this.breakdowns.values()) bd.resetStats();
     // Fehlbestände, die in der Einschwingphase begannen und andauern, zählen im Auswertungszeitraum.
     this.smShortages = this.tuggers.reduce((a, t) => a + t.blockedCards.size, 0);
     this.missingEvents.clear();
@@ -608,11 +685,12 @@ export class FactoryModel {
     for (const r of reqs) this.withdraw(r.slot, r.qty);
     st.missingParts = [];
     this.setStation(st, 'working');
-    this.sim.schedule(Math.max(0, sample(st.processTime, st.rng)), {
+    st.bd.task(Math.max(0, sample(st.processTime, st.rng)), {
       k: 'processEnd',
       line: li,
       station: si,
     });
+    st.bd.setOperating(true);
   }
 
   private withdraw(slot: SlotState, qty: number): void {
@@ -679,6 +757,7 @@ export class FactoryModel {
     }
     line.stations.forEach((st, si) => {
       st.missingInCycle = false;
+      st.failedInCycle = false;
       if (st.unit) {
         this.setStation(st, 'empty');
         this.startWork(li, si);
@@ -710,7 +789,12 @@ export class FactoryModel {
     if (!line || this.sim.now < line.due || !this.lineReady(line)) return;
     if (line.stoppedSince !== undefined) {
       const duration = this.sim.now - line.stoppedSince;
-      const cause: StopCause = lastStation.missingInCycle ? 'missingPart' : 'overrun';
+      // Ursache aus Sicht der zuletzt fertigen Station: Störung vor Fehlteil vor Taktüberschreitung.
+      const cause: StopCause = lastStation.failedInCycle
+        ? 'failure'
+        : lastStation.missingInCycle
+          ? 'missingPart'
+          : 'overrun';
       if (duration > 0) {
         line.stops[cause].count++;
         line.stops[cause].seconds += duration;
@@ -788,6 +872,7 @@ export class FactoryModel {
     const line = this.lines[li];
     const st = line?.stations[si];
     if (!line || !st?.unit) return;
+    st.bd.setOperating(false);
     if (line.spec.mode === 'synchronous') {
       this.setStation(st, 'done');
       this.trySyncTransfer(li, st);
@@ -874,6 +959,7 @@ export class FactoryModel {
     // Außerhalb einer Fahrt steht das Fahrzeug am Andienpunkt neben dem Fahrweg (Annahme A-34).
     if (step?.kind !== 'drive') this.traffic.leave(t.vehicleId);
     if (!step) {
+      t.bd.setOperating(false);
       this.finishTour(ri);
       return;
     }
@@ -896,6 +982,7 @@ export class FactoryModel {
         if (!this.traffic.request(t.vehicleId, step.edge)) {
           t.plan.unshift(step);
           this.setTugger(t, 'blocked');
+          t.bd.setOperating(false);
           return;
         }
         const loaded = t.onBoardFull.length + t.onBoardEmpty > 0;
@@ -955,7 +1042,8 @@ export class FactoryModel {
         break;
       }
     }
-    this.sim.schedule(duration, { k: 'tuggerTaskDone', route: ri });
+    t.bd.task(duration, { k: 'tuggerTaskDone', route: ri });
+    t.bd.setOperating(true);
   }
 
   private finishTour(ri: number): void {
@@ -1053,10 +1141,13 @@ export class FactoryModel {
       const evalS = this.evalDuration();
       out[`${p}stopMissingPartMin`] = l.stops.missingPart.seconds / 60;
       out[`${p}stopOverrunMin`] = l.stops.overrun.seconds / 60;
+      out[`${p}stopFailureMin`] = l.stops.failure.seconds / 60;
       out[`${p}stopOngoingMin`] = running / 60;
-      out[`${p}stopShare`] =
-        evalS > 0 ? (l.stops.missingPart.seconds + l.stops.overrun.seconds + running) / evalS : 0;
+      const stopped =
+        l.stops.missingPart.seconds + l.stops.overrun.seconds + l.stops.failure.seconds + running;
+      out[`${p}stopShare`] = evalS > 0 ? stopped / evalS : 0;
       out[`${p}stopsMissingPart`] = l.stops.missingPart.count;
+      out[`${p}stopsFailure`] = l.stops.failure.count;
     });
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
     out['supermarket.shortageEvents'] = this.smShortages;
@@ -1166,7 +1257,7 @@ export class FactoryModel {
           y: f.y,
           motion: f.motion,
           fullOnBoard: f.carrying,
-          emptyOnBoard: 0,
+          emptyOnBoard: f.carryingEmpty,
         })),
       ],
       slots: [...this.slots]

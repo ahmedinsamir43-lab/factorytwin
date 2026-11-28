@@ -1078,7 +1078,17 @@
           "investEur": 0,
           "operatingEurPerH": 0
         },
-        "requiresDriver": true
+        "requiresDriver": true,
+        "failure": {
+          "mtbfS": {
+            "kind": "exponential",
+            "mean": 144000
+          },
+          "mttrS": {
+            "kind": "exponential",
+            "mean": 1800
+          }
+        }
       },
       {
         "id": "VT-STA",
@@ -1108,7 +1118,17 @@
           "investEur": 0,
           "operatingEurPerH": 0
         },
-        "requiresDriver": true
+        "requiresDriver": true,
+        "failure": {
+          "mtbfS": {
+            "kind": "exponential",
+            "mean": 144000
+          },
+          "mttrS": {
+            "kind": "exponential",
+            "mean": 1800
+          }
+        }
       }
     ]
   },
@@ -1672,6 +1692,16 @@
             "min": 57.6,
             "mode": 64.8,
             "max": 73.44
+          },
+          "failure": {
+            "mtbfS": {
+              "kind": "exponential",
+              "mean": 14400
+            },
+            "mttrS": {
+              "kind": "exponential",
+              "mean": 180
+            }
           }
         },
         {
@@ -1682,6 +1712,16 @@
             "min": 57.6,
             "mode": 64.8,
             "max": 73.44
+          },
+          "failure": {
+            "mtbfS": {
+              "kind": "exponential",
+              "mean": 14400
+            },
+            "mttrS": {
+              "kind": "exponential",
+              "mean": 180
+            }
           }
         },
         {
@@ -1692,6 +1732,16 @@
             "min": 57.6,
             "mode": 64.8,
             "max": 73.44
+          },
+          "failure": {
+            "mtbfS": {
+              "kind": "exponential",
+              "mean": 14400
+            },
+            "mttrS": {
+              "kind": "exponential",
+              "mean": 180
+            }
           }
         },
         {
@@ -1702,6 +1752,16 @@
             "min": 57.6,
             "mode": 64.8,
             "max": 73.44
+          },
+          "failure": {
+            "mtbfS": {
+              "kind": "exponential",
+              "mean": 14400
+            },
+            "mttrS": {
+              "kind": "exponential",
+              "mean": 180
+            }
           }
         },
         {
@@ -1712,6 +1772,16 @@
             "min": 57.6,
             "mode": 64.8,
             "max": 73.44
+          },
+          "failure": {
+            "mtbfS": {
+              "kind": "exponential",
+              "mean": 14400
+            },
+            "mttrS": {
+              "kind": "exponential",
+              "mean": 180
+            }
           }
         },
         {
@@ -1722,6 +1792,16 @@
             "min": 57.6,
             "mode": 64.8,
             "max": 73.44
+          },
+          "failure": {
+            "mtbfS": {
+              "kind": "exponential",
+              "mean": 14400
+            },
+            "mttrS": {
+              "kind": "exponential",
+              "mean": 180
+            }
           }
         },
         {
@@ -1732,6 +1812,16 @@
             "min": 61.2,
             "mode": 66.96,
             "max": 75.6
+          },
+          "failure": {
+            "mtbfS": {
+              "kind": "exponential",
+              "mean": 14400
+            },
+            "mttrS": {
+              "kind": "exponential",
+              "mean": 180
+            }
           }
         }
       ]
@@ -3563,7 +3653,8 @@
           }
         ]
       }
-    ]
+    ],
+    "callOff": "consumption"
   },
   "control": {
     "forkliftDispatch": "linePriority"

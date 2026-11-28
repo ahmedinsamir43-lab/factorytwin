@@ -1,6 +1,6 @@
 # FactoryTwin – Architektur (M0)
 
-Status: **Entwurf zur Abstimmung** · Stand: 2026-11-27 · Meilenstein M0
+Status: **freigegeben (M0)**, umgesetzt in M1 · Stand: 2026-11-28
 
 Dieses Dokument beschreibt Architektur, Bausteine, Laufzeitverhalten und Ordnerstruktur von FactoryTwin. Das Datenmodell steht in [`datenmodell.md`](datenmodell.md), das Backlog in [`backlog.md`](backlog.md), die Standardparameter in [`modellannahmen.md`](modellannahmen.md) und die Einzelentscheidungen in [`adr/`](adr/). Quellen sind in [`quellen.md`](quellen.md) gesammelt.
 
@@ -278,7 +278,7 @@ Für einen digitalen Schatten müsste der Kern außerdem vom Vorausrechnen auf E
 
 ```
 factorytwin/
-├─ .claude/agents/            Subagenten: sim-validator, ui-reviewer, docs-writer
+├─ .claude/agents/            Subagenten: sim-validator, logistik-reviewer, ui-reviewer, docs-writer
 ├─ .github/workflows/
 │  ├─ ci.yml                  Lint, Typecheck, Test mit Coverage, Build
 │  └─ deploy.yml              GitHub Pages

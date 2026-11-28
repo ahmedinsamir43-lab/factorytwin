@@ -2,7 +2,9 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
-## [Unreleased] – M1 (MVP)
+## M1 – MVP (2026-11-28)
+
+Umgesetzt: US-101 bis US-115. Offener Befund: V-9 (siehe `docs/validierung.md`).
 
 ### Neu
 
@@ -39,14 +41,26 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   drehen, löschen, platzieren; Verkehrswege zeichnen und bearbeiten; Undo/Redo), Regelprüfung mit
   Startsperre, Stationszuständen mit Symbol und Fehlteilzähler, interpoliertem Routenzug, Stillstandsbanner,
   Kennzahlen mit Einheit, Bezugszeitraum und Definition, Objektliste für die Tastaturbedienung, DE/EN.
-- Kanban-Kartenformel mit Anbruchbehälter und streuungsbasiertem Sicherheitsbestand (A-21);
-  Demo-Szenario nach zwei Logistik-Reviews überarbeitet (7 Stationen, GLT-Bereitstellflächen,
-  JIS-Platzhalter, 73 Sollkarten).
+- US-114: Demo-Szenario v0 mit Plausibilitätsrechnung als Test; Kanban-Kartenformel mit Anbruchbehälter und
+  streuungsbasiertem Sicherheitsbestand (A-21, ADR-0010); Demo-Szenario nach zwei Logistik-Reviews
+  überarbeitet (7 Stationen, GLT-Bereitstellflächen, JIS-Platzhalter, 73 Sollkarten, Basisfall 69).
+- US-115: Validierung des Fabrikmodells (Prüfläufe 2 bis 5 in `docs/validierung.md`): Fließlinie,
+  Umlaufzeit, Kanban, Erhaltungssätze, Reproduzierbarkeit, Servicegrad im Sollfall; Prüflauf 5 bestanden.
+- Schemaregel A-28: bei Auslöser `onEmpty` mindestens 2 Karten je Regelkreis (Befund V-7).
+- Dokumentation: README zweisprachig (DE/EN) mit Einordnung nach Kritzinger et al. (2018), ADR-0010,
+  Modellannahmen mit Kennzeichnung „ab M2“, Screenshots unter `docs/img/`.
+
+### Geändert
+
+- Auswertungszeitraum halboffen [Einschwingende, Laufende) (V-2).
+- Fehlteilzähler und Bezeichnung „Fehlteilereignisse“ präzisiert: Kennzahl je Sachnummer, Stationszähler
+  zählt Episoden (H-8); Haltestelle eines Regelkreises ist der erste Andienpunkt des Linienregals (A-27).
 
 ### Behoben
 
 - V-4: veraltetes Taktereignis bei max t_i = Takt; V-5: `supply.cards` wirkungslos; V-8: Karten bei nicht
-  angefahrener Haltestelle verloren; R-1: Andienpunkt auf kollinear überlappenden Wegen.
+  angefahrener Haltestelle verloren; R-1: Andienpunkt auf kollinear überlappenden Wegen;
+  V-7: Fehlteil über das Ende der Einschwingphase wird im Auswertungszeitraum gezählt.
 
 ## M0 – Architektur und Planung
 

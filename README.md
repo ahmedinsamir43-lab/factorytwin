@@ -1,20 +1,164 @@
 # FactoryTwin
 
-Browserbasierte, spielerisch bedienbare Simulationsumgebung für die Layoutplanung und die ereignisdiskrete Materialflusssimulation eines automobilen Vormontagebereichs (Arbeitstitel).
+[English version](README.en.md)
 
-**Stand:** Meilenstein M0 – Architektur, Datenmodell und Backlog zur Abstimmung. Noch kein Anwendungscode.
+## Kurzbeschreibung
 
-| Dokument                                         | Inhalt                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------ |
-| [docs/architektur.md](docs/architektur.md)       | Bausteine, Laufzeitsicht, Simulationskern, Wegfindung, Ordnerstruktur, Risiken |
-| [docs/datenmodell.md](docs/datenmodell.md)       | Szenario-Schema, Laufzeit-Entitäten, Ereignisse, Kennzahlendefinitionen        |
-| [docs/backlog.md](docs/backlog.md)               | User Stories M1–M5, Aufwand, Zeitplan, Demo-Drehbuch                           |
-| [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetischer Referenzdatensatz Cockpit-Vormontage (OEM) mit Planungsrechnung  |
-| [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter mit Quelle und Status                                        |
-| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0009)                              |
-| [docs/quellen.md](docs/quellen.md)               | Literatur, Normen, Richtlinien                                                 |
+FactoryTwin ist eine browserbasierte Anwendung zur Layoutplanung und zur ereignisdiskreten Materialflusssimulation einer automobilen Vormontage (Demo: Cockpit-Vormontage aus Sicht eines OEM). Ein Hallenlayout wird im 1-m-Raster editiert, die Versorgung der Montagelinie per Kanban und Routenzug läuft reproduzierbar im Zeitraffer, und Kennzahlen wie Ausbringung, Durchlaufzeit und Bandstillstand durch Fehlteile werden live angezeigt. Das Projekt ist ein **digitales Modell** (keine Kopplung an reale Daten, siehe Abschnitt „Einordnung“), alle Szenariodaten sind synthetisch.
 
-## Entwicklung
+**Stand:** Meilenstein M1 (MVP) abgeschlossen. Was erst in M2 bis M5 folgt, ist im Abschnitt „Funktionsumfang“ gekennzeichnet.
+
+## Vorführung
+
+![Simulationslauf mit 1000-fachem Zeitraffer: Routenzug auf dem Rundkurs, Stationszustände, Stillstandsbanner und Kennzahlen](docs/img/simulation.png)
+
+Weitere Ansichten: [Layout-Editor](docs/img/editor.png), [Ergebnis am Laufende](docs/img/ergebnis.png).
+
+> GIF der 5-Minuten-Vorführung: folgt in Meilenstein M5 (US-503).
+
+## Problemstellung und Zielsetzung
+
+In der Vormontage eines Automobilwerks hängt die Ausbringung einer getakteten Linie davon ab, dass jedes Teil rechtzeitig am Verbauort liegt. Fehlt ein Teil, steht das Band. Ob eine Versorgung aus Supermarkt, Routenzug und Kanban-Regelkreisen ausreicht, lässt sich mit statischen Rechnungen nur grob beurteilen, weil Variantenmix, Bearbeitungszeiten und Fahrplan zusammenwirken.
+
+Ziele des Projekts:
+
+- Layout und Versorgungsprinzip gemeinsam planen und die Wirkung am Modell nachvollziehen.
+- Planungsrechnung (Bedarf, Behälter, Kanban-Karten, Routenzugauslastung) und Simulation gegeneinander prüfen.
+- Jede Modellannahme offenlegen und das Simulationsmodell gegen analytische Referenzfälle validieren.
+
+## Funktionsumfang
+
+### Umgesetzt in M1 (US-101 bis US-115)
+
+- **Layout-Editor:** Stationen, Linienregale, Supermarkt, Puffer, Leergutplatz und Stellflächen im 1-m-Raster platzieren, verschieben, drehen, löschen; Verkehrswege zeichnen; Undo/Redo; Bedienung auch per Tastatur über die Objektliste.
+- **Regelprüfung:** Kollisionen, Objekte außerhalb der Halle, blockierte Verkehrswege und nicht angebundene Andienpunkte werden markiert; ein Start mit Verstößen ist gesperrt. Die Breitenprüfung nach ASR A1.8 folgt erst mit US-207 (M2).
+- **Wegegraph:** Aus achsparallelen Verkehrswegen entsteht ein Graph (Einbahn, Fahrzeugfreigabe); kürzeste Wege nach Dijkstra.
+- **Getaktete Montagelinie:** synchroner Modus (Stillstandsursachen Fehlteil und Taktüberschreitung) und asynchroner Modus mit Puffern und Blockierung; stochastische Bearbeitungszeiten.
+- **Materialbedarf:** Teilestamm und Stückliste je Station; Verbrauch zu Beginn der Bearbeitung; Linienregale mit Kapazität.
+- **Versorgung:** Kanban-Regelkreise (Auslöser `onEmpty` oder `onFirstPick`), Routenzug nach Fahrplan mit Haltestellen, Leergutrücknahme, Kommissionierung im Supermarkt (in M1 unbegrenzt nachversorgt).
+- **Simulationslauf:** Simulationskern im Web Worker; Zeitraffer 1x bis 1000x, Pause, Einzelschritt, Lauf bis Ende; deterministisch bei gleichem Seed.
+- **Darstellung:** Draufsicht mit PixiJS, interpolierte Routenzugfahrt, Stationszustände mit Farbe und Symbol, Füllstand der Linienregale, Stillstandsbanner.
+- **Kennzahlen:** Ausbringung, Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Routenzugauslastung, Umlaufzeit, Ladefaktor, Fahrweg, Little-Prüfung; jeweils mit Einheit, Bezugszeitraum und Definition.
+- **Szenarien:** JSON-Import und -Export mit Schemaprüfung (Zod) und Fehlerbericht, Autosave im Browser, Demo-Szenario `scenarios/demo-cockpit.json`.
+- **Oberfläche** zweisprachig (Deutsch, Englisch).
+- **Validierung** gegen analytische Referenzfälle (Abschnitt „Validierung“).
+
+### Geplant (noch nicht umgesetzt)
+
+| Meilenstein | Inhalt                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M2          | Wareneingang, Lager, Stapler, Bestellpunktverfahren, Blockierung auf Wegen, Störungen (MTBF/MTTR), Schichtmodell, Personalbesetzung, Breitenprüfung der Verkehrswege |
+| M3          | Dashboard, Replikationen im Worker-Pool, A/B-Variantenvergleich mit gemeinsamen Zufallszahlen, Heatmap, Von-Nach-Matrix, CSV-Export, isometrische Ansicht (US-309)   |
+| M4          | Missionen mit Budget und Restriktionen; optional Datenimport                                                                                                         |
+| M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test                                                                                        |
+
+Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
+
+## Fachliche Grundlagen
+
+**Ereignisdiskrete Simulation (DES).** Der Systemzustand ändert sich nur zu diskreten Zeitpunkten (Ereignissen). Die Simulationsuhr springt zum nächsten Ereignis. FactoryTwin verwaltet die Ereignisse in einer Warteschlange mit der Ordnung (Zeit, Priorität, Einfügereihenfolge), sodass gleichzeitige Ereignisse deterministisch abgearbeitet werden. Zufallszahlen kommen aus einem seedbaren Generator mit einem eigenen Strom je Zufallsquelle.
+
+**Steuerungsprinzipien und Begriffe.**
+
+- _Takt_: feste Zeit, nach der eine synchron getaktete Linie weitertaktet. Sind Stationen nicht fertig oder fehlt ein Teil, entsteht ein _Bandstillstand_.
+- _Supermarkt_: Zwischenlager, in dem Teile für die Linie kommissioniert werden.
+- _Kanban_: Pull-Steuerung über Karten. Ist ein Behälter am Verbauort leer, wird die Karte freigegeben und löst die Nachlieferung aus. Die Kartenzahl bestimmt die Reichweite des Regelkreises.
+- _Routenzug_ (tugger train): Fahrzeug mit Anhängern, das nach Fahrplan Haltestellen anfährt, Vollgut liefert und Leergut mitnimmt.
+- _KLT_ (Kleinladungsträger, VDA-Behälter) und _GLT_ (Großladungsträger): Behälterklassen.
+- Bestellpunktverfahren und JIS (Just-in-Sequence, Sequenzanlieferung) sind für M2 geplant. Im Demo-Szenario stehen die zugehörigen Teile in M1 als unbegrenzt verfügbare Platzhalter bereit.
+
+**Kanban-Dimensionierung.** Die Kartenzahl im Demo-Szenario folgt K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit Bedarf D, Wiederbeschaffungszeit T_WBZ, Füllmenge C und streuungsbasiertem Sicherheitsbestand SB; der Summand +1 ist der Anbruchbehälter. Herleitung und Begründung: [ADR-0010](docs/adr/0010-kanban-dimensionierung.md).
+
+**Kennzahlen** (Definitionen in der Oberfläche): Ausbringung (Einheiten/h), Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Auslastung und Umlaufzeit des Routenzugs, Ladefaktor, Fahrweg. Die Little-Prüfung vergleicht den gemessenen Bestand mit dem Produkt aus Ankunftsrate und Durchlaufzeit. Der Auswertungszeitraum ist halboffen: [Einschwingende, Laufende).
+
+## Architektur
+
+```mermaid
+flowchart TB
+  subgraph Main["Hauptthread"]
+    UI["ui/ – React"]
+    RENDER["render/ – PixiJS-Draufsicht"]
+    STORE["store/ – Zustand, Immer, Undo/Redo"]
+  end
+  subgraph Worker["Web Worker"]
+    WK["sim/worker – Protokoll, Laufsteuerung"]
+    SIM["sim/ – Kern, Fabrikmodell, Routing, Experiment"]
+  end
+  DOMAIN["domain/ – Zod-Schemas, Wegegraph, Regelprüfung"]
+  UI --> STORE
+  UI --> RENDER
+  RENDER --> STORE
+  STORE -->|postMessage| WK
+  WK --> SIM
+  SIM --> DOMAIN
+  STORE --> DOMAIN
+```
+
+| Modul              | Aufgabe                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `src/sim`          | Simulationskern (Uhr, Event-Queue, Zufallszahlen, Statistik), Fabrikmodell, Routing, Replikationen |
+| `src/domain`       | Datenvertrag (Zod), Layout-Geometrie, Wegegraph, Regelprüfung                                      |
+| `src/store`        | Zustand der Anwendung, Szenario-Historie, Worker-Client, Persistenz                                |
+| `src/render`       | PixiJS-Szene und Interpolation der Fahrzeugbewegung                                                |
+| `src/ui`           | React-Komponenten (Editor, Laufsteuerung, Kennzahlen)                                              |
+| `src/i18n`         | Texte Deutsch und Englisch                                                                         |
+| `src/io`           | Szenario laden und speichern                                                                       |
+| `tests/validation` | Validierungstests gegen analytische Referenzfälle                                                  |
+
+Abhängigkeitsregel: `src/sim` importiert weder React noch PixiJS noch DOM-APIs (per ESLint erzwungen). Der Kern ist deshalb ohne Browser testbar ([ADR-0001](docs/adr/0001-simulationskern-im-web-worker.md)).
+
+**Technologien:** TypeScript (strict), Vite, React, PixiJS, Zustand mit Immer, Zod, Vitest und fast-check. Eine rein clientseitige Anwendung, kein Backend.
+
+Weitere Dokumente:
+
+| Dokument                                         | Inhalt                                                          |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| [docs/architektur.md](docs/architektur.md)       | Bausteine, Laufzeitsicht, Simulationskern, Wegfindung, Risiken  |
+| [docs/datenmodell.md](docs/datenmodell.md)       | Szenario-Schema, Laufzeit-Entitäten, Kennzahlendefinitionen     |
+| [docs/backlog.md](docs/backlog.md)               | User Stories M1 bis M5, Zeitplan, Demo-Drehbuch                 |
+| [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetischer Datensatz mit Planungsrechnung und Ergebnissen v0 |
+| [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter und Annahmen mit Quelle und Status            |
+| [docs/validierung.md](docs/validierung.md)       | Validierungsbericht                                             |
+| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0010)               |
+| [docs/quellen.md](docs/quellen.md)               | Literatur, Normen, Richtlinien                                  |
+
+## Validierung
+
+Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Letzter Prüflauf (Prüflauf 5): **bestanden**; offen ist V-9 (Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen, daher Little's Law für Puffer und Supermarkt erst ab M2 prüfbar).
+
+Ergebnisse, Befunde und Commit-Stände: [docs/validierung.md](docs/validierung.md). Die Simulationsergebnisse des Demo-Szenarios stehen in [docs/demo-szenario.md](docs/demo-szenario.md), Abschnitt 10.
+
+## Einordnung: digitales Modell, Schatten, Zwilling
+
+Nach Kritzinger et al. (2018) unterscheiden sich die drei Begriffe im Grad der automatischen Datenkopplung zwischen realem und virtuellem Objekt:
+
+| Stufe              | Datenfluss real → virtuell | Datenfluss virtuell → real | FactoryTwin                  |
+| ------------------ | -------------------------- | -------------------------- | ---------------------------- |
+| Digitales Modell   | manuell                    | manuell                    | **Ist-Stand**                |
+| Digitaler Schatten | automatisch                | manuell                    | mögliche Erweiterung         |
+| Digitaler Zwilling | automatisch                | automatisch                | außerhalb des Projektumfangs |
+
+FactoryTwin ist ein **digitales Modell**: Alle Eingangsdaten werden manuell (Szenariodatei) eingegeben, und Ergebnisse wirken nicht automatisch auf ein reales System zurück. Der Namensbestandteil „Twin“ ist ein Arbeitstitel und keine fachliche Behauptung.
+
+**Weg zur Kopplung** (nicht umgesetzt; Konzept in [docs/architektur.md](docs/architektur.md), Abschnitt 11): Der Kern ist darauf vorbereitet, externe Ereignisse (z. B. „Behälter leer gemeldet“, „Fahrzeugposition“, „Störung Station“) über dieselben Ereignistypen einzuspeisen wie interne. Dafür ist eine Adapterschnittstelle `ExternalEventSource` vorgesehen, bislang nur als Konzept.
+
+- **MQTT** lässt sich im Browser über WebSockets anbinden.
+- **OPC UA** ist im Browser nicht direkt nutzbar und erfordert ein Gateway (z. B. OPC UA zu MQTT oder zu WebSocket).
+- Für einen digitalen Schatten müsste der Kern zusätzlich von Vorausrechnung auf Echtzeitbetrieb mit Zustandsabgleich umgestellt werden. Das ist eine bewusst dokumentierte Limitation.
+
+## Limitationen
+
+- Alle Szenariodaten sind **synthetisch**; es gibt keine Kopplung an reale Daten und keine Validierung gegen ein reales Werk. Die Validierung belegt die Korrektheit der Rechnung gegenüber analytischen Fällen, nicht die Übereinstimmung mit einer realen Anlage.
+- Die Demo-Linie hat 7 Stationen mit verdichtetem Arbeitsinhalt; reale Cockpit-Vormontagen haben deutlich mehr (Erfahrungswert des `logistik-reviewer`: 10 bis 20).
+- Fahrzeuge fahren mit konstanter Geschwindigkeit, ohne Beschleunigung, Kurvenverlangsamung und Schleppkurven (A-02). Fahrzeiten werden tendenziell unterschätzt.
+- Eine Haltestelle je Linienregal, keine Eilversorgung (Sonderfahrten): Ein Fehlteil wartet auf den nächsten planmäßigen Halt (A-18, A-23).
+- Der Supermarkt wird in M1 unbegrenzt nachversorgt; GLT-Teile und der Kabelsatz sind Platzhalter (A-10, A-19). Wareneingang, Lager, Stapler, Störungen, Schichtmodell und Personal sind noch nicht im Modell, die zugehörigen Werte in `docs/modellannahmen.md` gelten ab M2.
+- Leergut verlässt das System beim Abwurf am Supermarkt-Bahnhof und wird nicht bis zum Warenausgang zurückgeführt (A-24).
+- Synchrone Linie ohne Springer und ohne Arbeiten in die Folgestation (A-03).
+- Bekannter offener Befund V-9 (siehe Abschnitt „Validierung“).
+- Alle Standardparameter ohne Beleg haben den Status **Annahme**; Quellenangaben mit `[Quelle prüfen]` sind am Original noch zu verifizieren ([docs/modellannahmen.md](docs/modellannahmen.md)).
+
+## Installation, Start, Tests
 
 Voraussetzung: Node.js ≥ 22.
 
@@ -30,6 +174,23 @@ npm run dev
 npm run check
 ```
 
-`npm run check` führt Formatierungsprüfung, Lint, Typprüfung und Tests mit Abdeckung aus. Den Produktions-Build erzeugt `npm run build`.
+`npm run check` führt Formatierungsprüfung, Lint, Typprüfung und Tests mit Abdeckung aus. Die Tests umfassen Unit-, Property- und Validierungstests (`tests/validation/`). Den Produktions-Build erzeugt `npm run build`.
 
 Hinweis: Neue Abhängigkeiten werden mit npm ≥ 11 installiert (`npx npm@11 install …`). Bei npm 10.9 tritt beim Auflösen der Peer-Abhängigkeiten von Vitest 5 ein interner Fehler auf; `npm ci` ist davon nicht betroffen.
+
+Der Projektstand ist im [CHANGELOG](CHANGELOG.md) dokumentiert. Lizenz: MIT.
+
+## Rolle des Autors und Einsatz von KI-Agenten
+
+> [Abschnitt wird nach Freigabe durch den Autor ergänzt: Rolle des Autors (Anforderungen, fachliche Prüfung, Abnahme) und Einsatz von Claude Code und Subagenten]
+
+Sachliche Beschreibung der im Repository definierten Subagenten (`.claude/agents/`):
+
+| Subagent            | Prüfaufgabe                                                                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sim-validator`     | Prüft Änderungen am Simulationskern gegen analytische Referenzfälle mit Konfidenzintervallen; Ergebnisse in `docs/validierung.md`                           |
+| `logistik-reviewer` | Bewertet Szenarien, Standardparameter, Steuerungsprinzipien und Fördermittelmodelle auf logistische Plausibilität (realistisch, grenzwertig, unrealistisch) |
+| `ui-reviewer`       | Prüft die Oberfläche auf Vorführbarkeit, Terminologie, Barrierefreiheit und Leistung                                                                        |
+| `docs-writer`       | Pflegt README, Modellannahmen, Validierungsbericht, Änderungsprotokoll und Architekturentscheidungen und gleicht sie mit Code und Szenarien ab              |
+
+Die Arbeitsregeln für die Umsetzung stehen in `CLAUDE.md`.

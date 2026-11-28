@@ -1,5 +1,7 @@
 # FactoryTwin – Verifikation und Validierung
 
+Stand: Prüflauf 5 (2026-11-28, Commit `01ea64e`); die Dokumentation wurde zum Commit `feecf43` formal geprüft, Ergebnisse unverändert.
+
 Vorgehen in Anlehnung an VDI 3633 Blatt 1 und Rabe, Spieckermann und Wenzel (2008). Die Prüfungen nimmt der Subagent `sim-validator` vor. Die Tests liegen unter `tests/validation/` und laufen in der CI bei jedem Push mit.
 
 **Prüfregeln:**

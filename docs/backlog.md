@@ -1,6 +1,6 @@
 # FactoryTwin – Backlog (M0)
 
-Status: **Entwurf zur Abstimmung** · Stand: 2026-11-27
+Status: **freigegeben**; M1 abgeschlossen (US-101 bis US-115) · Stand: 2026-11-28
 
 ## Konventionen
 

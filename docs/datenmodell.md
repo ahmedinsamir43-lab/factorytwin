@@ -1,6 +1,6 @@
 # FactoryTwin – Datenmodell (M0)
 
-Status: **Entwurf zur Abstimmung** · Stand: 2026-11-27
+Status: **freigegeben**; umgesetzt in `src/domain/schema/` (M1-Umfang) · Stand: 2026-11-28
 
 Das Datenmodell gliedert sich in drei Ebenen:
 

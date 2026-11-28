@@ -399,7 +399,15 @@ const scenarioObject = z.object({
   personnel: personnelSchema.optional(),
   economics: economicsSchema.optional(),
   /** Steuerungsregeln der Intralogistik; Standard: Linienversorgung vor Supermarkt vor Einlagerung (A-32). */
-  control: z.object({ forkliftDispatch: z.enum(['linePriority', 'fcfs']).optional() }).optional(),
+  control: z
+    .object({
+      forkliftDispatch: z.enum(['linePriority', 'fcfs']).optional(),
+      /** Bergezeit eines gestörten Fahrzeugs, bis das Wegsegment frei ist; Standard Dreieck(3; 5; 10) min (A-40). */
+      recoveryS: distSchema.optional(),
+      /** Meldezeit bis zum Ersatzauftrag für einen gestörten Linienauftrag; Standard Dreieck(5; 8; 15) min. */
+      replacementDelayS: distSchema.optional(),
+    })
+    .optional(),
   program: programSchema,
   rules: layoutRulesSchema,
   experiment: experimentSchema,

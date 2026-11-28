@@ -61,4 +61,42 @@ describe('Störungen im Fabrikmodell (US-205)', () => {
     expect(run(demo).eventLogHash).toBe(on.eventLogHash);
     expect(on.eventLogHash).not.toBe(off.eventLogHash);
   });
+
+  describe('gestörte Fahrzeuge auf dem Wegenetz (A-40)', () => {
+    /** Häufige, lange Staplerausfälle, damit der Effekt in einem Tag sicher auftritt. */
+    function frequentForkliftFailures(s: Scenario): Scenario {
+      const c = structuredClone(s);
+      const vt = c.catalog.vehicleTypes.find((t) => t.kind === 'forklift');
+      if (vt)
+        vt.failure = {
+          mtbfS: { kind: 'exponential', mean: 3 * 3600 },
+          mttrS: { kind: 'const', value: 3600 },
+        };
+      return c;
+    }
+
+    it('auf dem 4-m-Ring mit Begegnungsverkehr fahren Nachfolger vorbei; Linienaufträge erhalten Ersatz', () => {
+      const r = run(frequentForkliftFailures(demo));
+      // Ohne Vorbeifahren entstünden Wartezeiten in der Größenordnung der MTTR (60 min je Ausfall).
+      expect(r.kpis['traffic.waitTotalMin'] ?? 99).toBeLessThan(30);
+      expect(r.kpis['forklift.replacementOrders'] ?? 0).toBeGreaterThan(0);
+      for (const c of r.conservation)
+        expect(c.initialPcs + c.receivedPcs - c.consumedPcs).toBe(c.onHandPcs);
+    });
+
+    it('auf schmalem Ring gibt das gestörte Fahrzeug die Spur erst nach der Bergezeit frei', () => {
+      const s = frequentForkliftFailures(demo);
+      s.layout.ways = s.layout.ways.map((w) =>
+        w.allowedVehicleKinds.includes('forklift') ? { ...w, widthM: 3 } : w,
+      );
+      s.control = { ...s.control, recoveryS: { kind: 'const', value: 600 } };
+      const r = run(s);
+      const wide = run(frequentForkliftFailures(demo));
+      expect(r.kpis['traffic.waitTotalMin'] ?? 0).toBeGreaterThan(
+        wide.kpis['traffic.waitTotalMin'] ?? 0,
+      );
+      // je Ausfall höchstens Bergezeit (10 min) je wartendem Fahrzeug, nie die volle MTTR
+      expect(r.kpis['traffic.waitMeanS'] ?? 9999).toBeLessThan(600);
+    });
+  });
 });

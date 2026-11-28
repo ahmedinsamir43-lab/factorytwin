@@ -176,6 +176,7 @@ interface TuggerRt {
   readonly bd: Breakdown;
   /** Fahrer:in zugeordnet (US-211). */
   staffed: boolean;
+  wasDown: boolean;
   frozenEnd: { x: number; y: number } | undefined;
 }
 
@@ -320,6 +321,9 @@ export class FactoryModel {
       },
       registerBreakdown: (res, bd) => {
         this.breakdowns.set(res, bd);
+      },
+      vehicleFailed: (agent, widthM) => {
+        this.onVehicleFailed(agent, widthM);
       },
       slot: (key) => this.slots.get(key),
       stockChanged: (key) => {
@@ -583,7 +587,10 @@ export class FactoryModel {
         },
         onStatus: () => {
           const t = holder.t;
-          if (t) t.timer.set(this.sim.now, t.bd.display(t.state));
+          if (!t) return;
+          t.timer.set(this.sim.now, t.bd.display(t.state));
+          if (t.bd.down && !t.wasDown) this.onVehicleFailed(t.vehicleId, t.type.widthM);
+          t.wasDown = t.bd.down;
         },
       },
     );
@@ -624,6 +631,7 @@ export class FactoryModel {
       edgePasses: new Map(),
       bd,
       staffed: true,
+      wasDown: false,
       frozenEnd: undefined,
     };
     holder.t = rt;
@@ -696,6 +704,13 @@ export class FactoryModel {
         break;
       case 'repaired':
         this.breakdowns.get(ev.res)?.onRepaired();
+        break;
+      case 'vehicleRecovered':
+        // Bergezeit abgelaufen: Ein noch gestörtes Fahrzeug gibt sein Wegsegment frei (A-40).
+        if (this.breakdowns.get(ev.agent)?.down) this.traffic.leave(ev.agent);
+        break;
+      case 'replacementDue':
+        this.logistics.onReplacementDue(ev.vehicle);
         break;
       case 'warmUpEnd':
         this.onWarmUpEnd();
@@ -1239,6 +1254,33 @@ export class FactoryModel {
     pk.job = undefined;
     this.pickersBusy.add(this.sim.now, -1);
     this.startPicking();
+  }
+
+  /**
+   * Ausfall eines Fahrzeugs auf dem Wegenetz (A-40): Auf beidseitigen Wegen, die für Begegnungsverkehr
+   * breit genug sind, fahren Nachfolger vorbei; sonst ist das Segment bis zum Ende der Bergezeit belegt.
+   */
+  private onVehicleFailed(agent: string, widthM: number): void {
+    const edge = this.traffic.edgeOf(agent);
+    if (edge === undefined) return;
+    const e = this.graph.edges[edge];
+    const way = this.scenario.layout.ways.find((w) => w.id === e?.wayId);
+    const r = this.scenario.rules;
+    const passable =
+      way?.direction === 'both' &&
+      way.widthM >= 2 * widthM + 2 * r.sideClearanceM + r.passingClearanceM;
+    if (passable) {
+      this.traffic.leave(agent);
+      return;
+    }
+    const d = this.scenario.control?.recoveryS ?? {
+      kind: 'triangular',
+      min: 180,
+      mode: 300,
+      max: 600,
+    };
+    const rng = this.streams.stream(`recovery/${agent}`);
+    this.sim.schedule(Math.max(0, sample(d, rng)), { k: 'vehicleRecovered', agent });
   }
 
   // ---------------------------------------------------------------- Schichten und Personal

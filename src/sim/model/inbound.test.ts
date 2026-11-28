@@ -71,7 +71,9 @@ describe('Wareneingang mit Torbindung, WE-Zone und Lagerkapazität (A-30, A-35)'
     if (sto?.type !== 'storage') throw new Error('Lager erwartet');
     sto.capacityLT = 240;
     const tight = run(s);
-    expect(tight.kpis['storage.fillMax'] ?? 2).toBeLessThanOrEqual(1);
+    // Einlagerungen respektieren die Kapazität; nur Rückläufer nach Staplerausfall (A-40) werden
+    // ohne Prüfung zurückgebucht (Bodenabstellung), daher höchstens wenige LE Überbelegung.
+    expect(tight.kpis['storage.fillMax'] ?? 2).toBeLessThanOrEqual(1 + 2 / 240);
     expect(tight.kpis['inbound.stagingMaxLE'] ?? 0).toBeGreaterThan(
       r.kpis['inbound.stagingMaxLE'] ?? 0,
     );

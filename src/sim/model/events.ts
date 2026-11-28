@@ -11,6 +11,8 @@ export type ModelEvent =
   | { readonly k: 'truckReady'; readonly truck: number; readonly receiver: number }
   | { readonly k: 'trafficGrant'; readonly agent: string }
   | { readonly k: 'breakdown'; readonly res: string }
+  | { readonly k: 'vehicleRecovered'; readonly agent: string }
+  | { readonly k: 'replacementDue'; readonly vehicle: number }
   | { readonly k: 'repaired'; readonly res: string }
   | { readonly k: 'calendarTick' }
   | { readonly k: 'warmUpEnd' }

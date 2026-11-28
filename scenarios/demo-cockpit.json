@@ -1082,11 +1082,11 @@
         "failure": {
           "mtbfS": {
             "kind": "exponential",
-            "mean": 144000
+            "mean": 540000
           },
           "mttrS": {
             "kind": "exponential",
-            "mean": 1800
+            "mean": 2700
           }
         }
       },
@@ -1122,11 +1122,11 @@
         "failure": {
           "mtbfS": {
             "kind": "exponential",
-            "mean": 144000
+            "mean": 540000
           },
           "mttrS": {
             "kind": "exponential",
-            "mean": 1800
+            "mean": 2700
           }
         }
       }
@@ -3658,5 +3658,130 @@
   },
   "control": {
     "forkliftDispatch": "linePriority"
+  },
+  "calendar": {
+    "startWeekday": 1,
+    "startTime": "06:00",
+    "shiftTypes": [
+      {
+        "id": "F",
+        "name": "Frühschicht",
+        "start": "06:00",
+        "end": "14:00",
+        "breaks": [
+          {
+            "start": "09:00",
+            "durationS": 900
+          },
+          {
+            "start": "11:30",
+            "durationS": 900
+          }
+        ]
+      },
+      {
+        "id": "S",
+        "name": "Spätschicht",
+        "start": "14:00",
+        "end": "22:00",
+        "breaks": [
+          {
+            "start": "17:00",
+            "durationS": 900
+          },
+          {
+            "start": "19:30",
+            "durationS": 900
+          }
+        ]
+      },
+      {
+        "id": "N",
+        "name": "Nachtschicht",
+        "start": "22:00",
+        "end": "06:00",
+        "breaks": [
+          {
+            "start": "01:00",
+            "durationS": 900
+          },
+          {
+            "start": "03:30",
+            "durationS": 900
+          }
+        ]
+      }
+    ],
+    "weekPlan": [
+      {
+        "weekday": 1,
+        "shiftTypeIds": ["F", "S", "N"]
+      },
+      {
+        "weekday": 2,
+        "shiftTypeIds": ["F", "S", "N"]
+      },
+      {
+        "weekday": 3,
+        "shiftTypeIds": ["F", "S", "N"]
+      },
+      {
+        "weekday": 4,
+        "shiftTypeIds": ["F", "S", "N"]
+      },
+      {
+        "weekday": 5,
+        "shiftTypeIds": ["F", "S", "N"]
+      }
+    ]
+  },
+  "personnel": {
+    "roles": [
+      {
+        "id": "assembler",
+        "name": "Werker:in",
+        "costEurPerH": 60
+      },
+      {
+        "id": "tuggerDriver",
+        "name": "Routenzugfahrer:in",
+        "costEurPerH": 48
+      },
+      {
+        "id": "forkliftDriver",
+        "name": "Staplerfahrer:in",
+        "costEurPerH": 48
+      },
+      {
+        "id": "picker",
+        "name": "Kommissionierer:in",
+        "costEurPerH": 45
+      },
+      {
+        "id": "receiving",
+        "name": "Wareneingang",
+        "costEurPerH": 45
+      }
+    ],
+    "staffing": [
+      {
+        "shiftTypeId": "*",
+        "weekday": "*",
+        "headcount": {
+          "assembler": 7,
+          "tuggerDriver": 1,
+          "forkliftDriver": 6,
+          "picker": 1,
+          "receiving": 1
+        }
+      }
+    ]
+  },
+  "economics": {
+    "shiftSurcharges": {
+      "nightPct": 25,
+      "saturdayPct": 25,
+      "sundayPct": 50
+    }
   }
 }

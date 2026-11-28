@@ -41,6 +41,8 @@ export interface LogisticsHost {
   registerResume(agent: string, resume: () => void): void;
   /** Meldet das Störungsmodell eines Fahrzeugs an (US-205). */
   registerBreakdown(res: string, bd: Breakdown): void;
+  /** Ein Fahrzeug ist ausgefallen: Wegsegment nach Bergezeit freigeben (A-40). */
+  vehicleFailed(agent: string, widthM: number): void;
   slot(key: string): SlotState | undefined;
   /** Nach jeder Bestandsänderung eines Platzes (Statistik, wartende Stationen, Kommissionierung). */
   stockChanged(key: string): void;
@@ -117,6 +119,8 @@ interface Order {
   readonly sourceHandling?: Dist;
   readonly targetHandling?: Dist;
   readonly policy?: PolicyRt;
+  /** Durch Ersatzauftrag ersetzt: Die Ladung geht nach der Reparatur ins Lager zurück (A-40). */
+  superseded?: boolean;
   readonly truck?: Truck;
   readonly emptiesAp?: string;
   /** Ziel-Lager bei Entladeaufträgen (Kapazitätsprüfung in LE). */
@@ -128,6 +132,7 @@ type Step =
   | { readonly kind: 'load' }
   | { readonly kind: 'unload' }
   | { readonly kind: 'unloadLE' }
+  | { readonly kind: 'returnToSource' }
   | { readonly kind: 'pickEmpty' }
   | { readonly kind: 'dropEmpty' };
 
@@ -152,6 +157,7 @@ interface ForkliftRt {
   readonly bd: Breakdown;
   /** Fahrer:in zugeordnet (US-211). */
   staffed: boolean;
+  wasDown: boolean;
   frozenEnd: { x: number; y: number } | undefined;
 }
 
@@ -190,6 +196,7 @@ export class Intralogistics {
   private readonly receiversBusy: TimeWeighted;
   private paused: PauseKind | undefined;
   private trucksSkipped = 0;
+  private replacements = 0;
   /** Ausgelagerte Ladungsträger je Lagerplatz seit dem letzten Abruf. */
   private readonly consumedSinceCallOff = new Map<string, number>();
   /** LE in der WE-Bereitstellzone (alle Tore). */
@@ -246,7 +253,10 @@ export class Intralogistics {
           },
           onStatus: () => {
             const f = this.forklifts[index];
-            if (f) f.timer.set(host.sim.now, f.bd.display(f.state));
+            if (!f) return;
+            f.timer.set(host.sim.now, f.bd.display(f.state));
+            if (f.bd.down && !f.wasDown) this.onForkliftFailed(f);
+            f.wasDown = f.bd.down;
           },
         },
       );
@@ -270,6 +280,7 @@ export class Intralogistics {
         unloaded: undefined,
         bd,
         staffed: true,
+        wasDown: false,
         frozenEnd: undefined,
       });
     });
@@ -779,6 +790,17 @@ export class Intralogistics {
       }
       case 'unload': {
         f.atAp = order.toAp;
+        if (order.superseded && order.sourceKey) {
+          // Ersatzauftrag hat geliefert: Ladung zurück ins Lager (A-40).
+          f.plan = [
+            ...(routes.path(order.toAp, order.fromAp) ?? []).map((edge) => ({
+              kind: 'drive' as const,
+              edge,
+            })),
+            { kind: 'returnToSource' as const },
+          ];
+          break;
+        }
         duration = this.dur(f, f.type.unloadTimePerLtS) + this.dur(f, order.targetHandling);
         const slot = this.host.slot(order.targetKey);
         if (slot) receiveFull(slot, f.carrying);
@@ -795,6 +817,25 @@ export class Intralogistics {
           this.updateFill(order.storageId);
         }
         if (order.kind === 'unload') this.storageReceived();
+        this.setState(f, 'handling');
+        break;
+      }
+      case 'returnToSource': {
+        f.atAp = order.fromAp;
+        duration = this.dur(f, f.type.unloadTimePerLtS) + this.dur(f, order.sourceHandling);
+        const key = order.sourceKey;
+        const slot = key ? this.host.slot(key) : undefined;
+        if (key && slot) {
+          receiveFull(slot, f.carrying);
+          // Zurückgelagerte Menge mindert den nächsten Abruf (A-31).
+          this.consumedSinceCallOff.set(
+            key,
+            (this.consumedSinceCallOff.get(key) ?? 0) - f.carrying,
+          );
+          this.host.stockChanged(key);
+          this.updateFill(key.slice(0, key.indexOf('/')));
+        }
+        f.carrying = 0;
         this.setState(f, 'handling');
         break;
       }
@@ -895,6 +936,38 @@ export class Intralogistics {
     this.startReceiving();
   }
 
+  /**
+   * Ausfall eines Staplers (A-40): Wegsegment nach Bergezeit freigeben (über den Host); bei einem
+   * beladenen Linienauftrag nach der Meldezeit einen Ersatzauftrag mit Linienvorrang anlegen.
+   */
+  private onForkliftFailed(f: ForkliftRt): void {
+    this.host.vehicleFailed(f.id, f.type.widthM);
+    const order = f.order;
+    if (!order || order.superseded || order.kind !== 'replenish' || f.carrying === 0) return;
+    if (this.orderClass(order) !== 0) return;
+    const d = this.host.scenario.control?.replacementDelayS ?? {
+      kind: 'triangular',
+      min: 300,
+      mode: 480,
+      max: 900,
+    };
+    this.host.sim.schedule(Math.max(0, sample(d, f.rng)), {
+      k: 'replacementDue',
+      vehicle: f.index,
+    });
+  }
+
+  /** Meldezeit abgelaufen: Ersatzauftrag, sofern der Stapler noch gestört und beladen ist. */
+  onReplacementDue(vi: number): void {
+    const f = this.forklifts[vi];
+    const order = f?.order;
+    if (!f?.bd.down || !order || order.superseded || f.carrying === 0) return;
+    order.superseded = true;
+    this.replacements++;
+    // Die Bestandsposition bleibt unverändert: Der Ersatz übernimmt die offene Menge.
+    this.enqueue({ ...order, superseded: false, id: this.nextOrderId++, qtyLT: f.carrying });
+  }
+
   /** Belegte Staplerzeit (s) seit dem letzten Statistik-Reset. */
   busyTotal(now: number): number {
     let busy = 0;
@@ -911,6 +984,7 @@ export class Intralogistics {
     this.ordersDone = 0;
     this.backorders = 0;
     this.trucksSkipped = 0;
+    this.replacements = 0;
     this.trucksArrived = 0;
     this.emptiesDelivered = 0;
     this.edgePasses.clear();
@@ -935,6 +1009,7 @@ export class Intralogistics {
     return {
       'forklift.utilization': vehicleUtilization(all),
       'inbound.trucksSkipped': this.trucksSkipped,
+      'forklift.replacementOrders': this.replacements,
       'forklift.ordersPerH': hours > 0 ? this.ordersDone / hours : 0,
       'forklift.orderLeadTimeMeanMin': this.orderLeadTime.mean / 60,
       'forklift.lineLeadTimeMeanMin': this.lineLeadTime.mean / 60,

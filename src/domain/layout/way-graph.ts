@@ -6,6 +6,8 @@ import { accessPointPosition, pointKey, type Point } from './geometry';
  * Knoten: Segmentenden, Schnittpunkte von Mittellinien, Projektionen der Andienpunkte.
  * Kanten: Teilsegmente zwischen benachbarten Knoten, je Fahrtrichtung eine Kante.
  * Vereinfachung (Annahme): Die Querverbindung vom Andienpunkt zur Mittellinie geht nicht in die Weglänge ein.
+ * Annahme A-20: Ein Andienpunkt wird an den nächstgelegenen Weg angebunden, unabhängig von dessen
+ * Fahrzeugfreigabe; die Regelprüfung meldet Andienpunkte, die für eine benötigte Fahrzeugart unerreichbar sind.
  */
 
 export type VehicleKind = TrafficWay['allowedVehicleKinds'][number];
@@ -117,7 +119,14 @@ export function buildWayGraph(scenario: Pick<Scenario, 'layout'>): WayGraph {
           best = { way: i, point: pr.point, distance: pr.distance };
         }
       });
-      if (best) splits[best.way]?.push(best.point);
+      // Der Projektionspunkt wird Knoten in allen Wegen, deren Mittellinie ihn enthält
+      // (kollinear überlappende Wege, Befund R-1 der Validierung).
+      if (best) {
+        const pt = best.point;
+        ways.forEach((w, i) => {
+          if (onSegment(pt, w)) splits[i]?.push(pt);
+        });
+      }
       accessPoints.set(ap.id, {
         accessPointId: ap.id,
         objectId: obj.id,
@@ -150,7 +159,8 @@ export function buildWayGraph(scenario: Pick<Scenario, 'layout'>): WayGraph {
           to,
           lengthM,
           wayId: w.id,
-          allowed: w.allowedVehicleKinds,
+          // Gehwege sind für Fahrzeuge gesperrt, unabhängig von der Freigabeliste.
+          allowed: w.usage === 'pedestrian' ? [] : w.allowedVehicleKinds,
           speedLimitMps: w.speedLimitMps,
         });
       };

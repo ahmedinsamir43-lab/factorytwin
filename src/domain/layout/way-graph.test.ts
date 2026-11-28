@@ -79,3 +79,18 @@ describe('Wegegraph', () => {
     expect(g.accessPoints.get('AP-fern')?.node).toBeUndefined();
   });
 });
+
+describe('Gehwege', () => {
+  it('sind für Fahrzeuge gesperrt, auch wenn Fahrzeugarten eingetragen sind', () => {
+    const g = buildWayGraph({
+      layout: {
+        widthM: 20,
+        depthM: 20,
+        objects: [],
+        obstacles: [],
+        ways: [{ ...way('G', [0, 5], [10, 5]), usage: 'pedestrian' }],
+      },
+    });
+    expect(g.edges.every((e) => e.allowed.length === 0)).toBe(true);
+  });
+});

@@ -72,3 +72,36 @@ M/M/1 ρ = 0,8: λ = 0,8, μ = 1; 20 Replikationen, Einschwingphase 2 000, Lauf 
 ### Gesamturteil
 
 **Bestanden mit Einschränkungen.** Alle prüfbaren Referenzfälle für Uhr, Event-Queue, Zufallszahlen, Verteilungen, Statistik und Konfidenzintervalle bestehen. Die Referenzfälle der Logistikkomponenten folgen mit US-115.
+
+## Prüflauf 2 – Wegfindung (US-107)
+
+| Merkmal        | Angabe                                             |
+| -------------- | -------------------------------------------------- |
+| Datum          | 2026-11-28                                         |
+| Geprüfter Code | Commit `26f05b7`; Korrektur von R-1 im Folgecommit |
+| Neue Tests     | `tests/validation/routing-*.test.ts`               |
+| Toleranz       | deterministisch, relativ 10⁻⁹                      |
+
+| Referenzfall                                                               | Erwartet                            | Simuliert                                           | Status                   |
+| -------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------- | ------------------------ |
+| Demo: Rundkurslänge                                                        | 140 m                               | 140 m (11 Knoten, 11 Kanten)                        | bestanden                |
+| Demo: Distanzmatrix aller Andienpunkte                                     | d = (s_b − s_a) mod 140             | alle 49 Paare exakt                                 | bestanden                |
+| Demo: Umlauf über alle Halte                                               | 140 m                               | 140 m                                               | bestanden                |
+| Dreiecksungleichung (Demo)                                                 | erfüllt                             | 343 von 343 Tripeln                                 | bestanden                |
+| Pfadkonsistenz (Demo, Gitter, Ringe)                                       | 0 Verstöße                          | 0                                                   | bestanden                |
+| Rechteckgitter 4 × 4 und 6 × 3, beidseitig                                 | Manhattan-Distanz                   | exakt                                               | bestanden                |
+| Einbahn-Ringe (n = 10 … 14)                                                | ((j − i) mod n) · a                 | exakt                                               | bestanden                |
+| Zufallslayouts gegen Breitensuche im 0,5-m-Gitter (150 Läufe)              | Referenzwert                        | zunächst Abweichung (R-1), nach Korrektur bestanden | bestanden nach Korrektur |
+| Andienpunkt auf kollinear überlappenden Wegen                              | 9 m                                 | zunächst ∞ (R-1), nach Korrektur 9 m                | bestanden nach Korrektur |
+| Reichweite, nicht angebundene Andienpunkte, nicht freigegebene Fahrzeugart | erkannt                             | erkannt                                             | bestanden                |
+| Routenzug-Umlaufzeit                                                       | T = L/v + n · t_Halt + Σ t_Umschlag | –                                                   | nicht prüfbar (US-110)   |
+
+Die Trennschärfe der Tests wurde mit 14 gezielt eingebauten Fehlern geprüft. 13 davon wurden erkannt. Die vierzehnte Änderung verändert das Ergebnis nicht und konnte deshalb nicht auffallen.
+
+### Befunde
+
+- **R-1 (behoben):** Der Knoten eines Andienpunkts wurde nur in den gewählten Weg eingefügt. Kollinear überlappende Wege führten ohne Knoten daran vorbei. Der Projektionspunkt wird jetzt in alle Wege eingefügt, deren Mittellinie ihn enthält (`src/domain/layout/way-graph.ts`).
+- **H-1 (als Annahme A-20 dokumentiert):** Die Anbindung berücksichtigt keine Fahrzeugfreigabe. Gehwege sind seit der Korrektur für Fahrzeuge gesperrt.
+- **D-1 (behoben):** Die Umlaufzeitrechnung in `docs/demo-szenario.md` passte nicht zum Szenario. Sie ist nach dem Logistik-Review korrigiert.
+
+**Gesamturteil:** nach Korrektur von R-1 alle prüfbaren Referenzfälle bestanden. Die Bestätigung durch einen erneuten Prüflauf folgt mit dem überarbeiteten Demo-Szenario.

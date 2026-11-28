@@ -23,6 +23,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-105: Szenario-Schema v1 (Zod) mit referenzieller Integrität und Fehlerbericht mit Pfad;
   JSON-Laden/Speichern mit Round-Trip-Test; Autosave-Logik; Demo-Szenario v0
   `scenarios/demo-cockpit.json` (synthetisch, OEM-Sicht).
+- US-107: Wegegraph aus achsparallelen Verkehrswegsegmenten (Kreuzungen, T-Stöße, Einbahn,
+  Andienpunkt-Anbindung, Fahrzeugartfreigabe); Dijkstra mit Pfadrekonstruktion und Wegetabelle;
+  Property-Test gegen Bellman-Ford.
 
 ## M0 – Architektur und Planung
 

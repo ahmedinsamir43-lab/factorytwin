@@ -31,6 +31,9 @@ export const STOP_HOLD_MS = 1500;
 export function stopInfoOf(snapshot: Snapshot): StopInfo | undefined {
   const line = snapshot.lines[0];
   if (!line?.stopped) return undefined;
+  // Ursache nach derselben Regel wie die Verbuchung in der Simulation (Befund K1).
+  if (line.stop)
+    return { cause: line.stop.cause, station: line.stop.station, parts: line.stop.parts };
   const missing = line.waitingFor.find((w) => w.state === 'missingPart');
   if (missing) return { cause: 'missingPart', station: missing.station, parts: missing.parts };
   const down = line.waitingFor.find((w) => w.state === 'down');

@@ -98,7 +98,8 @@ describe('JIS im Fabrikmodell (US-208)', () => {
     for (const pn of jisOf(s).partNos) expect(r.missingPartEvents[pn] ?? 0).toBe(0);
     const units = r.kpis['finishedUnits'] ?? 0;
     const racks = r.kpis['jis.racksDelivered'] ?? 0;
-    expect(Math.abs(racks * 10 - units)).toBeLessThan(40);
+    // Versatz durch Perlenkette und Gestellbildung: wenige Gestelle (je 10 Einheiten)
+    expect(Math.abs(racks * 10 - units)).toBeLessThan(60);
     // am Verbauort stehen nur wenige Gestelle; während Linienpausen treffen weitere ein (A-47)
     expect(r.kpis['jis.positionsAtLine'] ?? 99).toBeLessThanOrEqual(80);
   });

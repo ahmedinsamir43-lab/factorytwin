@@ -43,6 +43,27 @@ export function positionAt(
 }
 
 /** Simulationszeit als „Tag n, hh:mm“ ab Kalenderbeginn (Montag 06:00, Annahme bis US-206). */
+/**
+ * Kalenderuhr (US-206, Befund H5): Wochentag und Uhrzeit ab Kalenderbeginn, optional Schicht.
+ * `weekdayNames` beginnt mit Montag (ISO 8601).
+ */
+export function formatCalendarClock(
+  seconds: number,
+  startWeekday: number,
+  startTime: string,
+  weekdayNames: readonly string[],
+  shiftName?: string,
+): string {
+  const [h, m] = startTime.split(':').map(Number);
+  const total = Math.floor(seconds) + (startWeekday - 1) * 86400 + (h ?? 0) * 3600 + (m ?? 0) * 60;
+  const weekday = Math.floor(total / 86400) % 7;
+  const rem = total % 86400;
+  const hh = String(Math.floor(rem / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
+  const base = `${weekdayNames[weekday] ?? ''} ${hh}:${mm}`;
+  return shiftName ? `${base} · ${shiftName}` : base;
+}
+
 export function formatSimClock(seconds: number, startHour = 6, dayLabel = 'Tag'): string {
   const total = Math.floor(seconds) + startHour * 3600;
   const day = Math.floor(total / 86400) + 1;

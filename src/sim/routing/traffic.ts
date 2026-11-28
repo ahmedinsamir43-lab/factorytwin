@@ -193,12 +193,29 @@ export class TrafficControl {
       return false;
     };
     if (!dfs(start)) return;
+    // Alle Fahrzeuge der stark zusammenhängenden Komponente des neu Wartenden sind verklemmt,
+    // auch solche in gleichzeitig bestehenden weiteren Zyklen (V-17).
+    const reach = (from: AgentRt): Set<AgentRt> => {
+      const seen = new Set<AgentRt>([from]);
+      const stack = [from];
+      for (let a = stack.pop(); a; a = stack.pop()) {
+        for (const b of this.blockers(a)) {
+          if (b.waitingFor === undefined || seen.has(b)) continue;
+          seen.add(b);
+          stack.push(b);
+        }
+      }
+      return seen;
+    };
+    const forward = reach(start);
+    const component = [...forward].filter((a) => a === start || reach(a).has(start));
     const cycle = [start, ...path];
-    for (const c of cycle) this.deadlocked.add(c.agent.id);
+    const members = [...cycle, ...component.filter((a) => !cycle.includes(a))];
+    for (const c of members) this.deadlocked.add(c.agent.id);
     this.deadlockLog.push({
       timeS: this.now(),
-      agents: cycle.map((c) => c.agent.id),
-      edges: cycle.map((c) => c.waitingFor ?? -1),
+      agents: members.map((c) => c.agent.id),
+      edges: members.map((c) => c.waitingFor ?? -1),
     });
   }
 

@@ -117,6 +117,11 @@ export const de = {
   'run.blocked': 'Start nicht möglich: {n} Regelverstoß/-verstöße, siehe Regelprüfung.',
   'run.warmUpProgress': 'Einschwingphase {p} % – Kennzahlen folgen danach',
   'run.day': 'Tag',
+  'run.weekdays': 'Mo,Di,Mi,Do,Fr,Sa,So',
+  'run.pauseBanner.break': 'Pause bis {until} – Linie und Logistik stehen planmäßig',
+  'run.pauseBanner.offShift': 'Schichtfrei bis {until}',
+  'run.deadlockBanner':
+    'Verklemmung im Wegenetz ({agents}) seit {t} Simulationszeit – Ergebnisse ab dann nicht belastbar',
   'run.stopBanner.missing': 'Band steht – Fehlteil an {station}: {parts}',
   'run.stopBanner.overrun': 'Band steht – Taktüberschreitung an {station}',
   'run.stopBanner.failure': 'Band steht – Störung an {station}',
@@ -161,6 +166,20 @@ export const de = {
   'rule.unreachableAccessPoint':
     'Andienpunkt {b} von {a} ist nicht an einen Verkehrsweg angebunden.',
   'legend.blocked': 'blockiert',
+  'legend.vehicles': 'Fahrzeuge',
+  'legend.tuggerShape':
+    'Routenzug: Zugmaschine mit drei Anhängern; Etikett volle / leere KLT an Bord',
+  'legend.forkliftShape':
+    'Stapler: gelber Körper mit Gabel; Etikett „1 LE“ (Vollgut) bzw. „1 leer“ (Leergut)',
+  'legend.vehicle.travelLoaded': 'fährt beladen',
+  'legend.vehicle.travelEmpty': 'fährt leer',
+  'legend.vehicle.handling': 'Lastwechsel bzw. Halt',
+  'legend.vehicle.idle': 'parkt',
+  'legend.vehicle.blocked': 'wartet vor belegtem Wegsegment',
+  'legend.vehicle.down': 'Störung',
+  'legend.vehicle.unstaffed': 'ohne Fahrer:in',
+  'legend.vehicle.break': 'Pause',
+  'legend.vehicle.offShift': 'schichtfrei',
   'legend.down': 'Störung',
   'legend.unstaffed': 'unbesetzt (Personalmangel)',
   'legend.break': 'Pause',

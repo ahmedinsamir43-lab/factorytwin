@@ -854,6 +854,8 @@ export class Intralogistics {
         const truck = order.truck;
         const le = truck?.pending.shift();
         if (!truck || !le) break;
+        // Der Stapler steht am Tor (V-16).
+        f.atAp = order.fromAp;
         const dock = this.docks.get(
           this.host.scenario.inbound?.windows[truck.window]?.dockId ?? '',
         );

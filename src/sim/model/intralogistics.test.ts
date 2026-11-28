@@ -31,7 +31,9 @@ describe('Intralogistik (US-201 bis US-203)', () => {
     expect(r.kpis['forklift.ordersPerH'] ?? 0).toBeGreaterThan(30);
     expect(r.kpis['forklift.utilization'] ?? 0).toBeGreaterThan(0.3);
     expect(r.kpis['forklift.utilization'] ?? 1).toBeLessThan(0.95);
-    expect(r.kpis['inbound.trucks']).toBe(24);
+    // stündliche Fenster mit Verspätung bis +30 min: im 24-h-Auswertungsfenster 24 oder 25 Ankünfte
+    expect(r.kpis['inbound.trucks'] ?? 0).toBeGreaterThanOrEqual(24);
+    expect(r.kpis['inbound.trucks'] ?? 99).toBeLessThanOrEqual(25);
     expect(r.kpis['empties.deliveredLT'] ?? 0).toBeGreaterThan(0);
     for (const pn of Object.keys(r.missingPartEvents)) expect(pn).toBe('81-5001-L');
     expect(Object.keys(r.tuggerStates)).toEqual(expect.arrayContaining(['STA-1', 'STA-5']));

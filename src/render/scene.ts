@@ -13,6 +13,7 @@ import {
   objectColor,
   stationStateStyle,
   tuggerStateStyle,
+  vehicleAlert,
   type CanvasTheme,
 } from './palette';
 
@@ -67,6 +68,7 @@ interface VehicleView {
   readonly body: Container;
   readonly label: Text;
   readonly plate: Graphics;
+  readonly halo: Graphics;
   labelValue: string;
 }
 
@@ -622,8 +624,9 @@ export class FactoryScene {
         label.resolution = TEXT_RES;
         label.eventMode = 'none';
         const plate = new Graphics();
-        this.vehicleLayer.addChild(body, plate, label);
-        view = { body, label, plate, labelValue: '' };
+        const halo = new Graphics();
+        this.vehicleLayer.addChild(halo, body, plate, label);
+        view = { body, label, plate, halo, labelValue: '' };
         this.vehicleViews.set(veh.id, view);
       }
       const p = positionAt(veh.motion, t, { x: veh.x, y: veh.y });
@@ -639,17 +642,28 @@ export class FactoryScene {
       }
       view.label.scale.set(k);
       view.label.position.set(p.x - 3, p.y - 1.0 - 18 * k);
-      // Hintergrundplakette für Kontrast (Befund M5)
+      // Hintergrundplakette für Kontrast (Befund M5); Ausnahmezustände farbig mit Rahmen (Befund H2)
+      const alert = vehicleAlert[veh.state];
+      view.label.style.fill = alert ? alert.text : 0x1c2430;
       view.plate
         .clear()
         .roundRect(p.x - 3 - 3 * k, p.y - 1.0 - 19 * k, view.label.width + 6 * k, 17 * k, 3 * k)
-        .fill({ color: 0xffffff, alpha: 0.9 });
+        .fill({ color: alert ? alert.color : 0xffffff, alpha: alert ? 1 : 0.9 });
+      view.halo.clear();
+      if (alert) {
+        view.halo.circle(p.x, p.y, 3.6 + 4 * k).stroke({
+          width: 3 * k,
+          color: alert.color,
+          alpha: veh.state === 'break' || veh.state === 'offShift' ? 0.5 : 1,
+        });
+      }
     }
     for (const [id, view] of this.vehicleViews) {
       if (seen.has(id)) continue;
       view.body.destroy({ children: true });
       view.label.destroy();
       view.plate.destroy();
+      view.halo.destroy();
       this.vehicleViews.delete(id);
     }
   }

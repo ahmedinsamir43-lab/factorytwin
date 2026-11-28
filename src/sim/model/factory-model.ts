@@ -95,6 +95,8 @@ interface StationRt {
   /** Notversorgung eingetroffen: Die nächste Bearbeitung entnimmt keine Sequenzposition. */
   jisOverride: boolean;
   jisEmergencyPending: boolean;
+  /** Fehlteile im laufenden Takt (bleiben nach Anlieferung für die Ursachenanzeige erhalten). */
+  cycleMissing: string[];
   /** Bei Vertauschung zurückgelegtes Teil für die Folgeeinheit und die dadurch verwaiste Position. */
   jisSpare: string | undefined;
   jisOrphan: string | undefined;
@@ -119,6 +121,8 @@ interface LineRt {
   /** Perlenkette: freigegebene, noch nicht eingesteuerte Einheiten (US-208). */
   readonly sequence: WorkUnit[];
   lookahead: number;
+  /** Stationen, die zum Taktende nicht fertig waren (Grundlage der Stillstandsursache). */
+  lateStations: StationRt[];
   readonly wip: TimeWeighted;
   readonly leadTime: Tally;
   finished: number;
@@ -190,6 +194,8 @@ interface TuggerRt {
   /** Fahrer:in zugeordnet (US-211). */
   staffed: boolean;
   wasDown: boolean;
+  /** Pausierbarer Fahrplan (V-18). */
+  readonly timetable: Breakdown;
   frozenEnd: { x: number; y: number } | undefined;
 }
 
@@ -246,7 +252,25 @@ export interface Snapshot {
       readonly state: StationState;
       readonly parts: readonly string[];
     }[];
+    /**
+     * Ursache des laufenden Bandstillstands nach derselben Regel wie die Verbuchung (Befund K1):
+     * Störung vor Personalmangel vor Fehlteil vor Taktüberschreitung, bezogen auf den Takt.
+     */
+    readonly stop?: {
+      readonly cause: StopCause;
+      readonly station: string;
+      readonly parts: readonly string[];
+    };
   }[];
+  /** Kalenderzustand (US-206): Pause bzw. schichtfreie Zeit mit Ende, aktuelle Schicht. */
+  readonly calendar?: {
+    readonly weekday: number;
+    readonly shiftTypeId: string | undefined;
+    readonly pause: 'break' | 'offShift' | undefined;
+    readonly pauseUntil: number | undefined;
+  };
+  /** Erkannte Verklemmungen im Wegenetz (US-204, Befund H4). */
+  readonly deadlocks: readonly DeadlockRecord[];
   readonly vehicles: readonly VehicleSnapshot[];
   readonly slots: readonly {
     readonly key: string;
@@ -324,6 +348,7 @@ export class FactoryModel {
         this.jis.length,
         this.sim,
         this.streams.stream(`jis/${String(this.jis.length)}`),
+        (start, d) => this.shifts.afterOperating(start, d),
       );
       this.jis.push(j);
       for (const pn of p.partNos) this.jisByPart.set(pn, j);
@@ -421,7 +446,7 @@ export class FactoryModel {
     });
     this.tuggers.forEach((t, i) => {
       t.scheduledDeparture = t.offsetS;
-      this.sim.scheduleAt(t.offsetS, { k: 'tuggerDeparture', route: i });
+      t.timetable.task(t.offsetS, { k: 'tuggerDeparture', route: i });
     });
   }
 
@@ -560,6 +585,7 @@ export class FactoryModel {
         jisEmergencyPending: false,
         jisSpare: undefined,
         jisOrphan: undefined,
+        cycleMissing: [],
       };
       holder.st = rt;
       return rt;
@@ -600,6 +626,7 @@ export class FactoryModel {
       finishedTotal: 0,
       sequence: [],
       lookahead: 0,
+      lateStations: [],
       wip: this.stats.register(new TimeWeighted(0, 0)),
       leadTime: this.stats.register(new Tally()),
       finished: 0,
@@ -686,6 +713,13 @@ export class FactoryModel {
       bd,
       staffed: true,
       wasDown: false,
+      timetable: new Breakdown(
+        this.sim,
+        undefined,
+        this.streams.stream(`timetable/${routeId}`),
+        `TT-${routeId}`,
+        { onStatus: () => undefined },
+      ),
       frozenEnd: undefined,
     };
     holder.t = rt;
@@ -922,6 +956,7 @@ export class FactoryModel {
         st.missingCount++;
       }
       st.missingParts = [need];
+      st.cycleMissing = [need];
       st.missingInCycle = true;
       this.setStation(st, 'missingPart');
     };
@@ -1005,6 +1040,7 @@ export class FactoryModel {
         st.missingCount++;
       }
       st.missingParts = missing.map((r) => r.slot.partNo);
+      st.cycleMissing = [...st.missingParts];
       st.missingInCycle = true;
       this.setStation(st, 'missingPart');
       return;
@@ -1086,6 +1122,7 @@ export class FactoryModel {
       st.missingInCycle = false;
       st.failedInCycle = false;
       st.unstaffedInCycle = false;
+      st.cycleMissing = [];
       if (st.unit) {
         this.setStation(st, 'empty');
         this.startWork(li, si);
@@ -1109,7 +1146,26 @@ export class FactoryModel {
       return;
     }
     line.stoppedSince = this.sim.now;
+    line.lateStations = line.stations.filter((st) => st.state !== 'done' && st.state !== 'empty');
     line.lineTimer.set(this.sim.now, 'stopped');
+  }
+
+  /**
+   * Ursache eines Bandstillstands über alle zum Taktende nicht fertigen Stationen: Störung vor
+   * Personalmangel vor Fehlteil vor Taktüberschreitung (Befund K1). Dieselbe Regel gilt für die
+   * Verbuchung und die Anzeige; die Merkmale bleiben bis zum Weitertakten erhalten.
+   */
+  private stopCauseOf(line: LineRt): { cause: StopCause; station: StationRt } | undefined {
+    const late = line.lateStations;
+    const first = (f: (st: StationRt) => boolean) => late.find(f);
+    const failed = first((st) => st.failedInCycle);
+    if (failed) return { cause: 'failure', station: failed };
+    const unstaffed = first((st) => st.unstaffedInCycle);
+    if (unstaffed) return { cause: 'staffing', station: unstaffed };
+    const missing = first((st) => st.missingInCycle);
+    if (missing) return { cause: 'missingPart', station: missing };
+    const working = first((st) => st.state !== 'done') ?? late[late.length - 1];
+    return working ? { cause: 'overrun', station: working } : undefined;
   }
 
   private trySyncTransfer(li: number, lastStation: StationRt): void {
@@ -1117,22 +1173,15 @@ export class FactoryModel {
     if (!line || this.sim.now < line.due || !this.lineReady(line)) return;
     if (line.stoppedSince !== undefined) {
       const duration = this.sim.now - line.stoppedSince;
-      // Ursache aus Sicht der zuletzt fertigen Station: Störung vor Fehlteil vor Taktüberschreitung.
-      const cause: StopCause = lastStation.failedInCycle
-        ? 'failure'
-        : lastStation.unstaffedInCycle
-          ? 'staffing'
-          : lastStation.missingInCycle
-            ? 'missingPart'
-            : 'overrun';
+      const found = this.stopCauseOf(line);
+      const cause: StopCause = found?.cause ?? 'overrun';
+      const station = found?.station ?? lastStation;
       if (duration > 0) {
         line.stops[cause].count++;
         line.stops[cause].seconds += duration;
-        line.stopsByStation.set(
-          lastStation.id,
-          (line.stopsByStation.get(lastStation.id) ?? 0) + duration,
-        );
+        line.stopsByStation.set(station.id, (line.stopsByStation.get(station.id) ?? 0) + duration);
       }
+      line.lateStations = [];
       line.stoppedSince = undefined;
       line.lineTimer.set(this.sim.now, 'running');
     }
@@ -1244,7 +1293,8 @@ export class FactoryModel {
     const t = this.tuggers[ri];
     if (!t) return;
     t.scheduledDeparture = this.sim.now;
-    this.sim.schedule(t.intervalS, { k: 'tuggerDeparture', route: ri });
+    // Fahrplan in Betriebszeit: Pausen verschieben die nächste Abfahrt wie den Linientakt (V-18).
+    t.timetable.task(t.intervalS, { k: 'tuggerDeparture', route: ri });
     // Unterwegs, in der Pause oder ohne Fahrer:in: Abfahrt nachholen, sobald möglich.
     if (t.busy || t.bd.held || !t.staffed) {
       t.pendingDeparture = true;
@@ -1508,7 +1558,10 @@ export class FactoryModel {
       l.ctl.setPause(line);
       for (const st of l.stations) st.bd.setPause(line);
     }
-    for (const t of this.tuggers) t.bd.setPause(logistics);
+    for (const t of this.tuggers) {
+      t.bd.setPause(logistics);
+      t.timetable.setPause(logistics);
+    }
     for (const pk of this.pickers) pk.bd.setPause(logistics);
     this.logistics.setPause(logistics);
     this.tuggers.forEach((_, i) => {
@@ -1728,7 +1781,18 @@ export class FactoryModel {
                   state: st.bd.display(st.state),
                   parts: [...st.missingParts],
                 })),
+        ...(() => {
+          if (l.stoppedSince === undefined) return {};
+          const c = this.stopCauseOf(l);
+          return c
+            ? {
+                stop: { cause: c.cause, station: c.station.id, parts: [...c.station.cycleMissing] },
+              }
+            : {};
+        })(),
       })),
+      ...(this.shifts.hasCalendar ? { calendar: this.shifts.status() } : {}),
+      deadlocks: [...this.traffic.deadlocks],
       vehicles: [
         ...this.tuggers.map((t) => ({
           id: t.vehicleId,

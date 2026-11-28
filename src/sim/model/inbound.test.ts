@@ -34,7 +34,9 @@ describe('Wareneingang mit Torbindung, WE-Zone und Lagerkapazität (A-30, A-35)'
   const r = run(soll());
 
   it('Sollfall: LKW-Standzeit 35–55 min, keine Torwartezeit, Lager nicht voll', () => {
-    expect(r.kpis['inbound.trucks']).toBe(24);
+    // stündliche Fenster mit Verspätung bis +30 min: im 24-h-Auswertungsfenster 24 oder 25 Ankünfte
+    expect(r.kpis['inbound.trucks'] ?? 0).toBeGreaterThanOrEqual(24);
+    expect(r.kpis['inbound.trucks'] ?? 99).toBeLessThanOrEqual(25);
     expect(r.kpis['inbound.dwellMeanMin'] ?? 0).toBeGreaterThan(35);
     expect(r.kpis['inbound.dwellMeanMin'] ?? 99).toBeLessThan(55);
     expect(r.kpis['inbound.dockWaitMeanMin'] ?? 1).toBeLessThan(1);

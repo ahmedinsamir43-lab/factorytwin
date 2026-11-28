@@ -7,6 +7,8 @@ export interface KpiDef {
   readonly unit: MessageKey | '%' | '';
   readonly format: KpiFormat;
   readonly digits: number;
+  /** Kachel als Warnung hervorheben, wenn der Wert darüber liegt (z. B. Deadlocks > 0). */
+  readonly warnAbove?: number;
 }
 
 /** Kernkennzahlen (US-113), jeweils mit Einheit, Bezugszeitraum und Definition. */
@@ -28,7 +30,7 @@ export const KPI_DEFS: readonly KpiDef[] = [
   { key: 'inbound.dwellMeanMin', unit: 'unit.min', format: 'num', digits: 0 },
   { key: 'storage.fillMean', unit: '%', format: 'pct', digits: 0 },
   { key: 'traffic.waitTotalMin', unit: 'unit.min', format: 'num', digits: 1 },
-  { key: 'traffic.deadlocks', unit: '', format: 'num', digits: 0 },
+  { key: 'traffic.deadlocks', unit: '', format: 'num', digits: 0, warnAbove: 0 },
 ];
 
 /** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */

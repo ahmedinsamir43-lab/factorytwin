@@ -414,9 +414,44 @@ table.small td {
   color: #ffffff;
 }
 
+.banners {
+  position: absolute;
+  left: 50%;
+  top: 0.6rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: center;
+  max-width: 90%;
+}
+
+.banners .stop-banner {
+  position: static;
+  transform: none;
+  max-width: none;
+}
+
 .stop-banner.staffing {
   background: #e65100;
-  color: #ffffff;
+  color: #000000;
+}
+
+.stop-banner.pause {
+  background: #eceff1;
+  color: #1c2430;
+  border: 1px solid #546e7a;
+}
+
+.stop-banner.deadlock {
+  background: #ffffff;
+  color: #b3261e;
+  border: 2px dashed #b3261e;
+}
+
+.kpi.warn {
+  outline: 2px solid #b3261e;
+  outline-offset: 2px;
 }
 
 .stop-banner.failure {

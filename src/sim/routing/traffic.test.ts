@@ -173,4 +173,22 @@ describe('TrafficControl – Segmentreservierung (US-204)', () => {
     tc.leave('A');
     expect(tc.edgeOf('A')).toBeUndefined();
   });
+
+  it('markiert die verklemmte Komponente, nicht aber Fahrzeuge, die nur auf sie warten (V-17)', () => {
+    // Zyklus B → D → A → B über die Kanten 3, 0 und 1; C wartet zusätzlich auf A, ohne selbst
+    // blockiert zu werden. Überlappende Zyklen prüft der Zufallstest in tests/validation.
+    const { tc } = setup([4, 4, 4, 4]);
+    for (const id of ['A', 'B', 'C', 'D']) tc.register({ id, lengthM: 3 });
+    tc.request('A', 0);
+    tc.request('B', 1);
+    tc.request('C', 2);
+    tc.request('D', 3);
+    tc.request('D', 0); // D wartet auf A
+    tc.request('A', 1); // A wartet auf B
+    tc.request('B', 3); // B wartet auf D ⇒ Zyklus B → D → A → B
+    expect(tc.deadlocks).toHaveLength(1);
+    tc.request('C', 0); // C wartet hinter D auf A, ist aber nicht Teil eines Zyklus
+    expect(tc.isDeadlocked('C')).toBe(false);
+    for (const id of ['A', 'B', 'D']) expect(tc.isDeadlocked(id)).toBe(true);
+  });
 });

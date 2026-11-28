@@ -19,8 +19,9 @@ function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
         ? fmt(value * 100, def.digits)
         : fmt(value, def.digits);
   const unit = def.unit === '' || def.unit === '%' ? def.unit : t(def.unit);
+  const warn = def.warnAbove !== undefined && value !== undefined && value > def.warnAbove;
   return (
-    <div className="kpi">
+    <div className={warn ? 'kpi warn' : 'kpi'}>
       <dt>
         {label}
         <button

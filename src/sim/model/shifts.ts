@@ -1,4 +1,5 @@
 import {
+  parseClock as clockS,
   compileCalendar,
   type CompiledShift,
   headcount,
@@ -122,6 +123,55 @@ export class ShiftController {
         );
     }
     return out;
+  }
+
+  /** Kalenderzustand für die Anzeige: Wochentag, Schichtart, laufende Pause bzw. schichtfreie Zeit. */
+  status(): {
+    weekday: number;
+    shiftTypeId: string | undefined;
+    pause: 'break' | 'offShift' | undefined;
+    pauseUntil: number | undefined;
+  } {
+    const now = this.host.sim.now;
+    const cal = this.scenario.calendar;
+    const offset = cal ? (cal.startWeekday - 1) * 86_400 + clockS(cal.startTime ?? '00:00') : 0;
+    const weekday = (Math.floor((now + offset) / 86_400) % 7) + 1;
+    const shift = this.shiftAt(now);
+    if (!shift) {
+      const next = this.shifts.find((s) => s.startS > now);
+      return { weekday, shiftTypeId: undefined, pause: 'offShift', pauseUntil: next?.startS };
+    }
+    const br = shift.breaks.find((b) => b.startS <= now && now < b.endS);
+    return {
+      weekday,
+      shiftTypeId: shift.shiftTypeId,
+      pause: br ? 'break' : undefined,
+      pauseUntil: br?.endS,
+    };
+  }
+
+  /**
+   * Zeitpunkt, zu dem ab `start` die Betriebszeit `durationS` vergangen ist: Pausen (alle Ressourcen)
+   * und schichtfreie Zeit werden übersprungen. Ohne Kalender ist das `start + durationS`.
+   */
+  afterOperating(start: number, durationS: number): number {
+    if (!this.hasCalendar) return start + durationS;
+    let t = start;
+    let left = durationS;
+    for (const s of this.shifts) {
+      if (s.endS <= t) continue;
+      // Betriebsintervalle der Schicht ohne Pausen für alle Ressourcen
+      let cursor = Math.max(t, s.startS);
+      const breaks = s.breaks.filter((b) => b.scope === 'all' && b.endS > cursor);
+      for (const b of [...breaks, { startS: s.endS, endS: s.endS }]) {
+        const avail = Math.max(0, Math.min(b.startS, s.endS) - cursor);
+        if (avail >= left) return cursor + left;
+        left -= avail;
+        cursor = Math.max(cursor, b.endS);
+      }
+      t = s.endS;
+    }
+    return t + left;
   }
 
   /** Ereignis `calendarTick`: Segment abschließen, Zustand neu bestimmen. */

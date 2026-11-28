@@ -41,6 +41,8 @@ export class JisSupply {
     readonly index: number,
     private readonly sim: Simulator<ModelEvent>,
     private readonly rng: Xoshiro128ss,
+    /** Zeitpunkt nach Ablauf einer Dauer in Betriebszeit (Lieferant im Kalender des Werks, A-47). */
+    private readonly afterOperating: (start: number, durationS: number) => number = (a, d) => a + d,
   ) {}
 
   /**
@@ -58,7 +60,7 @@ export class JisSupply {
         continue;
       }
       this.inTransit.set(rack.id, rack);
-      this.sim.scheduleAt((j - atLineRacks) * n * taktS, {
+      this.sim.scheduleAt(this.afterOperating(0, (j - atLineRacks) * n * taktS), {
         k: 'jisArrival',
         supply: this.index,
         rack: rack.id,
@@ -85,7 +87,8 @@ export class JisSupply {
     }
     const rack: JisRack = { id: this.nextRackId++, positions };
     this.inTransit.set(rack.id, rack);
-    this.sim.schedule(Math.max(0, sample(this.policy.supplierTransitS, this.rng)), {
+    const transit = Math.max(0, sample(this.policy.supplierTransitS, this.rng));
+    this.sim.scheduleAt(this.afterOperating(this.sim.now, transit), {
       k: 'jisArrival',
       supply: this.index,
       rack: rack.id,

@@ -845,7 +845,7 @@
           "y": 33.5
         },
         "widthM": 3,
-        "usage": "vehicle",
+        "usage": "mixed",
         "direction": "forward",
         "allowedVehicleKinds": ["tugger"]
       },
@@ -923,6 +923,51 @@
         "usage": "vehicle",
         "direction": "both",
         "allowedVehicleKinds": ["forklift"]
+      },
+      {
+        "id": "G-OST",
+        "from": {
+          "x": 79.5,
+          "y": 44
+        },
+        "to": {
+          "x": 62.5,
+          "y": 44
+        },
+        "widthM": 1,
+        "usage": "pedestrian",
+        "direction": "both",
+        "allowedVehicleKinds": []
+      },
+      {
+        "id": "G-VERB",
+        "from": {
+          "x": 62.5,
+          "y": 44
+        },
+        "to": {
+          "x": 62.5,
+          "y": 37.5
+        },
+        "widthM": 1,
+        "usage": "pedestrian",
+        "direction": "both",
+        "allowedVehicleKinds": []
+      },
+      {
+        "id": "G-LINIE",
+        "from": {
+          "x": 62.5,
+          "y": 37.5
+        },
+        "to": {
+          "x": 20,
+          "y": 37.5
+        },
+        "widthM": 1,
+        "usage": "pedestrian",
+        "direction": "both",
+        "allowedVehicleKinds": []
       }
     ],
     "obstacles": [
@@ -2182,11 +2227,12 @@
     "sideClearanceM": 0.5,
     "passingClearanceM": 0.4,
     "pedestrianMinWidthM": 0.875,
-    "enforce": "warn"
+    "enforce": "warn",
+    "sideClearanceMixedM": 0.75
   },
   "experiment": {
     "seed": 2026,
-    "warmUpS": 10800,
+    "warmUpS": 12600,
     "runLengthS": 86400,
     "replications": 10
   },

@@ -1,4 +1,16 @@
-import { stationStateStyle } from '../render/palette';
+import { stationStateStyle, tuggerStateStyle, vehicleAlert } from '../render/palette';
+
+const VEHICLE_STATES = [
+  'travelLoaded',
+  'travelEmpty',
+  'handling',
+  'idle',
+  'blocked',
+  'down',
+  'unstaffed',
+  'break',
+  'offShift',
+] as const;
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
 import { useEditable } from './editing';
@@ -210,6 +222,29 @@ export function Inspector() {
             {t('legend.rack')} · {t('legend.rackLow')}
           </li>
           <li>{t('legend.violation')}</li>
+        </ul>
+        <h3 className="small">{t('legend.vehicles')}</h3>
+        <ul className="legend">
+          <li>{t('legend.tuggerShape')}</li>
+          <li>{t('legend.forkliftShape')}</li>
+          {VEHICLE_STATES.map((k) => {
+            const alert = vehicleAlert[k];
+            return (
+              <li key={k}>
+                <span
+                  className="sw"
+                  style={
+                    alert
+                      ? { background: hex(alert.color), color: hex(alert.text) }
+                      : { background: '#ffffff', color: '#1c2430', border: '1px solid #90a4ae' }
+                  }
+                >
+                  {tuggerStateStyle[k].symbol}
+                </span>{' '}
+                {t(`legend.vehicle.${k}`)}
+              </li>
+            );
+          })}
         </ul>
       </section>
     </>

@@ -105,4 +105,30 @@ describe('Störungen im Fabrikmodell (US-205)', () => {
       expect(maxMean).toBeLessThan(600);
     });
   });
+
+  it('angezeigte Stillstandsursache entspricht der verbuchten Ursache (Befund K1)', () => {
+    const m = new FactoryModel(demo, new RngStreams(7, 0));
+    let lastCause: string | undefined;
+    let prev = { failure: 0, missingPart: 0 };
+    let checked = 0;
+    // Raster 1 s, damit auch sehr kurze Reparaturen (exponentiell) erfasst werden
+    for (let t = 0; t < 12 * 3600; t += 1) {
+      m.advance(t);
+      const line = m.snapshot().lines[0];
+      const k = m.kpis();
+      const now = { failure: k['stopsFailure'] ?? 0, missingPart: k['stopsMissingPart'] ?? 0 };
+      if (now.failure < prev.failure || now.missingPart < prev.missingPart) prev = now; // Warm-up-Reset
+      if (now.failure > prev.failure) {
+        expect(lastCause).toBe('failure');
+        checked++;
+      }
+      if (now.missingPart > prev.missingPart) {
+        expect(lastCause).toBe('missingPart');
+        checked++;
+      }
+      prev = now;
+      lastCause = line?.stopped ? line.stop?.cause : lastCause;
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
 });

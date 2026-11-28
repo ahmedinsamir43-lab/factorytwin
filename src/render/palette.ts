@@ -3,10 +3,10 @@ import type { StationState, TuggerState } from '../sim/model/factory-model';
 
 /**
  * Semantische Farben der Darstellung (Befund M1 des ui-reviewer):
- * Grün = arbeitet, Rot = Fehlteil bzw. Störung, Amber = Warnung bzw. niedriger Bestand,
- * Grau = Ruhe. Zustände sind nie allein über Farbe codiert (WCAG 2.1, Kriterium 1.4.1):
- * Jeder Zustand hat zusätzlich ein Symbol; Symbole stehen dunkel auf hellen und hell auf
- * dunklen Flächen (Kontrast ≥ 4,5 : 1).
+ * Grün = arbeitet, Rot = Fehlteil, Violett = Störung, Orange = Personalmangel,
+ * Amber = Warnung bzw. blockiert, Grau = Ruhe, Pause bzw. schichtfrei. Zustände sind nie allein über
+ * Farbe codiert (WCAG 2.1, Kriterium 1.4.1): Jeder Zustand hat zusätzlich ein Symbol; Symbol und
+ * Fläche erreichen mindestens 4,5 : 1 (Befund H3).
  */
 export interface CanvasTheme {
   readonly background: number;
@@ -78,8 +78,8 @@ export const stationStateStyle: Record<StationState, StateStyle> = {
   empty: { color: 0xeceff1, symbol: '○', symbolColor: DARK },
   down: { color: 0x6a1b9a, symbol: '✕', symbolColor: WHITE },
   break: { color: 0xb0bec5, symbol: '‖', symbolColor: DARK },
-  offShift: { color: 0x78909c, symbol: '–', symbolColor: WHITE },
-  unstaffed: { color: 0xe65100, symbol: '∅', symbolColor: WHITE },
+  offShift: { color: 0x546e7a, symbol: '–', symbolColor: WHITE },
+  unstaffed: { color: 0xe65100, symbol: '∅', symbolColor: 0x000000 },
 };
 
 /** Routenzug: neutrale Fahrzeugfarbe, Zustand über Symbol im Etikett. */
@@ -93,6 +93,18 @@ export const tuggerStateStyle: Record<TuggerState, { symbol: string }> = {
   break: { symbol: '‖' },
   offShift: { symbol: '–' },
   unstaffed: { symbol: '∅' },
+};
+
+/**
+ * Hervorhebung von Fahrzeugen in Ausnahmezuständen (Befund H2): Rahmen in Bildschirmbreite und
+ * farbige Etikettplakette; das Symbol im Etikett bleibt als zweites Merkmal erhalten.
+ */
+export const vehicleAlert: Partial<Record<TuggerState, { color: number; text: number }>> = {
+  down: { color: 0x6a1b9a, text: 0xffffff },
+  blocked: { color: 0xf9a825, text: 0x1c2430 },
+  unstaffed: { color: 0xe65100, text: 0x000000 },
+  break: { color: 0x546e7a, text: 0xffffff },
+  offShift: { color: 0x546e7a, text: 0xffffff },
 };
 
 export const TUGGER_BODY = 0x37474f;

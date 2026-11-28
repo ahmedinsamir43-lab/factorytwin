@@ -11,4 +11,5 @@ export const BLOCKING_KINDS = new Set([
   'wayBlocked',
   'outsideHall',
   'unreachableAccessPoint',
+  'unreachableForVehicle',
 ]);

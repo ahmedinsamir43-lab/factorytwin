@@ -1,0 +1,298 @@
+import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer';
+import { create } from 'zustand';
+import type { LayoutObject, Scenario, TrafficWay } from '../domain/schema/scenario';
+import { checkLayout, type Violation } from '../domain/layout-rules/collisions';
+import type { PlaceKind } from '../render/scene';
+
+enablePatches();
+
+/** Ein Editorbefehl mit Patches für Undo/Redo (ADR-0008). */
+interface HistoryEntry {
+  readonly label: string;
+  readonly patches: Patch[];
+  readonly inverse: Patch[];
+}
+
+export const HISTORY_LIMIT = 200;
+
+export interface ScenarioState {
+  scenario: Scenario | undefined;
+  violations: Violation[];
+  past: HistoryEntry[];
+  future: HistoryEntry[];
+  /** Zähler, der bei jeder Änderung steigt (für Autosave und Neuaufbau der Szene). */
+  revision: number;
+  load(scenario: Scenario): void;
+  apply(label: string, recipe: (draft: Scenario) => void): void;
+  undo(): void;
+  redo(): void;
+  moveObject(id: string, x: number, y: number): void;
+  rotateObject(id: string): void;
+  /** Löschen ist nur zulässig, wenn kein Routenstart und kein Fahrzeug-Heimatpunkt betroffen ist. */
+  canDelete(id: string): boolean;
+  deleteObject(id: string): void;
+  /** Neuer beidseitiger Fahrweg (3 m) zwischen zwei Punkten auf dem 0,5-m-Raster. */
+  addWay(from: { x: number; y: number }, to: { x: number; y: number }): void;
+  deleteWay(id: string): void;
+  updateWay(id: string, patch: Partial<Pick<TrafficWay, 'widthM' | 'direction' | 'usage'>>): void;
+  /** Neues Objekt an (x, y) platzieren; liefert die neue ID. */
+  addObject(kind: PlaceKind, x: number, y: number): string | undefined;
+}
+
+function clampRectInto(obj: LayoutObject, widthM: number, depthM: number, x: number, y: number) {
+  return {
+    x: Math.max(0, Math.min(widthM - obj.rect.w, Math.round(x))),
+    y: Math.max(0, Math.min(depthM - obj.rect.h, Math.round(y))),
+  };
+}
+
+export const useScenarioStore = create<ScenarioState>()((set, get) => ({
+  scenario: undefined,
+  violations: [],
+  past: [],
+  future: [],
+  revision: 0,
+
+  load(scenario) {
+    set((s) => ({
+      scenario,
+      violations: checkLayout(scenario),
+      past: [],
+      future: [],
+      revision: s.revision + 1,
+    }));
+  },
+
+  apply(label, recipe) {
+    const current = get().scenario;
+    if (!current) return;
+    const [next, patches, inverse] = produceWithPatches(current, recipe);
+    if (patches.length === 0) return;
+    set((s) => ({
+      scenario: next,
+      violations: checkLayout(next),
+      past: [...s.past, { label, patches, inverse }].slice(-HISTORY_LIMIT),
+      future: [],
+      revision: s.revision + 1,
+    }));
+  },
+
+  undo() {
+    const { scenario, past } = get();
+    const entry = past[past.length - 1];
+    if (!scenario || !entry) return;
+    const prev = applyPatches(scenario, entry.inverse);
+    set((s) => ({
+      scenario: prev,
+      violations: checkLayout(prev),
+      past: s.past.slice(0, -1),
+      future: [entry, ...s.future],
+      revision: s.revision + 1,
+    }));
+  },
+
+  redo() {
+    const { scenario, future } = get();
+    const entry = future[0];
+    if (!scenario || !entry) return;
+    const next = applyPatches(scenario, entry.patches);
+    set((s) => ({
+      scenario: next,
+      violations: checkLayout(next),
+      past: [...s.past, entry],
+      future: s.future.slice(1),
+      revision: s.revision + 1,
+    }));
+  },
+
+  moveObject(id, x, y) {
+    get().apply(`Verschieben ${id}`, (d) => {
+      const obj = d.layout.objects.find((o) => o.id === id);
+      if (!obj) return;
+      const p = clampRectInto(obj, d.layout.widthM, d.layout.depthM, x, y);
+      obj.rect.x = p.x;
+      obj.rect.y = p.y;
+    });
+  },
+
+  rotateObject(id) {
+    get().apply(`Drehen ${id}`, (d) => {
+      const obj = d.layout.objects.find((o) => o.id === id);
+      if (!obj) return;
+      // Drehung um 90° im Uhrzeigersinn um die linke obere Ecke; Breite und Tiefe tauschen.
+      obj.rotation = ((obj.rotation + 90) % 360) as LayoutObject['rotation'];
+      const { w, h } = obj.rect;
+      obj.rect.w = h;
+      obj.rect.h = w;
+      const p = clampRectInto(obj, d.layout.widthM, d.layout.depthM, obj.rect.x, obj.rect.y);
+      obj.rect.x = p.x;
+      obj.rect.y = p.y;
+    });
+  },
+
+  canDelete(id) {
+    const sc = get().scenario;
+    const obj = sc?.layout.objects.find((o) => o.id === id);
+    if (!sc || !obj) return false;
+    const aps = new Set(obj.accessPoints.map((a) => a.id));
+    return (
+      !sc.tuggerRoutes.some((r) => aps.has(r.startAccessPointId)) &&
+      !sc.fleet.some((v) => aps.has(v.homeAccessPointId))
+    );
+  },
+
+  addWay(from, to) {
+    get().apply('Verkehrsweg anlegen', (d) => {
+      let n = d.layout.ways.length + 1;
+      while (d.layout.ways.some((w) => w.id === `W-${String(n)}`)) n++;
+      d.layout.ways.push({
+        id: `W-${String(n)}`,
+        from,
+        to,
+        widthM: 3,
+        usage: 'vehicle',
+        direction: 'both',
+        allowedVehicleKinds: ['tugger', 'forklift', 'agv'],
+      });
+    });
+  },
+
+  updateWay(id, patch) {
+    get().apply(`Verkehrsweg ändern ${id}`, (d) => {
+      const w = d.layout.ways.find((x) => x.id === id);
+      if (w) Object.assign(w, patch);
+    });
+  },
+
+  addObject(kind, x, y) {
+    const sc = get().scenario;
+    if (!sc) return undefined;
+    const prefix: Record<PlaceKind, string> = {
+      buffer: 'PUF',
+      parking: 'PARK',
+      emptiesArea: 'LG',
+      lineRack: 'LR-N',
+      supermarket: 'SM',
+      station: 'ST',
+    };
+    const taken = new Set([
+      ...sc.layout.objects.map((o) => o.id),
+      ...sc.lines.flatMap((l) => l.stations.map((st) => st.id)),
+    ]);
+    let n = 1;
+    const idOf = (k: number) =>
+      kind === 'station' ? `ST-${String(k * 10).padStart(3, '0')}` : `${prefix[kind]}-${String(k)}`;
+    while (taken.has(idOf(n)) || taken.has(`OBJ-${idOf(n)}`)) n++;
+    const id = idOf(n);
+    const size: Record<PlaceKind, { w: number; h: number }> = {
+      buffer: { w: 3, h: 2 },
+      parking: { w: 4, h: 3 },
+      emptiesArea: { w: 4, h: 4 },
+      lineRack: { w: 4, h: 2 },
+      supermarket: { w: 10, h: 6 },
+      station: { w: 6, h: 4 },
+    };
+    const { w, h } = size[kind];
+    const rect = {
+      x: Math.max(0, Math.min(sc.layout.widthM - w, x)),
+      y: Math.max(0, Math.min(sc.layout.depthM - h, y)),
+      w,
+      h,
+    };
+    const ap = [{ id: `AP-${id}`, local: { x: w / 2, y: 0 }, role: 'both' as const }];
+    const base = { name: id, rect, rotation: 0 as const };
+    get().apply(`Platzieren ${id}`, (d) => {
+      switch (kind) {
+        case 'buffer':
+          d.layout.objects.push({
+            ...base,
+            id,
+            type: 'buffer',
+            capacityUnits: 5,
+            accessPoints: [],
+          });
+          break;
+        case 'parking':
+          d.layout.objects.push({ ...base, id, type: 'parking', accessPoints: ap });
+          break;
+        case 'emptiesArea':
+          d.layout.objects.push({
+            ...base,
+            id,
+            type: 'emptiesArea',
+            capacityLT: 50,
+            accessPoints: ap,
+          });
+          break;
+        case 'supermarket':
+          d.layout.objects.push({
+            ...base,
+            id,
+            name: 'Supermarkt',
+            type: 'supermarket',
+            pickTimePerLtS: { kind: 'const', value: 15 },
+            accessPoints: ap,
+          });
+          break;
+        case 'lineRack': {
+          const stationId = d.lines[0]?.stations[0]?.id;
+          if (!stationId) return;
+          d.layout.objects.push({
+            ...base,
+            id,
+            type: 'lineRack',
+            stationId,
+            slots: [],
+            accessPoints: ap,
+          });
+          break;
+        }
+        case 'station': {
+          // Neue Station am Linienende, Bearbeitungszeit wie die vorhandenen Standardstationen (Annahme).
+          const line = d.lines[0];
+          const template = line?.stations[0];
+          if (!line || !template) return;
+          line.stations.push({
+            id,
+            name: `Neue Station ${id}`,
+            processTimeS: template.processTimeS,
+          });
+          if (line.buffersBetween) line.buffersBetween.push(0);
+          d.layout.objects.push({
+            ...base,
+            id: `OBJ-${id}`,
+            name: id,
+            type: 'station',
+            lineId: line.id,
+            accessPoints: [],
+          });
+          break;
+        }
+      }
+    });
+    return kind === 'station' ? `OBJ-${id}` : id;
+  },
+
+  deleteWay(id) {
+    get().apply(`Verkehrsweg löschen ${id}`, (d) => {
+      d.layout.ways = d.layout.ways.filter((w) => w.id !== id);
+    });
+  },
+
+  deleteObject(id) {
+    // Startpunkte von Routen und Heimatpunkte von Fahrzeugen dürfen nicht verschwinden.
+    if (!get().canDelete(id)) return;
+    get().apply(`Löschen ${id}`, (d) => {
+      const i = d.layout.objects.findIndex((o) => o.id === id);
+      const obj = d.layout.objects[i];
+      if (!obj) return;
+      const aps = new Set(obj.accessPoints.map((a) => a.id));
+      d.layout.objects.splice(i, 1);
+      for (const r of d.tuggerRoutes) r.stops = r.stops.filter((st) => !aps.has(st.accessPointId));
+      // Abhängige Einträge entfernen, damit das Szenario gültig bleibt.
+      d.supply = d.supply.filter(
+        (p) => p.pointOfUseId !== id && (p.kind !== 'kanban' || p.sourceId !== id),
+      );
+    });
+  },
+}));

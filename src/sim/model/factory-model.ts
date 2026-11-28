@@ -58,6 +58,10 @@ interface StationRt {
   state: StationState;
   timer: StateTimer<StationState>;
   missingInCycle: boolean;
+  /** Aktuell fehlende Sachnummern (nur im Zustand missingPart). */
+  missingParts: string[];
+  /** Fehlteilereignisse an dieser Station im Auswertungszeitraum. */
+  missingCount: number;
 }
 
 interface LineRt {
@@ -175,11 +179,19 @@ export interface Snapshot {
     readonly id: string;
     readonly state: StationState;
     readonly unit?: string;
+    readonly missingParts: readonly string[];
+    readonly missingCount: number;
   }[];
   readonly lines: readonly {
     readonly id: string;
     readonly stopped: boolean;
     readonly finished: number;
+    /** Stationen, auf die die stehende Linie wartet, mit Zustand und fehlenden Teilen. */
+    readonly waitingFor: readonly {
+      readonly station: string;
+      readonly state: StationState;
+      readonly parts: readonly string[];
+    }[];
   }[];
   readonly vehicles: readonly VehicleSnapshot[];
   readonly slots: readonly {
@@ -208,6 +220,7 @@ export class FactoryModel {
   >();
   private readonly stockStats = new Map<string, TimeWeighted>();
   private readonly missingEvents = new Map<string, number>();
+  private readonly pendingMissing: string[] = [];
   private readonly routes: Map<string, RouteTable> = new Map();
   private nextUnitId = 0;
   private warmUpDone: boolean;
@@ -242,6 +255,7 @@ export class FactoryModel {
       if (l.spec.mode === 'synchronous') this.transfer(i);
       else this.scheduleArrival(i, 0);
     });
+    this.seedKanbanLoops();
     this.tuggers.forEach((t, i) => {
       t.scheduledDeparture = t.offsetS;
       this.sim.scheduleAt(t.offsetS, { k: 'tuggerDeparture', route: i });
@@ -284,6 +298,12 @@ export class FactoryModel {
       const route = routeIndex.get(p.tuggerRouteId);
       if (!stopAp || route === undefined)
         throw new Error(`Kanban ${p.partNo}@${p.pointOfUseId}: keine Haltestelle bzw. Route`);
+      const routeSpec = s.tuggerRoutes[route];
+      if (!routeSpec?.stops.some((st) => st.accessPointId === stopAp)) {
+        throw new Error(
+          `Kanban ${p.partNo}@${p.pointOfUseId}: Haltestelle ${stopAp} liegt nicht auf Route ${p.tuggerRouteId}`,
+        );
+      }
       this.kanbanBySlot.set(slotKeyOf(p.pointOfUseId, p.partNo), {
         trigger: p.trigger,
         route,
@@ -332,6 +352,8 @@ export class FactoryModel {
         state: 'empty',
         timer: this.stats.register(new StateTimer<StationState>(0, 'empty')),
         missingInCycle: false,
+        missingParts: [],
+        missingCount: 0,
       };
     });
     return {
@@ -401,6 +423,32 @@ export class FactoryModel {
     };
   }
 
+  /**
+   * Kartenzahl des Regelkreises aus `supply.cards` (V-5): Volle Behälter am Platz zählen als
+   * gebundene Karten; die übrigen (cards − Anfangsbestand) liegen zu Beginn in der Kommissionierung.
+   */
+  private seedKanbanLoops(): void {
+    for (const p of this.scenario.supply) {
+      if (p.kind !== 'kanban') continue;
+      const key = slotKeyOf(p.pointOfUseId, p.partNo);
+      const kb = this.kanbanBySlot.get(key);
+      const slot = this.slots.get(key);
+      const t = kb ? this.tuggers[kb.route] : undefined;
+      if (!kb || !slot || !t) continue;
+      const extra = p.cards - slot.fullLT;
+      if (extra < 0) {
+        throw new Error(
+          `Kanban ${p.partNo}@${p.pointOfUseId}: Anfangsbestand ${String(slot.fullLT)} LT übersteigt Kartenzahl ${String(p.cards)}`,
+        );
+      }
+      for (let i = 0; i < extra; i++)
+        t.pickQueue.push({ partNo: p.partNo, slotKey: key, stopAp: kb.stopAp });
+    }
+    this.tuggers.forEach((_t, i) => {
+      this.startPicking(i);
+    });
+  }
+
   // ---------------------------------------------------------------- Ereignisse
 
   private handle(ev: ModelEvent): void {
@@ -441,6 +489,13 @@ export class FactoryModel {
       l.stops.missingPart = { count: 0, seconds: 0 };
       l.stops.overrun = { count: 0, seconds: 0 };
       l.stopsByStation.clear();
+      for (const st of l.stations) st.missingCount = 0;
+      // Ein Fehlteil, das in der Einschwingphase begann und andauert, zählt im Auswertungszeitraum (V-7).
+      for (const st of l.stations) {
+        if (st.state !== 'missingPart') continue;
+        st.missingCount = 1;
+        for (const partNo of st.missingParts) this.pendingMissing.push(partNo);
+      }
       // Ein laufender Stillstand wird ab dem Ende der Einschwingphase gezählt.
       if (l.stoppedSince !== undefined) l.stoppedSince = now;
     }
@@ -452,6 +507,9 @@ export class FactoryModel {
       t.edgePasses.clear();
     }
     this.missingEvents.clear();
+    for (const partNo of this.pendingMissing.splice(0)) {
+      this.missingEvents.set(partNo, (this.missingEvents.get(partNo) ?? 0) + 1);
+    }
     this.warmUpDone = true;
   }
 
@@ -491,12 +549,15 @@ export class FactoryModel {
       if (st.state !== 'missingPart') {
         for (const r of missing)
           this.missingEvents.set(r.slot.partNo, (this.missingEvents.get(r.slot.partNo) ?? 0) + 1);
+        st.missingCount++;
       }
+      st.missingParts = missing.map((r) => r.slot.partNo);
       st.missingInCycle = true;
       this.setStation(st, 'missingPart');
       return;
     }
     for (const r of reqs) this.withdraw(r.slot, r.qty);
+    st.missingParts = [];
     this.setStation(st, 'working');
     this.sim.schedule(Math.max(0, sample(st.processTime, st.rng)), {
       k: 'processEnd',
@@ -567,6 +628,8 @@ export class FactoryModel {
   private onTaktDue(li: number): void {
     const line = this.lines[li];
     if (!line) return;
+    // Veraltetes Taktereignis: Die Linie wurde zum selben Zeitpunkt bereits weitergetaktet (V-4).
+    if (this.sim.now < line.due) return;
     if (this.lineReady(line)) {
       this.transfer(li);
       return;
@@ -959,12 +1022,20 @@ export class FactoryModel {
           id: st.id,
           state: st.state,
           ...(st.unit ? { unit: st.unit.variantId } : {}),
+          missingParts: [...st.missingParts],
+          missingCount: st.missingCount,
         })),
       ),
       lines: this.lines.map((l) => ({
         id: l.spec.id,
         stopped: l.stoppedSince !== undefined,
         finished: l.finished,
+        waitingFor:
+          l.stoppedSince === undefined
+            ? []
+            : l.stations
+                .filter((st) => st.state === 'working' || st.state === 'missingPart')
+                .map((st) => ({ station: st.id, state: st.state, parts: [...st.missingParts] })),
       })),
       vehicles: this.tuggers.map((t) => ({
         id: t.vehicleId,

@@ -343,12 +343,24 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
     if (p.kind === 'kanban') {
       if (objects.get(p.sourceId)?.type !== 'supermarket')
         issue(['supply', i, 'sourceId'], `Quelle ${p.sourceId} ist kein Supermarkt`);
+      const stopAp = pou?.accessPoints[0]?.id;
+      const route = s.tuggerRoutes.find((r) => r.id === p.tuggerRouteId);
+      if (route && (!stopAp || !route.stops.some((st) => st.accessPointId === stopAp)))
+        issue(
+          ['supply', i, 'pointOfUseId'],
+          `Haltestelle von ${p.pointOfUseId} liegt nicht auf Route ${p.tuggerRouteId}`,
+        );
       if (!routes.has(p.tuggerRouteId))
         issue(['supply', i, 'tuggerRouteId'], `unbekannte Route ${p.tuggerRouteId}`);
       const slot =
         pou?.type === 'lineRack' ? pou.slots.find((sl) => sl.partNo === p.partNo) : undefined;
       if (!slot)
         issue(['supply', i], `Linienregal ${p.pointOfUseId} hat keinen Platz für ${p.partNo}`);
+      else if (slot.initialFullLT > p.cards)
+        issue(
+          ['supply', i, 'cards'],
+          `Anfangsbestand ${String(slot.initialFullLT)} LT übersteigt die Kartenzahl ${String(p.cards)}`,
+        );
       else if (slot.maxFullLT < p.cards)
         issue(
           ['supply', i, 'cards'],

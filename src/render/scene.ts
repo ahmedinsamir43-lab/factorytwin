@@ -1,0 +1,738 @@
+import { Application, Container, Graphics, Text, type FederatedPointerEvent } from 'pixi.js';
+import { wayFootprint, type Violation } from '../domain/layout-rules/collisions';
+import { accessPointPosition } from '../domain/layout/geometry';
+import type { LayoutObject, Scenario } from '../domain/schema/scenario';
+import type { Snapshot } from '../sim/model/factory-model';
+import { estimateSimTime, positionAt } from './interpolation';
+import {
+  RACK_LOW,
+  RACK_OK,
+  TUGGER_BODY,
+  darkTheme,
+  lightTheme,
+  objectColor,
+  stationStateStyle,
+  tuggerStateStyle,
+  type CanvasTheme,
+} from './palette';
+
+/**
+ * 2D-Draufsicht der Halle mit PixiJS (ADR-0002). Weltkoordinaten in m, 1 Rasterzelle = 1 m.
+ * Statische Ebenen werden nur bei Szenarioänderung neu gezeichnet. Die Live-Ebene legt ihre
+ * Objekte einmal je Szenario an und aktualisiert danach nur Lage, Farbe und Text (Befund M6).
+ */
+
+export type PlaceKind =
+  'buffer' | 'parking' | 'emptiesArea' | 'lineRack' | 'supermarket' | 'station';
+export type Tool = 'select' | 'way' | `place:${PlaceKind}`;
+
+export interface Selection {
+  readonly kind: 'object' | 'way';
+  readonly id: string;
+}
+
+export interface SceneCallbacks {
+  onSelect(sel: Selection | undefined): void;
+  onMove(id: string, x: number, y: number): void;
+  onDrawWay(from: { x: number; y: number }, to: { x: number; y: number }): void;
+  onPlace(kind: PlaceKind, x: number, y: number): void;
+}
+
+export interface LiveState {
+  readonly snapshot: Snapshot | undefined;
+  readonly snapshotWallMs: number;
+  readonly actualSpeed: number;
+  readonly running: boolean;
+}
+
+/** Bildschirmgröße der Beschriftungen in px, unabhängig vom Zoom (Befund H5). */
+const LABEL_PX = 12;
+const TEXT_RES = 2;
+
+interface ScreenLabel {
+  readonly text: Text;
+  /** Maximale Breite in m; breitere Beschriftungen werden ausgeblendet statt gestaucht. */
+  readonly maxWidthM: number;
+}
+
+interface StationView {
+  readonly badge: Graphics;
+  readonly symbol: Text;
+  readonly count: Text;
+  readonly rect: LayoutObject['rect'];
+  key: string;
+}
+
+interface VehicleView {
+  readonly body: Container;
+  readonly label: Text;
+  readonly plate: Graphics;
+  labelValue: string;
+}
+
+export class FactoryScene {
+  private readonly app = new Application();
+  private readonly world = new Container();
+  private readonly gridLayer = new Graphics();
+  private readonly wayLayer = new Container();
+  private readonly objectLayer = new Container();
+  private readonly violationLayer = new Container();
+  private readonly liveLayer = new Container();
+  private readonly vehicleLayer = new Container();
+  private readonly previewLayer = new Container();
+  private readonly preview = new Graphics();
+  private readonly scaleBar = new Container();
+  private theme: CanvasTheme = lightTheme;
+  private scenario: Scenario | undefined;
+  private violations: readonly Violation[] = [];
+  private selection: Selection | undefined;
+  private tool: Tool = 'select';
+  private editable = true;
+  private labels: ScreenLabel[] = [];
+  private readonly stationViews = new Map<string, StationView>();
+  private readonly rackBars = new Map<
+    string,
+    { g: Graphics; rect: LayoutObject['rect']; share: number }
+  >();
+  private readonly vehicleViews = new Map<string, VehicleView>();
+  private lastDrawn: { snap: Snapshot | undefined; t: number } = { snap: undefined, t: Number.NaN };
+  private live: () => LiveState = () => ({
+    snapshot: undefined,
+    snapshotWallMs: 0,
+    actualSpeed: 0,
+    running: false,
+  });
+  private drag:
+    | { kind: 'pan'; sx: number; sy: number; wx: number; wy: number }
+    | { kind: 'object'; id: string; dx: number; dy: number; moved: boolean }
+    | { kind: 'way'; from: { x: number; y: number } }
+    | undefined;
+  private destroyed = false;
+  private ready = false;
+  private userView = false;
+  private resizeObserver: ResizeObserver | undefined;
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly cb: SceneCallbacks,
+  ) {}
+
+  async init(dark: boolean): Promise<void> {
+    this.theme = dark ? darkTheme : lightTheme;
+    await this.app.init({
+      resizeTo: this.host,
+      antialias: true,
+      background: this.theme.background,
+      autoDensity: true,
+      resolution: Math.min(2, window.devicePixelRatio || 1),
+    });
+    if (this.destroyed) {
+      this.app.destroy(true);
+      return;
+    }
+    this.host.appendChild(this.app.canvas);
+    this.previewLayer.addChild(this.preview);
+    this.world.addChild(
+      this.gridLayer,
+      this.wayLayer,
+      this.objectLayer,
+      this.violationLayer,
+      this.liveLayer,
+      this.vehicleLayer,
+      this.previewLayer,
+    );
+    this.app.stage.addChild(this.world, this.scaleBar);
+    this.app.stage.eventMode = 'static';
+    this.app.stage.hitArea = this.app.screen;
+    this.app.stage.on('pointerdown', (e) => {
+      this.onStageDown(e);
+    });
+    this.app.stage.on('globalpointermove', (e) => {
+      this.onPointerMove(e);
+    });
+    this.app.stage.on('pointerup', (e) => {
+      this.onPointerUp(e);
+    });
+    this.app.stage.on('pointerupoutside', (e) => {
+      this.onPointerUp(e);
+    });
+    this.app.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.app.ticker.add(() => {
+      this.drawLive();
+    });
+    this.resizeObserver = new ResizeObserver(() => {
+      this.onResize();
+    });
+    this.resizeObserver.observe(this.host);
+    this.ready = true;
+    if (this.scenario) {
+      this.fit();
+      this.redrawStatic();
+    }
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    if (this.ready) {
+      this.resizeObserver?.disconnect();
+      this.app.canvas.removeEventListener('wheel', this.onWheel);
+      this.app.destroy(true, { children: true });
+    }
+  }
+
+  setLiveSource(source: () => LiveState): void {
+    this.live = source;
+  }
+
+  setTool(tool: Tool): void {
+    this.tool = tool;
+    if (this.ready) this.app.canvas.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  }
+
+  /** Während eines Laufs ist das Layout gesperrt (Befund M7). */
+  setEditable(editable: boolean): void {
+    this.editable = editable;
+  }
+
+  setScenario(
+    scenario: Scenario,
+    violations: readonly Violation[],
+    selection: Selection | undefined,
+  ): void {
+    const first = !this.scenario;
+    this.scenario = scenario;
+    this.violations = violations;
+    this.selection = selection;
+    if (!this.ready) return;
+    if (first) this.fit();
+    this.redrawStatic();
+  }
+
+  /** Passt den Ausschnitt an die Halle an. */
+  fit(): void {
+    const s = this.scenario;
+    if (!s || !this.ready) return;
+    this.userView = false;
+    const margin = 24;
+    const scale = Math.min(
+      (this.app.screen.width - 2 * margin) / s.layout.widthM,
+      (this.app.screen.height - 2 * margin - 30) / s.layout.depthM,
+    );
+    this.world.scale.set(Math.max(2, scale));
+    this.world.position.set(margin, margin);
+    this.onZoomChanged();
+  }
+
+  zoomBy(factor: number): void {
+    if (this.ready) this.zoomAt(this.app.screen.width / 2, this.app.screen.height / 2, factor);
+  }
+
+  // ------------------------------------------------------------ Hilfen
+
+  private onResize(): void {
+    if (!this.ready) return;
+    const before = { w: this.app.screen.width, h: this.app.screen.height };
+    this.app.resize();
+    this.app.stage.hitArea = this.app.screen;
+    // Während einer Interaktion nie neu einpassen (Befund K1); sonst Mittelpunkt halten.
+    if (this.drag) return;
+    if (!this.userView) this.fit();
+    else {
+      this.world.position.set(
+        this.world.x + (this.app.screen.width - before.w) / 2,
+        this.world.y + (this.app.screen.height - before.h) / 2,
+      );
+      this.drawScaleBar();
+    }
+  }
+
+  private makeLabel(
+    text: string,
+    maxWidthM: number,
+    color: number,
+    px = LABEL_PX,
+    bold = false,
+  ): Text {
+    const t = new Text({
+      text,
+      style: {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: px,
+        fill: color,
+        fontWeight: bold ? '700' : '400',
+      },
+    });
+    t.resolution = TEXT_RES;
+    t.eventMode = 'none';
+    const l = { text: t, maxWidthM };
+    this.labels.push(l);
+    this.scaleLabel(l);
+    return t;
+  }
+
+  private scaleLabel(l: ScreenLabel): void {
+    l.text.scale.set(1 / this.world.scale.x);
+    l.text.visible = l.text.width <= l.maxWidthM;
+  }
+
+  private onZoomChanged(): void {
+    this.labels = this.labels.filter((l) => !l.text.destroyed);
+    for (const l of this.labels) this.scaleLabel(l);
+    for (const v of this.stationViews.values()) v.key = '';
+    this.lastDrawn = { snap: undefined, t: Number.NaN };
+    this.drawScaleBar();
+  }
+
+  private isSelected(kind: Selection['kind'], id: string): boolean {
+    return this.selection?.kind === kind && this.selection.id === id;
+  }
+
+  // ------------------------------------------------------------ Statische Ebenen
+
+  private redrawStatic(): void {
+    const s = this.scenario;
+    if (!s) return;
+    const t = this.theme;
+    for (const layer of [this.wayLayer, this.objectLayer, this.violationLayer, this.liveLayer]) {
+      layer.removeChildren().forEach((c) => {
+        c.destroy({ children: true });
+      });
+    }
+    this.labels = [];
+    const g = this.gridLayer.clear();
+    g.rect(0, 0, s.layout.widthM, s.layout.depthM).fill({ color: t.hall });
+    for (let x = 0; x <= s.layout.widthM; x++) {
+      const major = x % 10 === 0;
+      g.moveTo(x, 0)
+        .lineTo(x, s.layout.depthM)
+        .stroke({ width: major ? 0.08 : 0.04, color: major ? t.gridMajor : t.gridMinor });
+    }
+    for (let y = 0; y <= s.layout.depthM; y++) {
+      const major = y % 10 === 0;
+      g.moveTo(0, y)
+        .lineTo(s.layout.widthM, y)
+        .stroke({ width: major ? 0.08 : 0.04, color: major ? t.gridMajor : t.gridMinor });
+    }
+    g.rect(0, 0, s.layout.widthM, s.layout.depthM).stroke({ width: 0.2, color: t.gridMajor });
+
+    for (const way of s.layout.ways) {
+      const w = new Graphics();
+      const fp = wayFootprint(way);
+      w.rect(fp.x, fp.y, fp.w, fp.h).fill({
+        color: t.way,
+        alpha: way.usage === 'pedestrian' ? 0.5 : 1,
+      });
+      if (this.isSelected('way', way.id))
+        w.rect(fp.x, fp.y, fp.w, fp.h).stroke({ width: 0.3, color: t.selection });
+      w.moveTo(way.from.x, way.from.y)
+        .lineTo(way.to.x, way.to.y)
+        .stroke({ width: 0.08, color: t.wayEdge });
+      if (way.direction === 'forward') this.drawArrows(w, way.from, way.to, t.wayEdge);
+      w.eventMode = 'static';
+      w.on('pointerdown', (e: FederatedPointerEvent) => {
+        if (this.tool !== 'select' || e.button !== 0) return;
+        e.stopPropagation();
+        this.cb.onSelect({ kind: 'way', id: way.id });
+        this.drag = {
+          kind: 'pan',
+          sx: e.global.x,
+          sy: e.global.y,
+          wx: this.world.x,
+          wy: this.world.y,
+        };
+      });
+      this.wayLayer.addChild(w);
+    }
+    const obstacles = new Graphics();
+    for (const o of s.layout.obstacles) {
+      obstacles.rect(o.rect.x, o.rect.y, o.rect.w, o.rect.h).fill({ color: 0x546e7a });
+    }
+    this.wayLayer.addChild(obstacles);
+
+    for (const obj of s.layout.objects) this.objectLayer.addChild(this.drawObject(obj));
+    this.drawViolations();
+    this.buildLiveViews();
+    this.drawScaleBar();
+  }
+
+  /** Regelverstöße gestrichelt und mit nummeriertem Warnzeichen, nicht nur farbig (Befund M2). */
+  private drawViolations(): void {
+    const s = this.scenario;
+    if (!s) return;
+    const g = new Graphics();
+    this.violationLayer.addChild(g);
+    this.violations.forEach((v, i) => {
+      for (const id of v.ids) {
+        const obj = s.layout.objects.find((o) => o.id === id);
+        const way = s.layout.ways.find((w) => w.id === id);
+        const r = obj ? obj.rect : way ? wayFootprint(way) : undefined;
+        if (!r) continue;
+        this.dashedRect(g, r.x - 0.25, r.y - 0.25, r.w + 0.5, r.h + 0.5, this.theme.violation);
+        const bg = new Graphics();
+        const badge = this.makeLabel(`⚠ ${String(i + 1)}`, 99, 0xffffff, LABEL_PX, true);
+        const k = 1 / this.world.scale.x;
+        bg.roundRect(r.x - 0.25, r.y - 0.25 - 18 * k, 34 * k, 18 * k, 3 * k).fill({
+          color: this.theme.violation,
+        });
+        badge.position.set(r.x - 0.25 + 4 * k, r.y - 0.25 - 17 * k);
+        this.violationLayer.addChild(bg, badge);
+      }
+    });
+  }
+
+  private dashedRect(g: Graphics, x: number, y: number, w: number, h: number, color: number): void {
+    const dash = 0.8;
+    const seg = (x0: number, y0: number, x1: number, y1: number) => {
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      for (let d = 0; d < len; d += 2 * dash) {
+        const a = d / len;
+        const b = Math.min(1, (d + dash) / len);
+        g.moveTo(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a).lineTo(
+          x0 + (x1 - x0) * b,
+          y0 + (y1 - y0) * b,
+        );
+      }
+    };
+    seg(x, y, x + w, y);
+    seg(x + w, y, x + w, y + h);
+    seg(x + w, y + h, x, y + h);
+    seg(x, y + h, x, y);
+    g.stroke({ width: 0.25, color });
+  }
+
+  private drawArrows(
+    g: Graphics,
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+    color: number,
+  ): void {
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    for (let d = 3; d < len - 1; d += 6) {
+      const cx = a.x + ux * d;
+      const cy = a.y + uy * d;
+      g.moveTo(cx - ux * 0.6 - uy * 0.5, cy - uy * 0.6 + ux * 0.5)
+        .lineTo(cx + ux * 0.6, cy + uy * 0.6)
+        .lineTo(cx - ux * 0.6 + uy * 0.5, cy - uy * 0.6 - ux * 0.5)
+        .stroke({ width: 0.18, color });
+    }
+  }
+
+  private drawObject(obj: LayoutObject): Container {
+    const c = new Container();
+    const g = new Graphics();
+    const selected = this.isSelected('object', obj.id);
+    g.rect(obj.rect.x, obj.rect.y, obj.rect.w, obj.rect.h)
+      .fill({ color: objectColor[obj.type] })
+      .stroke({ width: selected ? 0.3 : 0.06, color: selected ? this.theme.selection : 0x37474f });
+    for (const ap of obj.accessPoints) {
+      const p = accessPointPosition(obj, ap.local);
+      g.circle(p.x, p.y, 0.35).fill({ color: 0x37474f });
+    }
+    c.addChild(g);
+    const short =
+      obj.type === 'station' ||
+      obj.type === 'supermarket' ||
+      obj.type === 'shipping' ||
+      obj.type === 'emptiesArea'
+        ? obj.name
+        : obj.id;
+    const l = this.makeLabel(short, obj.rect.w - 0.3, 0x1c2430);
+    l.position.set(obj.rect.x + 0.15, obj.rect.y + 0.1);
+    c.addChild(l);
+    // Trefferfläche ist das ganze Objekt; Beschriftungen fangen keine Klicks ab (Befund H1).
+    c.eventMode = 'static';
+    c.hitArea = {
+      contains: (x: number, y: number) =>
+        x >= obj.rect.x &&
+        x <= obj.rect.x + obj.rect.w &&
+        y >= obj.rect.y &&
+        y <= obj.rect.y + obj.rect.h,
+    };
+    c.cursor = 'pointer';
+    c.on('pointerdown', (e: FederatedPointerEvent) => {
+      if (this.tool !== 'select' || e.button !== 0) return;
+      e.stopPropagation();
+      this.cb.onSelect({ kind: 'object', id: obj.id });
+      if (!this.editable) return;
+      const p = this.toWorld(e);
+      this.drag = {
+        kind: 'object',
+        id: obj.id,
+        dx: p.x - obj.rect.x,
+        dy: p.y - obj.rect.y,
+        moved: false,
+      };
+    });
+    return c;
+  }
+
+  private drawScaleBar(): void {
+    if (!this.ready) return;
+    this.scaleBar.removeChildren().forEach((c) => {
+      c.destroy();
+    });
+    const pxPerM = this.world.scale.x;
+    const meters = pxPerM > 20 ? 5 : 10;
+    const g = new Graphics();
+    const x = 16;
+    const y = this.app.screen.height - 20;
+    g.roundRect(x - 8, y - 18, meters * pxPerM + 110, 30, 4).fill({
+      color: this.theme.plate,
+      alpha: 0.9,
+    });
+    g.moveTo(x, y)
+      .lineTo(x + meters * pxPerM, y)
+      .stroke({ width: 3, color: this.theme.text });
+    g.moveTo(x, y - 5)
+      .lineTo(x, y + 5)
+      .stroke({ width: 2, color: this.theme.text });
+    g.moveTo(x + meters * pxPerM, y - 5)
+      .lineTo(x + meters * pxPerM, y + 5)
+      .stroke({ width: 2, color: this.theme.text });
+    const t = new Text({
+      text: `${String(meters)} m · 1 □ = 1 m`,
+      style: { fontSize: 12, fill: this.theme.text },
+    });
+    t.position.set(x + meters * pxPerM + 8, y - 9);
+    this.scaleBar.addChild(g, t);
+  }
+
+  // ------------------------------------------------------------ Live-Ebene
+
+  private buildLiveViews(): void {
+    const s = this.scenario;
+    if (!s) return;
+    this.stationViews.clear();
+    this.rackBars.clear();
+    for (const obj of s.layout.objects) {
+      if (obj.type === 'station') {
+        const badge = new Graphics();
+        const symbol = this.makeLabel('', 99, 0xffffff, 15, true);
+        const count = this.makeLabel('', 99, 0xb3261e, 12, true);
+        this.liveLayer.addChild(badge, symbol, count);
+        this.stationViews.set(obj.name, { badge, symbol, count, rect: obj.rect, key: '' });
+      } else if (obj.type === 'lineRack') {
+        const g = new Graphics();
+        this.liveLayer.addChild(g);
+        this.rackBars.set(obj.id, { g, rect: obj.rect, share: -1 });
+      }
+    }
+    this.lastDrawn = { snap: undefined, t: Number.NaN };
+  }
+
+  private drawLive(): void {
+    const live = this.live();
+    const snap = live.snapshot;
+    if (!this.scenario) return;
+    const t = snap
+      ? estimateSimTime(
+          snap.time,
+          live.snapshotWallMs,
+          performance.now(),
+          live.actualSpeed,
+          live.running,
+        )
+      : 0;
+    // Bei unverändertem Snapshot und Pause nichts neu zeichnen (Befund M6).
+    if (snap === this.lastDrawn.snap && t === this.lastDrawn.t) return;
+    this.lastDrawn = { snap, t };
+    this.liveLayer.visible = snap !== undefined;
+    this.vehicleLayer.visible = snap !== undefined;
+    if (!snap) return;
+    const k = 1 / this.world.scale.x;
+    for (const st of snap.stations) {
+      const v = this.stationViews.get(st.id);
+      if (!v) continue;
+      const key = `${st.state}/${String(st.missingCount)}`;
+      if (v.key === key) continue;
+      v.key = key;
+      const style = stationStateStyle[st.state];
+      const size = 22 * k; // Badge in Bildschirmgröße (Befund H5)
+      const x0 = v.rect.x + 0.3;
+      const y0 = v.rect.y + v.rect.h - 0.3 - size;
+      v.badge
+        .clear()
+        .roundRect(x0, y0, size, size, size * 0.2)
+        .fill({ color: style.color })
+        .stroke({ width: 1.5 * k, color: 0x263238 });
+      v.symbol.text = style.symbol;
+      v.symbol.style.fill = style.symbolColor;
+      v.symbol.position.set(x0 + 5 * k, y0 + 2 * k);
+      v.count.text = st.missingCount > 0 ? `${String(st.missingCount)}× !` : '';
+      v.count.position.set(x0 + size + 4 * k, y0 + 4 * k);
+    }
+    const fill = new Map<string, { full: number; max: number }>();
+    for (const sl of snap.slots) {
+      const objId = sl.key.split('/')[0] ?? '';
+      const f = fill.get(objId) ?? { full: 0, max: 0 };
+      f.full += sl.fullLT;
+      f.max += sl.maxFullLT;
+      fill.set(objId, f);
+    }
+    for (const [id, bar] of this.rackBars) {
+      const f = fill.get(id);
+      const share = f && f.max > 0 ? f.full / f.max : 0;
+      if (share === bar.share) continue;
+      bar.share = share;
+      const r = bar.rect;
+      bar.g
+        .clear()
+        .rect(r.x + 0.2, r.y + r.h - 0.55, r.w - 0.4, 0.4)
+        .fill({ color: 0xffffff })
+        .rect(r.x + 0.2, r.y + r.h - 0.55, (r.w - 0.4) * share, 0.4)
+        .fill({ color: share < 0.25 ? RACK_LOW : RACK_OK })
+        .rect(r.x + 0.2, r.y + r.h - 0.55, r.w - 0.4, 0.4)
+        .stroke({ width: 0.06, color: 0x1c2430 });
+    }
+    const seen = new Set<string>();
+    for (const veh of snap.vehicles) {
+      seen.add(veh.id);
+      let view = this.vehicleViews.get(veh.id);
+      if (!view) {
+        const body = new Container();
+        const g = new Graphics();
+        // Zugmaschine mit drei Anhängern, schematisch (Fahrtrichtung nach rechts)
+        g.rect(1.6, -0.6, 1.4, 1.2).fill({ color: TUGGER_BODY });
+        for (let i = 0; i < 3; i++) {
+          g.rect(-3 + i * 1.5, -0.55, 1.3, 1.1)
+            .fill({ color: 0x90a4ae })
+            .stroke({ width: 0.08, color: TUGGER_BODY });
+        }
+        body.addChild(g);
+        const label = new Text({
+          text: '',
+          style: {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: 12,
+            fill: 0x1c2430,
+            fontWeight: '600',
+          },
+        });
+        label.resolution = TEXT_RES;
+        label.eventMode = 'none';
+        const plate = new Graphics();
+        this.vehicleLayer.addChild(body, plate, label);
+        view = { body, label, plate, labelValue: '' };
+        this.vehicleViews.set(veh.id, view);
+      }
+      const p = positionAt(veh.motion, t, { x: veh.x, y: veh.y });
+      view.body.position.set(p.x, p.y);
+      view.body.rotation = p.angle;
+      const text = `${veh.id} ${tuggerStateStyle[veh.state].symbol}  ${String(veh.fullOnBoard)} voll · ${String(veh.emptyOnBoard)} leer`;
+      if (text !== view.labelValue) {
+        view.label.text = text;
+        view.labelValue = text;
+      }
+      view.label.scale.set(k);
+      view.label.position.set(p.x - 3, p.y - 1.0 - 18 * k);
+      // Hintergrundplakette für Kontrast (Befund M5)
+      view.plate
+        .clear()
+        .roundRect(p.x - 3 - 3 * k, p.y - 1.0 - 19 * k, view.label.width + 6 * k, 17 * k, 3 * k)
+        .fill({ color: 0xffffff, alpha: 0.9 });
+    }
+    for (const [id, view] of this.vehicleViews) {
+      if (seen.has(id)) continue;
+      view.body.destroy({ children: true });
+      view.label.destroy();
+      view.plate.destroy();
+      this.vehicleViews.delete(id);
+    }
+  }
+
+  // ------------------------------------------------------------ Interaktion
+
+  private toWorld(e: FederatedPointerEvent): { x: number; y: number } {
+    const p = this.world.toLocal(e.global);
+    return { x: p.x, y: p.y };
+  }
+
+  private onStageDown(e: FederatedPointerEvent): void {
+    const p = this.toWorld(e);
+    if (e.button === 0 && this.editable && this.tool === 'way') {
+      this.drag = { kind: 'way', from: { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 } };
+      return;
+    }
+    if (e.button === 0 && this.editable && this.tool.startsWith('place:')) {
+      this.cb.onPlace(this.tool.slice(6) as PlaceKind, Math.round(p.x), Math.round(p.y));
+      return;
+    }
+    if (this.tool === 'select') this.cb.onSelect(undefined);
+    this.drag = { kind: 'pan', sx: e.global.x, sy: e.global.y, wx: this.world.x, wy: this.world.y };
+  }
+
+  private snapWay(from: { x: number; y: number }, p: { x: number; y: number }) {
+    const dx = Math.abs(p.x - from.x);
+    const dy = Math.abs(p.y - from.y);
+    return dx >= dy
+      ? { x: Math.round(p.x * 2) / 2, y: from.y }
+      : { x: from.x, y: Math.round(p.y * 2) / 2 };
+  }
+
+  private onPointerMove(e: FederatedPointerEvent): void {
+    const d = this.drag;
+    if (!d) return;
+    if (d.kind === 'pan') {
+      if (Math.abs(e.global.x - d.sx) + Math.abs(e.global.y - d.sy) > 2) this.userView = true;
+      this.world.position.set(d.wx + e.global.x - d.sx, d.wy + e.global.y - d.sy);
+      return;
+    }
+    const p = this.toWorld(e);
+    if (d.kind === 'way') {
+      const to = this.snapWay(d.from, p);
+      this.preview
+        .clear()
+        .moveTo(d.from.x, d.from.y)
+        .lineTo(to.x, to.y)
+        .stroke({ width: 3, color: this.theme.selection, alpha: 0.5 });
+      return;
+    }
+    const obj = this.scenario?.layout.objects.find((o) => o.id === d.id);
+    if (!obj) return;
+    d.moved = true;
+    this.preview
+      .clear()
+      .rect(Math.round(p.x - d.dx), Math.round(p.y - d.dy), obj.rect.w, obj.rect.h)
+      .stroke({ width: 0.25, color: this.theme.selection });
+  }
+
+  private onPointerUp(e: FederatedPointerEvent): void {
+    const d = this.drag;
+    this.drag = undefined;
+    this.preview.clear();
+    if (!d) return;
+    if (d.kind === 'way') {
+      const to = this.snapWay(d.from, this.toWorld(e));
+      if (Math.hypot(to.x - d.from.x, to.y - d.from.y) >= 1) this.cb.onDrawWay(d.from, to);
+      return;
+    }
+    if (d.kind === 'object' && d.moved) {
+      const p = this.toWorld(e);
+      this.cb.onMove(d.id, Math.round(p.x - d.dx), Math.round(p.y - d.dy));
+    }
+  }
+
+  private readonly onWheel = (ev: WheelEvent): void => {
+    ev.preventDefault();
+    const rect = this.app.canvas.getBoundingClientRect();
+    this.zoomAt(ev.clientX - rect.left, ev.clientY - rect.top, ev.deltaY < 0 ? 1.15 : 1 / 1.15);
+  };
+
+  private zoomAt(sx: number, sy: number, factor: number): void {
+    this.userView = true;
+    const old = this.world.scale.x;
+    const next = Math.min(80, Math.max(2, old * factor));
+    const wx = (sx - this.world.x) / old;
+    const wy = (sy - this.world.y) / old;
+    this.world.scale.set(next);
+    this.world.position.set(sx - wx * next, sy - wy * next);
+    this.onZoomChanged();
+    // Warnzeichen hängen an der Bildschirmgröße und werden neu gezeichnet.
+    this.violationLayer.removeChildren().forEach((c) => {
+      c.destroy({ children: true });
+    });
+    this.drawViolations();
+  }
+}

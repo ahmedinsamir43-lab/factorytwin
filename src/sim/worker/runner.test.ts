@@ -97,3 +97,19 @@ describe('SimRunner (Worker-Laufsteuerung)', () => {
     expect(clampSpeed(250)).toBe(250);
   });
 });
+
+describe('SimRunner – Fehlerbehandlung', () => {
+  it('meldet Laufzeitfehler des Modells als Fehlernachricht statt stumm zu hängen', () => {
+    const { msgs, runner } = setup();
+    const s = structuredClone(demo) as {
+      layout: { objects: { id: string; rect: { y: number } }[] };
+    };
+    const rack = s.layout.objects.find((o) => o.id === 'LR-020');
+    if (rack) rack.rect.y = 44; // Andienpunkt außer Reichweite des Rundkurses
+    runner.handle({ type: 'init', scenario: s });
+    runner.handle({ type: 'runToEnd' });
+    expect(msgs.some((m) => m.type === 'error' && /nicht an das Wegenetz/.test(m.message))).toBe(
+      true,
+    );
+  });
+});

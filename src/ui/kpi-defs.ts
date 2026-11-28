@@ -1,0 +1,30 @@
+import type { MessageKey } from '../i18n';
+
+export type KpiFormat = 'num' | 'pct';
+
+export interface KpiDef {
+  readonly key: string;
+  readonly unit: MessageKey | '%' | '';
+  readonly format: KpiFormat;
+  readonly digits: number;
+}
+
+/** Kernkennzahlen (US-113), jeweils mit Einheit, Bezugszeitraum und Definition. */
+export const KPI_DEFS: readonly KpiDef[] = [
+  { key: 'throughputPerH', unit: 'unit.pcsPerH', format: 'num', digits: 1 },
+  { key: 'leadTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
+  { key: 'wipMean', unit: 'unit.pcs', format: 'num', digits: 2 },
+  { key: 'stopShare', unit: '%', format: 'pct', digits: 1 },
+  { key: 'stopMissingPartMin', unit: 'unit.min', format: 'num', digits: 0 },
+  { key: 'stopOverrunMin', unit: 'unit.min', format: 'num', digits: 0 },
+  { key: 'missingPartEvents', unit: '', format: 'num', digits: 0 },
+  { key: 'tugger.utilization', unit: '%', format: 'pct', digits: 1 },
+  { key: 'tugger.tourTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
+  { key: 'tugger.loadFactorMean', unit: '%', format: 'pct', digits: 1 },
+  { key: 'tugger.distanceKm', unit: 'unit.km', format: 'num', digits: 2 },
+];
+
+/** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */
+export const VALIDATION_DEFS: readonly KpiDef[] = [
+  { key: 'littleDeviation', unit: '%', format: 'pct', digits: 2 },
+];

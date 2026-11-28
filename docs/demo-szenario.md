@@ -90,6 +90,7 @@ Die Linie ist synchron getaktet und hat 7 Stationen. Danach folgt ein Sequenzpuf
 
 - Die Instrumententafel wird nur nach Lenkung unterschieden. Farb- und Dekorvarianten sind nicht abgebildet. Sie sind in der Praxis ein typischer JIS-Kandidat.
 - Das Klimagerät ist ein Gleichteil.
+- Der JIS-Platzhalter JIS-010 führt in v0 je Kabelsatzvariante einen Platz. Die sechs Plätze stehen für die Sequenzpositionen in zwei gemischt bestückten Sequenzgestellen, nicht für eine sortenreine Bereitstellung. Die echte Sequenzlogik folgt mit US-208.
 
 **Zuordnung der Steuerungsprinzipien:**
 
@@ -117,30 +118,30 @@ Alle Bedarfe beziehen sich auf 50 Einheiten je Stunde Betriebszeit.
 
 | Regelkreis (Sachnummer, Verbauort) | Bedarf Stk/h | Füllmenge | KLT/h     | Kanban-Karten K         |
 | ---------------------------------- | ------------ | --------- | --------- | ----------------------- |
-| Airbag LL, ST-040                  | 45,0         | 4         | 11,25     | 13 (Basisfall: 10, S-1) |
-| Airbag RL, ST-040                  | 5,0          | 4         | 1,25      | 3                       |
-| Kombi analog, ST-050               | 15,0         | 6         | 2,50      | 4                       |
-| Kombi digital, ST-050              | 35,0         | 6         | 5,83      | 8                       |
-| Head Unit Basis, ST-050            | 15,0         | 4         | 3,75      | 6                       |
-| Head Unit Komfort, ST-050          | 25,0         | 4         | 6,25      | 9                       |
-| Head Unit Premium, ST-050          | 10,0         | 4         | 2,50      | 5                       |
-| Luftdüsen-Set, ST-060              | 50,0         | 10        | 5,00      | 6                       |
+| Airbag LL, ST-040                  | 45,0         | 4         | 11,25     | 14 (Basisfall: 10, S-1) |
+| Airbag RL, ST-040                  | 5,0          | 4         | 1,25      | 4                       |
+| Kombi analog, ST-050               | 15,0         | 6         | 2,50      | 5                       |
+| Kombi digital, ST-050              | 35,0         | 6         | 5,83      | 9                       |
+| Head Unit Basis, ST-050            | 15,0         | 4         | 3,75      | 7                       |
+| Head Unit Komfort, ST-050          | 25,0         | 4         | 6,25      | 10                      |
+| Head Unit Premium, ST-050          | 10,0         | 4         | 2,50      | 6                       |
+| Luftdüsen-Set, ST-060              | 50,0         | 10        | 5,00      | 7                       |
 | Schraube M6, ST-020                | 300,0        | 500       | 0,60      | 2                       |
 | Schraube M6, ST-030                | 200,0        | 500       | 0,40      | 2                       |
 | Schraube M6, ST-040                | 100,0        | 500       | 0,20      | 2                       |
 | Schraube M6, ST-060                | 200,0        | 500       | 0,40      | 2                       |
-| Befestigungsclip, ST-010           | 1 000,0      | 1 000     | 1,00      | 2                       |
-| **Summe (13 Regelkreise)**         |              |           | **40,93** | **64 (Basisfall: 61)**  |
+| Befestigungsclip, ST-010           | 1 000,0      | 1 000     | 1,00      | 3                       |
+| **Summe (13 Regelkreise)**         |              |           | **40,93** | **73 (Basisfall: 69)**  |
 
-Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉) mit T_WBZ = 2 · 30 min = 1 h (Annahme A-06).
+Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ = 2 · 30 min = 1 h (Annahme A-06). Der Summand +1 ist der **Anbruchbehälter**: Beim Auslöser `onEmpty` wird die Karte erst frei, wenn der Behälter leer ist. Dann müssen die übrigen K − 1 Behälter die Wiederbeschaffungszeit überbrücken (Befund des `logistik-reviewer`; ohne diesen Summanden hatten Clips und Luftdüsen bei voller Taktleistung keine Reserve).
 
 - **Sicherheitsbestand:** SB = max(α · D · T_WBZ; z · σ_WBZ) mit α = 0,15 und z = 2,33, das entspricht einem Servicegrad von 99 % (Annahme A-21).
 - **Streuung des Bedarfs:** σ_WBZ ist die Standardabweichung des Bedarfs innerhalb der Wiederbeschaffungszeit. Sie ergibt sich aus dem Variantenmix: Bei 50 Einheiten je Stunde und Variantenanteil p ist der Bedarf binomialverteilt, σ_WBZ = √(50 · p · (1 − p)). Für Gleichteile wie Schrauben, Clips und Luftdüsen ist σ = 0, dort wirkt allein α.
-- **Begründung:** Eine erste Fassung verwendete nur den pauschalen Faktor α. In der Simulation (US-110) führte sie bei Varianten mit geringem Anteil (Airbag RL, Head Unit Premium, Kombi analog) zu häufigen Fehlteilen und ≈ 13–19 % Bandstillstand, obwohl die Kartenzahlen „richtig“ dimensioniert waren. Der Grund ist die relative Streuung des Variantenbedarfs. Sie ist bei kleinen Anteilen hoch und deckt sich nicht durch einen pauschalen Zuschlag. Mit dem streuungsbasierten Sicherheitsbestand sinkt der Stillstand im Probelauf (5 Replikationen) auf 0,3–1,8 %.
-- **Linienregale** sind auf die Sollkartenzahl ausgelegt, beim Airbag LL also auf 13 Plätze, auch wenn der Basisfall nur 10 Karten führt.
+- **Begründung:** Eine erste Fassung verwendete nur den pauschalen Faktor α. In der Simulation (US-110) führte sie bei Varianten mit geringem Anteil (Airbag RL, Head Unit Premium, Kombi analog) zu häufigen Fehlteilen und ≈ 13–19 % Bandstillstand, obwohl die Kartenzahlen „richtig“ dimensioniert waren. Der Grund ist die relative Streuung des Variantenbedarfs. Sie ist bei kleinen Anteilen hoch und deckt sich nicht durch einen pauschalen Zuschlag. Mit streuungsbasiertem Sicherheitsbestand und Anbruchbehälter ist der Sollfall in der Simulation (10 Replikationen à 24 h) in 9 von 10 Läufen fehlteilfrei; der Reststillstand von ≈ 3 min/Tag stammt aus Taktüberschreitungen (Abschnitt 10).
+- **Linienregale** sind auf die Sollkartenzahl ausgelegt, beim Airbag LL also auf 14 Plätze, auch wenn der Basisfall nur 10 Karten führt.
 
-- **Beispiel Airbag LL (p = 0,9):** α · D = 6,75 > z · σ = 2,33 · 2,12 = 4,94, also K = ⌈(45 + 6,75) / 4⌉ = 13.
-- **Beispiel Head Unit Premium (p = 0,2):** z · σ = 2,33 · 2,83 = 6,59 > α · D = 1,5, also K = ⌈(10 + 6,59) / 4⌉ = 5. Mit α allein wären es 3.
+- **Beispiel Airbag LL (p = 0,9):** α · D = 6,75 > z · σ = 2,33 · 2,12 = 4,94, also K = ⌈(45 + 6,75) / 4⌉ + 1 = 14.
+- **Beispiel Head Unit Premium (p = 0,2):** z · σ = 2,33 · 2,83 = 6,59 > α · D = 1,5, also K = ⌈(10 + 6,59) / 4⌉ + 1 = 6. Mit α allein und ohne Anbruchbehälter wären es 3.
 - **Hinweis zur Wiederbeschaffungszeit:** Bei festem Fahrplan liegt die WBZ zwischen einem und zwei Zyklen (30–60 min), im Mittel bei ≈ 45 min. 60 min ist die konservative Obergrenze.
 
 ### 6.2 Routenzug
@@ -155,9 +156,9 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉) mit T_WBZ = 2 �
   - Umschlag an der Linie: je Umlauf ≈ 20,5 Voll- und 20,5 Leer-KLT à 10 s ≈ 410 s.
   - **Umschlag am Supermarkt-Bahnhof:** Der Fahrer lädt das Leergut ab und das vorkommissionierte Vollgut auf, ohne Wechselanhänger. Das sind weitere ≈ 410 s (**Annahme**).
   - Ergebnis: T_Umlauf ≈ 100 s + 180 s + 410 s + 410 s ≈ 1 100 s ≈ 18,3 min.
-  - Der Fahrer ist damit zu ≈ 61 % des 30-min-Zyklus gebunden. Die Kommissionierung übernimmt eine eigene Rolle im Supermarkt.
+  - Der Fahrer ist damit zu ≈ 61 % des 30-min-Zyklus gebunden. Diese Werte gelten bei voller Taktleistung (50 Einheiten/h). Im Basisfall mit S-1 (≈ 44 Einheiten/h) sinken Umlaufzeit und Bindung auf ≈ 16,7 min bzw. ≈ 56 % (Abschnitt 10). Die Kommissionierung übernimmt eine eigene Rolle im Supermarkt.
 - **Planungshebel für die Vorführung:** Ein kürzerer Zyklus von 20 min senkt die Wiederbeschaffungszeit.
-  - Beim Airbag LL sinkt die Kartenzahl auf ⌈45 · 0,667 · 1,15 / 4⌉ = 9, der Bestand am Band also deutlich.
+  - Beim Airbag LL sinkt die Kartenzahl auf ⌈45 · 0,667 · 1,15 / 4⌉ + 1 = 10, der Bestand am Band also deutlich.
   - Im Gegenzug steigt die zeitliche Bindung des Fahrers auf ≈ 69 %: 100 s + 180 s + 2 · 27,3 KLT · 10 s ≈ 826 s je 20-min-Umlauf.
   - Damit ist der Zielkonflikt zwischen Bestand am Verbauort und Fördermitteleinsatz quantifizierbar.
 - **Limitation:** Schleppkurven des 10 m langen Zugs in den 90°-Ecken bei 3 m Wegbreite werden nicht betrachtet (Annahme A-02). In der Praxis werden Kurven häufig auf 3,5–4,5 m aufgeweitet (Erfahrungswert).
@@ -213,7 +214,7 @@ Die Kommissionierkraft ist schwach ausgelastet. In der Praxis kommissioniert der
 
 | Nr. | Schwachstelle                                                           | Erwartete Wirkung                    | Lösungsweg in der Mission                                    |
 | --- | ----------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------ |
-| S-1 | Airbag LL mit 10 statt 13 Kanban-Karten                                 | **regelmäßige** Fehlteile an ST-040  | Kartenzahl neu dimensionieren oder Routenzugzyklus verkürzen |
+| S-1 | Airbag LL mit 10 statt 14 Kanban-Karten                                 | **regelmäßige** Fehlteile an ST-040  | Kartenzahl neu dimensionieren oder Routenzugzyklus verkürzen |
 | S-2 | entfällt                                                                | –                                    | –                                                            |
 | S-3 | Ein gemeinsamer Fahrweg für Stapler und Routenzug am Supermarkt (ab M2) | Wartezeiten, in der Heatmap sichtbar | Einbahnführung oder Trennung der Verkehrsarten               |
 
@@ -221,7 +222,8 @@ Die Kommissionierkraft ist schwach ausgelastet. In der Praxis kommissioniert der
 
 - Bei 45 Stk/h werden innerhalb einer Wiederbeschaffungszeit von 60 min ≈ 11,25 KLT leer. Mit 10 Karten fehlen bei voller Taktleistung ≈ 5 Teile je Stunde (≈ 2,5 je 30-min-Zyklus); der Bandstillstand liegt bei ≈ 6–7 min/h. Das ist die Nachrechnung des `logistik-reviewer`.
 - Der Regelkreis schafft ≈ 40 Airbags LL je Stunde, das entspricht ≈ 44,4 Einheiten/h. Ab M2 liegt die störungsbedingte Grenze bei ≈ 46,0 Einheiten/h (Abschnitt 4). S-1 bleibt damit der dominierende Engpass.
-- Die Wirkung wird in US-115 mit Replikationen bestätigt.
+- 44,4 Einheiten/h ist eine **obere Schranke**: Der Regelkreis liefert höchstens K/2 = 5 KLT je 30-min-Zyklus, also 40 Airbags LL je Stunde. Taktüberschreitungen und andere Regelkreise kosten zusätzlich Zeit. Der `sim-validator` misst 44,11 [43,78; 44,44] Einheiten/h, eine Fehlmenge von 5,20 [5,09; 5,30] Stück/h und einen Fehlteilstillstand von 6,95 [6,57; 7,34] min/h (10 Replikationen, Prüflauf 4).
+- Die Kennzahl **Fehlteilereignisse** zählt Stillstandsepisoden (≈ 1,8 je Stunde), nicht fehlende Stück.
 
 **Zu S-2:** Die ursprüngliche Schwachstelle „ungünstige Haltestellenfolge“ entfällt. Bei festem Fahrplan verschiebt die Haltestellenfolge nur den Zeitpunkt im Zyklus. Die Wiederbeschaffungszeit von einem Halt zum nächsten Halt an derselben Haltestelle bleibt gleich. Die Wirkung wäre deshalb zu schwach für eine Vorführung (Hinweis des `logistik-reviewer`).
 
@@ -250,3 +252,21 @@ Alle Wirkungen sind **Erwartungen** aus der Planungsrechnung. Sie werden nach de
 | Supermarkt-Nachschub                             | unbegrenzt (Annahme A-10)                                                                      | Bestellpunktverfahren aus Lager                                   |
 | Wareneingang, Schichtmodell, Personal, Störungen | –                                                                                              | vollständig                                                       |
 | Leergutsammelplatz                               | ohne Anbindung                                                                                 | nach Tagesmenge, getrennt nach KLT und GLT dimensioniert (US-210) |
+
+## 10 Simulationsergebnisse v0 (M1)
+
+Gerechnet wurden 10 Replikationen à 24 h nach 3 h Einschwingphase. Es gibt weder Schichtmodell noch Pausen, die Werte gelten also je Stunde Betriebszeit. Seed 2026, Replikation r.
+
+| Kennzahl                             | Sollfall (Airbag LL 14 Karten)  | Basisfall mit S-1 (10 Karten)   | Planungsrechnung         |
+| ------------------------------------ | ------------------------------- | ------------------------------- | ------------------------ |
+| Ausbringung                          | 49,83–49,92 Einheiten/h         | 43,6–44,8 Einheiten/h           | 50 bzw. ≈ 44,4 bei S-1   |
+| Fehlteilereignisse je Tag            | 0 (9 von 10 Läufen), 2 (1 Lauf) | 42–48, ausschließlich Airbag LL | regelmäßig bei S-1       |
+| Bandstillstand durch Fehlteile       | 0–1,7 min/Tag                   | 147–181 min/Tag                 | ≈ 6–7 min/h bei S-1      |
+| Stillstand durch Taktüberschreitung  | 2,7–3,7 min/Tag                 | 2,5–3,3 min/Tag                 | ≈ 0,2–0,3 %              |
+| Umlaufzeit Routenzug                 | 18,3 min                        | 16,7 min                        | 18,3 min (Abschnitt 6.2) |
+| Fahrerbindung (Auslastung Routenzug) | 61 %                            | 56 %                            | 61 %                     |
+| Ladefaktor bei Abfahrt               | 0,57                            | 0,50                            | 0,57                     |
+
+Die Formalprüfung mit Konfidenzintervallen übernimmt der `sim-validator` (`docs/validierung.md`).
+
+**Einordnung der Schwachstelle S-1:** Sie zeigt die Wirkung **ohne Gegensteuerung**. Im Werk würden ≈ 45 Fehlteile pro Tag Sonderfahrten, eine Eskalation und eine Kartenanpassung auslösen. Die Fehlteilereignisse sind deshalb auch ein Maß für den Bedarf an Sonderfahrten (Hinweis des `logistik-reviewer`).

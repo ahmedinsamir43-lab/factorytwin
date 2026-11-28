@@ -18,7 +18,7 @@ Status: **Entwurf zur Abstimmung** · Stand: 2026-11-27
 
 | Kategorie | Aufwand | Umfang bei 12 h/Woche |
 | --------- | ------- | --------------------- |
-| Must      | ≈ 112 h | ≈ 9,5 Wochen          |
+| Must      | ≈ 117 h | ≈ 10 Wochen           |
 | Should    | ≈ 23 h  | ≈ 2 Wochen zusätzlich |
 | Could     | ≈ 3 h   | nicht eingeplant      |
 
@@ -41,20 +41,14 @@ Should-Stories werden in der Reihenfolge ihres Rangs umgesetzt, sobald die Kalib
 | ----------- | ------- | -------------- |
 | M1          | ≈ 58 h  | 1–5            |
 | M2          | ≈ 25 h  | 5–7            |
-| M3          | ≈ 17 h  | 8–9            |
+| M3          | ≈ 22 h  | 7–9            |
 | M4          | ≈ 5 h   | 9              |
 | M5          | ≈ 7 h   | 10             |
 
----|---|
-| Must | ≈ 121 h |
-| Should | ≈ 14 h |
-| Could | ≈ 3 h |
+Durch die fest eingeplante isometrische Ansicht (US-309, Entscheidung des Autors vom 2026-11-28) steigt der Must-Umfang um 5 h auf ≈ 117 h und füllt die 10 Wochen damit nahezu aus.
 
-Die Must-Stories liegen damit an der Obergrenze der Kapazität. Hinzu kommt das Personalmodell (US-211), das in M0 nachträglich als Anforderung aufgenommen wurde. Daraus folgt:
-
-1. Nach M1 werden die Schätzungen anhand der Ist-Aufwände kalibriert.
-2. Should-Stories werden nur umgesetzt, wenn die Kalibrierung Spielraum zeigt. Die mit ✂ markierten Stories entfallen zuerst.
-3. Lässt sich der Must-Umfang nicht halten, wird zuerst US-201 vereinfacht: Lager ohne Dock-Zeitfenster, Anlieferung als konstanter Zustrom.
+- Nach M1 werden die Schätzungen anhand der Ist-Aufwände kalibriert.
+- Lässt sich der Must-Umfang nicht halten, wird zuerst US-201 vereinfacht: Lager ohne Dock-Zeitfenster, Anlieferung als konstanter Zustrom.
 
 ---
 
@@ -98,18 +92,19 @@ Ziel: Eine synchron getaktete Montagelinie mit Supermarkt und einem Routenzug un
 | US-212 | Als P möchte ich FTS als Fördermittel einsetzen, um manuelle und automatisierte Versorgung zu vergleichen.                                                                    | Fahrzeugtyp `agv` ohne Fahrerpflicht; nur auf freigegebenen Wegen; reduzierte Geschwindigkeit                                                                                                                                                                                                                                                                                                                                                                     | Should (Rang 3)    | 2   |
 | US-213 | Als P möchte ich, dass Fahrzeuge bei Deadlocks oder gesperrten Wegen umplanen, um Blockierungen aufzulösen.                                                                   | A* mit Manhattan-Heuristik ohne blockierte Kante; Priorisierung; Protokoll bei fehlendem Ausweichweg                                                                                                                                                                                                                                                                                                                                                              | Should (Rang 2)    | 2   |
 
-## M3 – Dashboard, Szenariovergleich, Heatmap, Von-Nach-Matrix (≈ 17 h Must, 2 h Should)
+## M3 – Dashboard, Szenariovergleich, Heatmap, Von-Nach-Matrix, isometrische Ansicht (≈ 22 h Must, 2 h Should)
 
-| ID     | Story                                                                                                                   | AK                                                                                                                                | Prio            | h   |
-| ------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------- | --- |
-| US-301 | Als P möchte ich ein Kennzahlen-Dashboard, um Verläufe und Ursachen zu analysieren.                                     | ECharts: Bestandsverläufe, gestapelte Zustandsanteile je Ressource, Stillstands-Pareto; Legende, Einheit, Zeitbezug               | Must            | 4   |
-| US-302 | Als P möchte ich mehrere Replikationen mit Einschwingphase ausführen, um belastbare Aussagen zu treffen.                | Worker-Pool; Fortschrittsanzeige; KI je Kennzahl; Einschwingphase parametrierbar                                                  | Must            | 3   |
-| US-303 | Als P möchte ich zwei Varianten gegenüberstellen, um Layout- oder Steuerungsentscheidungen zu begründen.                | Variante duplizieren und ändern; CRN; Differenz absolut und relativ mit gepaartem KI; Kennzeichnung signifikant/nicht signifikant | Must            | 4   |
-| US-304 | Als P möchte ich eine Heatmap der Verkehrsdichte und ein Spaghetti-Diagramm sehen, um Verkehrsschwerpunkte zu erkennen. | Durchfahrten je Kante/Zelle und Stunde; Wartezeiten; Legende; ein- und ausblendbar                                                | Must            | 3   |
-| US-305 | Als P möchte ich eine Von-Nach-Matrix sehen, um Transportbeziehungen zu bewerten.                                       | Matrix in LT und LT·m; konsistent mit dem Buchungsjournal                                                                         | Must            | 2   |
-| US-306 | Als P möchte ich Kennzahlen als CSV exportieren, um sie extern weiterzuverarbeiten.                                     | Trennzeichen und Dezimalformat wählbar; Metadaten (Szenario-Hash, Seed, Replikationen)                                            | Must            | 1   |
-| US-307 | Als P möchte ich die Einschwingphase grafisch bestimmen, um den Auswertungsbeginn zu begründen.                         | Welch-Diagramm über gleitende Mittelwerte mehrerer Replikationen                                                                  | Should (Rang 5) | 1   |
-| US-308 | Als P möchte ich ein Sankey-Diagramm der Mengenströme sehen, um den Materialfluss auf einen Blick zu erfassen.          | Sankey nach Bereichstypen einschließlich Leergut; Summen identisch mit der Von-Nach-Matrix                                        | Should (Rang 6) | 1   |
+| ID     | Story                                                                                                                          | AK                                                                                                                                                                                                                                                                                                                                                 | Prio            | h   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | --- |
+| US-301 | Als P möchte ich ein Kennzahlen-Dashboard, um Verläufe und Ursachen zu analysieren.                                            | ECharts: Bestandsverläufe, gestapelte Zustandsanteile je Ressource, Stillstands-Pareto; Legende, Einheit, Zeitbezug                                                                                                                                                                                                                                | Must            | 4   |
+| US-302 | Als P möchte ich mehrere Replikationen mit Einschwingphase ausführen, um belastbare Aussagen zu treffen.                       | Worker-Pool; Fortschrittsanzeige; KI je Kennzahl; Einschwingphase parametrierbar                                                                                                                                                                                                                                                                   | Must            | 3   |
+| US-303 | Als P möchte ich zwei Varianten gegenüberstellen, um Layout- oder Steuerungsentscheidungen zu begründen.                       | Variante duplizieren und ändern; CRN; Differenz absolut und relativ mit gepaartem KI; Kennzeichnung signifikant/nicht signifikant                                                                                                                                                                                                                  | Must            | 4   |
+| US-304 | Als P möchte ich eine Heatmap der Verkehrsdichte und ein Spaghetti-Diagramm sehen, um Verkehrsschwerpunkte zu erkennen.        | Durchfahrten je Kante/Zelle und Stunde; Wartezeiten; Legende; ein- und ausblendbar                                                                                                                                                                                                                                                                 | Must            | 3   |
+| US-305 | Als P möchte ich eine Von-Nach-Matrix sehen, um Transportbeziehungen zu bewerten.                                              | Matrix in LT und LT·m; konsistent mit dem Buchungsjournal                                                                                                                                                                                                                                                                                          | Must            | 2   |
+| US-306 | Als P möchte ich Kennzahlen als CSV exportieren, um sie extern weiterzuverarbeiten.                                            | Trennzeichen und Dezimalformat wählbar; Metadaten (Szenario-Hash, Seed, Replikationen)                                                                                                                                                                                                                                                             | Must            | 1   |
+| US-307 | Als P möchte ich die Einschwingphase grafisch bestimmen, um den Auswertungsbeginn zu begründen.                                | Welch-Diagramm über gleitende Mittelwerte mehrerer Replikationen                                                                                                                                                                                                                                                                                   | Should (Rang 5) | 1   |
+| US-308 | Als P möchte ich ein Sankey-Diagramm der Mengenströme sehen, um den Materialfluss auf einen Blick zu erfassen.                 | Sankey nach Bereichstypen einschließlich Leergut; Summen identisch mit der Von-Nach-Matrix                                                                                                                                                                                                                                                         | Should (Rang 6) | 1   |
+| US-309 | Als V möchte ich zwischen Draufsicht und isometrischer Ansicht umschalten, um einen räumlichen Eindruck der Halle zu gewinnen. | Umschalter Draufsicht/Isometrie; Projektion gekapselt in `render/projection.ts` (Koordinatentransformation, Daten bleiben 2D); Objekte mit typabhängiger Höhe (Regale, Gestelle, Stationen) als einfache Quader; Fahrzeuge und Zustände wie in der Draufsicht; Editieren bleibt in der Draufsicht, Isometrie ist Ansichtsmodus; ≥ 30 FPS bei 1000x | Must            | 5   |
 
 ## M4 – Gamification, Missionen, Datenimport (≈ 5 h Must, 6 h Should, 3 h Could)
 
@@ -133,7 +128,6 @@ Ziel: Eine synchron getaktete Montagelinie mit Supermarkt und einem Routenzug un
 
 ## Unterhalb der Schnittlinie (Could, nicht eingeplant)
 
-- Isometrische Ansicht (nur andere Projektion in `render/projection.ts`)
 - Bedarfsgesteuerter Routenzug (Abfahrt bei Mindestauftragsmenge)
 - FTS mit Ladezyklen und Ladestationen
 - Strenge EDIFACT-DELFOR-Verarbeitung

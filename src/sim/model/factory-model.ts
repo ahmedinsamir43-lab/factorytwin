@@ -6,6 +6,7 @@ import type { RngStreams, Xoshiro128ss } from '../core/rng';
 import { Simulator } from '../core/simulator';
 import { StateTimer, StatsRegistry, Tally, TimeWeighted } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
+import { TrafficControl, type DeadlockRecord } from '../routing/traffic';
 import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
 import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
 import {
@@ -141,6 +142,9 @@ export interface RunResult {
   readonly missingPartEvents: Readonly<Record<string, number>>;
   readonly stockMean: Readonly<Record<string, number>>;
   readonly edgePasses: Readonly<Record<string, number>>;
+  /** Abgeschlossene Wartezeit vor belegten Kanten im Auswertungszeitraum, s je Kante (US-204). */
+  readonly edgeWaitS: Readonly<Record<string, number>>;
+  readonly deadlocks: readonly DeadlockRecord[];
   readonly conservation: readonly ConservationRecord[];
 }
 
@@ -209,6 +213,9 @@ export class FactoryModel {
     { trigger: 'onEmpty' | 'onFirstPick'; route: number; stopAp: string; smKey: string | undefined }
   >();
   private readonly logistics: Intralogistics;
+  private readonly traffic: TrafficControl;
+  /** Fortsetzung eines Fahrzeugs nach Zuteilung eines Wegsegments, je Fahrzeug-ID. */
+  private readonly resumeAfterGrant = new Map<string, () => void>();
   private smShortages = 0;
   private readonly stockStats = new Map<string, TimeWeighted>();
   private readonly missingEvents = new Map<string, number>();
@@ -229,18 +236,36 @@ export class FactoryModel {
       this.handle(ev.payload);
     });
     this.graph = buildWayGraph(scenario);
+    this.traffic = new TrafficControl(
+      this.graph,
+      new Map(scenario.layout.ways.map((w) => [w.id, w.capacityVehicles])),
+      () => this.sim.now,
+      (agent) => {
+        this.sim.schedule(0, { k: 'trafficGrant', agent });
+      },
+    );
     this.evalStart = scenario.experiment.warmUpS;
     this.endTime = scenario.experiment.warmUpS + scenario.experiment.runLengthS;
     this.warmUpDone = this.evalStart === 0;
     this.buildSlots();
     scenario.lines.forEach((l, i) => this.lines.push(this.buildLine(l, i)));
     scenario.tuggerRoutes.forEach((r, i) => this.tuggers.push(this.buildTugger(r.id, i)));
+    this.tuggers.forEach((t, i) => {
+      this.traffic.register({ id: t.vehicleId, lengthM: t.type.lengthM });
+      this.resumeAfterGrant.set(t.vehicleId, () => {
+        this.runNextStep(i);
+      });
+    });
     this.logistics = new Intralogistics({
       sim: this.sim,
       scenario,
       graph: this.graph,
       streams,
       stats: this.stats,
+      traffic: this.traffic,
+      registerResume: (agent, resume) => {
+        this.resumeAfterGrant.set(agent, resume);
+      },
       slot: (key) => this.slots.get(key),
       stockChanged: (key) => {
         this.stockChanged(key);
@@ -485,6 +510,9 @@ export class FactoryModel {
       case 'truckArrival':
         this.logistics.onTruckArrival(ev.window);
         break;
+      case 'trafficGrant':
+        this.resumeAfterGrant.get(ev.agent)?.();
+        break;
       case 'warmUpEnd':
         this.onWarmUpEnd();
         break;
@@ -521,6 +549,7 @@ export class FactoryModel {
       t.edgePasses.clear();
     }
     this.logistics.resetForWarmUp();
+    this.traffic.resetStats();
     // Fehlbestände, die in der Einschwingphase begannen und andauern, zählen im Auswertungszeitraum.
     this.smShortages = this.tuggers.reduce((a, t) => a + t.blockedCards.size, 0);
     this.missingEvents.clear();
@@ -839,6 +868,8 @@ export class FactoryModel {
     if (!t) return;
     const step = t.plan.shift();
     t.motion = undefined;
+    // Außerhalb einer Fahrt steht das Fahrzeug am Andienpunkt neben dem Fahrweg (Annahme A-34).
+    if (step?.kind !== 'drive') this.traffic.leave(t.vehicleId);
     if (!step) {
       this.finishTour(ri);
       return;
@@ -859,6 +890,11 @@ export class FactoryModel {
         const a = e ? this.graph.nodes[e.from] : undefined;
         const b = e ? this.graph.nodes[e.to] : undefined;
         if (!e || !a || !b) break;
+        if (!this.traffic.request(t.vehicleId, step.edge)) {
+          t.plan.unshift(step);
+          this.setTugger(t, 'blocked');
+          return;
+        }
         const loaded = t.onBoardFull.length + t.onBoardEmpty > 0;
         const v = Math.min(
           loaded ? t.type.speedLoadedMps : t.type.speedEmptyMps,
@@ -1022,6 +1058,7 @@ export class FactoryModel {
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
     out['supermarket.shortageEvents'] = this.smShortages;
     Object.assign(out, this.logistics.kpis(now, hours));
+    Object.assign(out, this.traffic.kpis());
     this.tuggers.forEach((t, i) => {
       const p = i === 0 ? 'tugger.' : `tugger.${t.routeId}.`;
       const d = t.timer.durations(now);
@@ -1057,6 +1094,8 @@ export class FactoryModel {
     for (const [e, n] of this.logistics.edgePasses) {
       edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
     }
+    const edgeWaitS: Record<string, number> = {};
+    for (const [e, w] of this.traffic.edgeWaits()) edgeWaitS[String(e)] = w.sumS;
     const stockMean: Record<string, number> = {};
     for (const [key, tw] of this.stockStats) stockMean[key] = tw.mean(now);
     const conservation: ConservationRecord[] = [...this.slots].map(([slotKey, s]) => ({
@@ -1075,6 +1114,8 @@ export class FactoryModel {
       missingPartEvents: Object.fromEntries(this.missingEvents),
       stockMean,
       edgePasses,
+      edgeWaitS,
+      deadlocks: [...this.traffic.deadlocks],
       conservation,
     };
   }

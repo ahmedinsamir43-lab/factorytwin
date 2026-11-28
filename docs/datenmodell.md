@@ -216,7 +216,7 @@ interface TrafficWay {
   direction: 'both' | 'forward'; // forward = Einbahn von → nach
   allowedVehicleKinds: VehicleKind[];
   speedLimitMps?: number;
-  capacityVehicles?: number; // je Richtung; Standard: aus Länge abgeleitet
+  capacityVehicles?: number; // je Richtung und Teilsegment; Standard: Belegungslänge (A-34)
 }
 ```
 

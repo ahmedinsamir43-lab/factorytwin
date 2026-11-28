@@ -9,6 +9,8 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-201 bis US-203: Wareneingang mit Toren und LKW-Zeitfenstern, Lager, Staplerpool (FCFS, nächstgelegenes
   freies Fahrzeug, Doppelspiel mit Leergut), Bestellpunktverfahren für GLT-Bereitstellung und Supermarkt-Nachschub;
   Supermarkt mit Bestand und Fehlbestandszählung; Demo-Szenario v1; Referenzszenario v0 für die Validierung.
+- US-204: Segmentreservierung je Richtungskante mit FIFO-Warteschlange, Fahrzeugzustand `blocked`, Wartezeit je
+  Kante und Deadlock-Erkennung über den Wartegraphen mit Protokoll und Kennzahl (A-34).
 
 ### Behoben
 

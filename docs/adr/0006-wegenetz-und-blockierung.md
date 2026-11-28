@@ -24,3 +24,10 @@ Fördermittel sollen auf Verkehrswegen fahren, sich gegenseitig blockieren könn
 
 - Gegenverkehr auf schmalen beidseitigen Wegen kann zu Deadlocks führen. Das Demo-Szenario verwendet Einbahn-Ringe.
 - Fahrdynamik ist vereinfacht (Modellannahme A-02).
+
+## Umsetzung (M2, US-204)
+
+- Modul `src/sim/routing/traffic.ts` (`TrafficControl`), gemeinsam genutzt von Routenzügen und Staplern. Kapazitätsregel und Vereinfachungen: Modellannahme A-34.
+- Die Kapazität wird für gemischte Flotten als Belegungslänge geführt: Σ(Fahrzeuglänge + 1 m) ≤ Kantenlänge. Für eine homogene Flotte entspricht das der Regel ⌊Länge / (Fahrzeuglänge + 1 m)⌋.
+- Ein Deadlock wird beim Beginn jeder Wartephase per Tiefensuche im Wartegraphen erkannt; Kanten des Wartegraphen führen zu allen Belegenden der gewünschten Kante und zu den vorausfahrenden Wartenden. Die Auflösung durch Umplanung folgt mit US-213.
+- Kennzahlen: `traffic.waitEvents`, `traffic.waitTotalMin`, `traffic.waitMeanS`, `traffic.deadlocks`, `traffic.waitingAtEnd`; je Kante `edgeWaitS`, Protokoll `deadlocks` im Laufergebnis.

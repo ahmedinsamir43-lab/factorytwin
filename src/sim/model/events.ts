@@ -8,10 +8,12 @@ export type ModelEvent =
   | { readonly k: 'pickDone'; readonly route: number }
   | { readonly k: 'forkliftTaskDone'; readonly vehicle: number }
   | { readonly k: 'truckArrival'; readonly window: number }
+  | { readonly k: 'trafficGrant'; readonly agent: string }
   | { readonly k: 'warmUpEnd' }
   | { readonly k: 'endOfRun' };
 
-export type VehicleState = 'idle' | 'travelLoaded' | 'travelEmpty' | 'handling';
+/** `blocked`: wartet vor einem belegten Wegsegment (US-204). */
+export type VehicleState = 'idle' | 'travelLoaded' | 'travelEmpty' | 'handling' | 'blocked';
 
 export interface Motion {
   readonly x0: number;
@@ -33,6 +35,8 @@ export function describeEvent(e: ModelEvent): { type: string; entityId: string }
           ? `F${String(e.vehicle)}`
           : 'window' in e
             ? `W${String(e.window)}`
-            : '-';
+            : 'agent' in e
+              ? e.agent
+              : '-';
   return { type: e.k, entityId: entity };
 }

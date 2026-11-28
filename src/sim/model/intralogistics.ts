@@ -6,6 +6,7 @@ import type { RngStreams, Xoshiro128ss } from '../core/rng';
 import type { Simulator } from '../core/simulator';
 import { StateTimer, type StatsRegistry, Tally } from '../core/stats';
 import { RouteTable } from '../routing/shortest-path';
+import type { TrafficControl } from '../routing/traffic';
 import type { ModelEvent, Motion, VehicleState } from './events';
 import { dispatchFull, receiveFull, takeEmpties, type SlotState } from './material';
 
@@ -21,6 +22,10 @@ export interface LogisticsHost {
   readonly graph: WayGraph;
   readonly streams: RngStreams;
   readonly stats: StatsRegistry;
+  /** Gemeinsame Segmentreservierung aller Fahrzeuge (US-204). */
+  readonly traffic: TrafficControl;
+  /** Hinterlegt die Fortsetzung nach Zuteilung eines Wegsegments. */
+  registerResume(agent: string, resume: () => void): void;
   slot(key: string): SlotState | undefined;
   /** Nach jeder Bestandsänderung eines Platzes (Statistik, wartende Stationen, Kommissionierung). */
   stockChanged(key: string): void;
@@ -152,6 +157,12 @@ export class Intralogistics {
         distanceEmptyM: 0,
       });
     });
+    for (const f of this.forklifts) {
+      host.traffic.register({ id: f.id, lengthM: f.type.lengthM });
+      host.registerResume(f.id, () => {
+        this.next(f.index);
+      });
+    }
     this.routes = this.forklifts.length > 0 ? new RouteTable(host.graph, 'forklift') : undefined;
     const containerClass = new Map(s.catalog.containerTypes.map((c) => [c.id, c.class]));
     const partClass = (partNo: string) =>
@@ -392,6 +403,8 @@ export class Intralogistics {
     const order = f.order;
     const step = f.plan.shift();
     f.motion = undefined;
+    // Lastaufnahme und -abgabe erfolgen am Andienpunkt neben dem Fahrweg (Annahme A-34).
+    if (step?.kind !== 'drive') this.host.traffic.leave(f.id);
     if (!step || !order) {
       f.order = undefined;
       this.setState(f, 'idle');
@@ -406,6 +419,11 @@ export class Intralogistics {
         const a = e ? this.host.graph.nodes[e.from] : undefined;
         const b = e ? this.host.graph.nodes[e.to] : undefined;
         if (!e || !a || !b) break;
+        if (!this.host.traffic.request(f.id, step.edge)) {
+          f.plan.unshift(step);
+          this.setState(f, 'blocked');
+          return;
+        }
         const loaded = f.carrying + f.carryingEmpty > 0;
         const v = Math.min(
           loaded ? f.type.speedLoadedMps : f.type.speedEmptyMps,

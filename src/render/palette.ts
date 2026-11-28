@@ -84,6 +84,7 @@ export const tuggerStateStyle: Record<TuggerState, { symbol: string }> = {
   travelLoaded: { symbol: '▶' },
   travelEmpty: { symbol: '▷' },
   handling: { symbol: '⇅' },
+  blocked: { symbol: '■' },
 };
 
 export const TUGGER_BODY = 0x37474f;

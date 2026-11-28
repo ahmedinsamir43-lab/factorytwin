@@ -35,6 +35,18 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-111: Worker-Protokoll und Laufsteuerung (Zeitraffer 1x–1000x, Pause, Einzelschritt, Lauf bis
   Ende) mit Snapshots; testbar ohne Browser über eine injizierte Uhr.
 - Auswertungszeitraum halboffen [Einschwingende, Laufende) (Hinweis V-2).
+- US-106/US-112/US-113: Oberfläche mit PixiJS-Draufsicht (Raster, Maßstab, Zoom/Pan, Objekte verschieben,
+  drehen, löschen, platzieren; Verkehrswege zeichnen und bearbeiten; Undo/Redo), Regelprüfung mit
+  Startsperre, Stationszuständen mit Symbol und Fehlteilzähler, interpoliertem Routenzug, Stillstandsbanner,
+  Kennzahlen mit Einheit, Bezugszeitraum und Definition, Objektliste für die Tastaturbedienung, DE/EN.
+- Kanban-Kartenformel mit Anbruchbehälter und streuungsbasiertem Sicherheitsbestand (A-21);
+  Demo-Szenario nach zwei Logistik-Reviews überarbeitet (7 Stationen, GLT-Bereitstellflächen,
+  JIS-Platzhalter, 73 Sollkarten).
+
+### Behoben
+
+- V-4: veraltetes Taktereignis bei max t_i = Takt; V-5: `supply.cards` wirkungslos; V-8: Karten bei nicht
+  angefahrener Haltestelle verloren; R-1: Andienpunkt auf kollinear überlappenden Wegen.
 
 ## M0 – Architektur und Planung
 

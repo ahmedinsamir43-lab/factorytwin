@@ -132,3 +132,50 @@ Die Trennschärfe der Tests wurde mit 14 gezielt eingebauten Fehlern geprüft. 1
 - **H-5:** Die Referenz-Umlaufzeit rechnet durchgehend mit der beladenen Geschwindigkeit, und das Fahrzeugmodell muss dieselbe Konvention verwenden.
 
 **Gesamturteil:** bestanden mit Einschränkungen (Umlaufzeit erst mit US-110 prüfbar).
+
+## Prüflauf 4 – Fabrikmodell (US-108 bis US-111)
+
+| Merkmal            | Angabe                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| Datum              | 2026-11-28                                                                                             |
+| Geprüfter Code     | Commit `7a2ac68`                                                                                       |
+| Ergebnis des Laufs | nicht bestanden (V-4, V-5, V-8); Korrekturen im Folgecommit                                            |
+| Neue Tests         | `tests/validation/factory-*.test.ts`, `kanban-cards.test.ts`, `tugger-tour.test.ts`, `demo-s1.test.ts` |
+
+| Referenzfall                                              | Erwartet                         | Simuliert (95-%-KI)                                                | Status                              |
+| --------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ | ----------------------------------- |
+| Fließlinie asynchron, Überlast (5 Aufbauten)              | TH = 3600 / max t_i              | exakt (Fehler ≤ 1e-9)                                              | bestanden                           |
+| Asynchron, endlicher Puffer, exponentielle Zeiten         | 40 / 48 / 48,82 /h               | 39,91 [39,73; 40,09] / 47,87 [47,71; 48,03] / 48,95 [48,78; 49,12] | bestanden                           |
+| Synchron, TH = 1 / max(Takt, t_i)                         | 50 / 45 / 40 /h                  | exakt                                                              | bestanden                           |
+| Synchron, Grenzfall max t_i = Takt                        | Stillstand 0                     | Stillstand 100 % (V-4)                                             | nach Korrektur bestanden            |
+| Auswertungsfenster halboffen                              | 500 Abgänge                      | 500                                                                | bestanden                           |
+| Umlaufzeit deterministisch (feste Liefermenge)            | 840 / 946,67 / 840 s             | Fehler ≤ 3,5e-14                                                   | bestanden                           |
+| Umlaufzeit Demo je Umlauf gegen Formel                    | L/v + Halte + Umschlag           | Fehler ≤ 3,3e-14                                                   | bestanden                           |
+| Kanban scharf (16 Fälle, onEmpty/onFirstPick)             | mit K keine, mit K − 1 Fehlteile | wie erwartet                                                       | bestanden                           |
+| Kanban mit α = 0,15, deutlich zu wenig Karten             | 0 bzw. > 0 Fehlteile             | wie erwartet                                                       | bestanden                           |
+| Erhaltung je Platz und Sachnummer, Verbrauch = Stückliste | exakt                            | exakt                                                              | bestanden                           |
+| `supply.cards` bestimmt den Regelkreis                    | Änderung wirkt                   | wirkungslos (V-5)                                                  | nach Korrektur bestanden            |
+| Haltestelle nicht auf der Route                           | Fehler                           | stiller Stillstand (V-8)                                           | nach Korrektur bestanden            |
+| M/M/1 im Fabrikmodell, ρ = 0,8                            | L 4; W 360 s                     | 4,03 [3,92; 4,15]; 363,6 [354,3; 372,8] s                          | bestanden                           |
+| Tandem (Jackson-Netz)                                     | L 5; W 450 s                     | 5,00 [4,89; 5,12]; 450,8 [440,6; 461,0] s                          | bestanden                           |
+| Little's Law Linie (Demo)                                 | 0                                | −0,0006 [−0,0024; 0,0011]                                          | bestanden                           |
+| Reproduzierbarkeit, Kausalität                            | identisch, 0 Verstöße            | erfüllt                                                            | bestanden                           |
+| S-1: Ausbringung / Fehlmenge / Fehlteilstillstand         | ≤ 44,4 /h; ≈ 5 Stk/h; 6–7 min/h  | 44,11 [43,78; 44,44]; 5,20 [5,09; 5,30]; 6,95 [6,57; 7,34]         | bestätigt (44,4 ist obere Schranke) |
+| S-1 mit Sollkarten, gepaart (CRN)                         | Stillstand deutlich niedriger    | Δ −6,59 [−7,09; −6,09] min/h, Δ TH +5,48 [5,05; 5,90] /h           | bestanden                           |
+
+Die Trennschärfe der Tests wurde mit 12 gezielt eingebauten Fehlern geprüft; alle 12 wurden erkannt.
+
+### Befunde und Korrekturen
+
+- **V-4 (behoben):** Ein veraltetes Taktereignis bei max t_i = Takt zählte jeden Takt als Stillstand. Korrektur: Taktereignisse vor dem aktuellen Fälligkeitszeitpunkt werden ignoriert.
+- **V-5 (behoben):** `supply.cards` wurde ignoriert. Jetzt bestimmt die Kartenzahl den Regelkreis: Karten, die über den Anfangsbestand hinausgehen, liegen zu Beginn in der Kommissionierung. Ein Anfangsbestand über der Kartenzahl wird abgewiesen.
+- **V-8 (behoben):** Lag die Haltestelle eines Regelkreises nicht auf der Route, gingen Karten verloren. Jetzt meldet das die Schemaprüfung, zusätzlich bricht der Modellaufbau mit Fehler ab.
+- **V-7 (teilweise behoben):** Ein Fehlteil, das in der Einschwingphase beginnt, zählt jetzt im Auswertungszeitraum. Offen ist der Grenzfall K = 1 mit `onEmpty`, wenn die Menge je Einheit die Füllmenge nicht teilt. Er ist durch die Mindestzahl von 2 Karten im Demo ausgeschlossen und im Pull Request dokumentiert.
+- **V-6, V-11, V-12 (Dokumentation):**
+  - Die Kartenformel enthält jetzt den Anbruchbehälter.
+  - 44,4 Einheiten/h ist als obere Schranke gekennzeichnet; „Fehlteilereignisse“ zählt Episoden.
+  - Die Umlaufzeit gilt nur bei voller Taktleistung.
+- **V-3, V-10 (Testanlage):** Im Test korrigiert. V-10 betraf wie V-1 mehrere gleichzeitige 95-%-KI.
+- **V-9 (offen):** Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen sind nicht ausgegeben; Little für Puffer und Supermarkt bleibt deshalb ungeprüft.
+
+**Gesamturteil nach Korrektur:** Die Regressionstests zu V-4, V-5 und V-8 bestehen. Die Bestätigung durch einen erneuten Prüflauf steht aus (Prüflauf 5).

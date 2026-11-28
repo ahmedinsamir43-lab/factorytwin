@@ -22,7 +22,7 @@ import {
   vehicleUtilization,
   type PauseKind,
 } from './breakdown';
-import { JisSupply } from './jis';
+import { JisSupply, type JisPosition } from './jis';
 import { ShiftController, type Staffing } from './shifts';
 import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
 import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
@@ -98,9 +98,6 @@ interface StationRt {
   jisEmergencyPending: boolean;
   /** Fehlteile im laufenden Takt (bleiben nach Anlieferung für die Ursachenanzeige erhalten). */
   cycleMissing: string[];
-  /** Bei Vertauschung zurückgelegtes Teil für die Folgeeinheit und die dadurch verwaiste Position. */
-  jisSpare: string | undefined;
-  jisOrphan: string | undefined;
 }
 
 interface LineRt {
@@ -608,8 +605,6 @@ export class FactoryModel {
         jisNeed,
         jisOverride: false,
         jisEmergencyPending: false,
-        jisSpare: undefined,
-        jisOrphan: undefined,
         cycleMissing: [],
       };
       holder.st = rt;
@@ -876,7 +871,7 @@ export class FactoryModel {
     for (const l of this.lines) {
       for (const st of l.stations) {
         if (st.jis && st.jisEmergencyPending) {
-          st.jis.sequenceErrors++;
+          st.jis.wrongParts++;
           st.jis.emergencyDeliveries++;
         }
         if (
@@ -928,7 +923,7 @@ export class FactoryModel {
     line.sequence.push(u);
     for (const st of line.stations) {
       const pn = st.jisNeed.get(u.variantId);
-      if (pn && st.jis) st.jis.callOff(pn);
+      if (pn && st.jis) st.jis.callOff(pn, u.id);
     }
     return line.sequence.shift() ?? u;
   }
@@ -936,7 +931,7 @@ export class FactoryModel {
   /** Perlenkette zu Laufbeginn füllen; die zugehörigen Gestelle stehen bereit bzw. sind unterwegs. */
   private seedSequences(): void {
     this.lines.forEach((line) => {
-      const supplies = new Map<JisSupply, string[]>();
+      const supplies = new Map<JisSupply, JisPosition[]>();
       for (const st of line.stations) if (st.jis) supplies.set(st.jis, []);
       if (supplies.size === 0 || line.spec.release.kind !== 'takt') return;
       const lead = Math.max(...[...supplies.keys()].map((j) => j.policy.callOffLeadTimeS));
@@ -946,7 +941,7 @@ export class FactoryModel {
         line.sequence.push(u);
         for (const st of line.stations) {
           const pn = st.jisNeed.get(u.variantId);
-          if (pn && st.jis) supplies.get(st.jis)?.push(pn);
+          if (pn && st.jis) supplies.get(st.jis)?.push({ unitId: u.id, partNo: pn });
         }
       }
       for (const [jis, parts] of supplies) jis.seed(parts, line.spec.taktTimeS);
@@ -958,23 +953,16 @@ export class FactoryModel {
    * (fehlende Sequenzposition); passt die Variante nicht (Vertauschung), wird die Position entnommen
    * und eine Notversorgung ausgelöst. Liefert `true`, wenn die Bearbeitung beginnen kann.
    */
-  private takeJis(st: StationRt): boolean {
-    const need = st.unit ? st.jisNeed.get(st.unit.variantId) : undefined;
+  private takeJis(st: StationRt): number | undefined {
+    const unit = st.unit;
+    const need = unit ? st.jisNeed.get(unit.variantId) : undefined;
     const jis = st.jis;
-    if (!need || !jis) return true;
+    if (!unit || !need || !jis) return 0;
     if (st.jisOverride) {
       st.jisOverride = false;
-      return true;
+      return 0;
     }
-    if (st.jisEmergencyPending) return false;
-    if (st.jisSpare === need) {
-      // Zurückgelegtes Teil aus der Vertauschung verwenden; die verwaiste Position geht zurück.
-      st.jisSpare = undefined;
-      if (st.jisOrphan !== undefined && jis.peek() === st.jisOrphan) jis.take();
-      st.jisOrphan = undefined;
-      return true;
-    }
-    const next = jis.peek();
+    if (st.jisEmergencyPending) return undefined;
     const enterMissing = () => {
       if (st.state !== 'missingPart') {
         this.missingEvents.set(need, (this.missingEvents.get(need) ?? 0) + 1);
@@ -985,18 +973,15 @@ export class FactoryModel {
       st.missingInCycle = true;
       this.setStation(st, 'missingPart');
     };
-    if (next === undefined) {
+    const r = jis.take(unit.id, need);
+    if (r.kind === 'ok') return r.extraS;
+    if (r.kind === 'missingPosition') {
       if (st.state !== 'missingPart') jis.missingPositionEvents++;
       enterMissing();
-      return false;
+      return undefined;
     }
-    jis.take();
-    if (next === need) return true;
-    jis.sequenceErrors++;
-    jis.emergencyDeliveries++;
+    // Falschteil: Notversorgung mit dem richtigen Teil (A-47).
     st.jisEmergencyPending = true;
-    st.jisSpare = next;
-    st.jisOrphan = need;
     enterMissing();
     const ref = this.stationRef(st);
     if (ref) {
@@ -1006,7 +991,7 @@ export class FactoryModel {
         station: ref.station,
       });
     }
-    return false;
+    return undefined;
   }
 
   private stationRef(st: StationRt): { line: number; station: number } | undefined {
@@ -1070,11 +1055,13 @@ export class FactoryModel {
       this.setStation(st, 'missingPart');
       return;
     }
-    if (!this.takeJis(st)) return;
+    const jisExtraS = this.takeJis(st);
+    if (jisExtraS === undefined) return;
     for (const r of reqs) this.withdraw(r.slot, r.qty);
     st.missingParts = [];
     this.setStation(st, 'working');
-    st.bd.task(Math.max(0, sample(st.processTime, st.rng)), {
+    // Sequenzkorrektur am JIS-Gestell verlängert die Bearbeitung (A-47).
+    st.bd.task(Math.max(0, sample(st.processTime, st.rng)) + jisExtraS, {
       k: 'processEnd',
       line: li,
       station: si,
@@ -1707,7 +1694,11 @@ export class FactoryModel {
       const th = hours > 0 ? l.finished / hours : 0;
       const w = l.leadTime.mean;
       const L = l.wip.mean(now);
-      const running = l.stoppedSince !== undefined ? now - l.stoppedSince : 0;
+      // Laufender Stillstand ohne eine gerade andauernde Pause (A-08)
+      const running =
+        l.stoppedSince !== undefined
+          ? Math.max(0, (l.ctl.held ? l.pausedAt : now) - l.stoppedSince)
+          : 0;
       out[`${p}throughputPerH`] = th;
       out[`${p}finishedUnits`] = l.finished;
       out[`${p}leadTimeMeanMin`] = w / 60;
@@ -1715,16 +1706,24 @@ export class FactoryModel {
       // Little: L = λ·W mit λ = Ausbringung je s und W in s
       out[`${p}littleDeviation`] =
         L > 0 && Number.isFinite(w) ? (L - (th / 3600) * w) / L : Number.NaN;
-      const evalS = this.evalDuration();
+      // Bezug Betriebszeit der Linie (ohne Pausen und schichtfreie Zeit); ohne Kalender = Auswertungszeit
+      const lt = l.lineTimer.durations(now);
+      const operatingS = (lt.get('running') ?? 0) + (lt.get('stopped') ?? 0);
       out[`${p}stopMissingPartMin`] = l.stops.missingPart.seconds / 60;
       out[`${p}stopOverrunMin`] = l.stops.overrun.seconds / 60;
       out[`${p}stopFailureMin`] = l.stops.failure.seconds / 60;
+      out[`${p}stopStaffingMin`] = l.stops.staffing.seconds / 60;
       out[`${p}stopOngoingMin`] = running / 60;
       const stopped =
-        l.stops.missingPart.seconds + l.stops.overrun.seconds + l.stops.failure.seconds + running;
-      out[`${p}stopShare`] = evalS > 0 ? stopped / evalS : 0;
+        l.stops.missingPart.seconds +
+        l.stops.overrun.seconds +
+        l.stops.failure.seconds +
+        l.stops.staffing.seconds +
+        running;
+      out[`${p}stopShare`] = operatingS > 0 ? Math.min(1, stopped / operatingS) : 0;
       out[`${p}stopsMissingPart`] = l.stops.missingPart.count;
       out[`${p}stopsFailure`] = l.stops.failure.count;
+      out[`${p}stopsStaffing`] = l.stops.staffing.count;
     });
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
     out['supermarket.shortageEvents'] = this.smShortages;
@@ -1735,6 +1734,9 @@ export class FactoryModel {
       const p = i === 0 ? 'jis.' : `jis.${String(i)}.`;
       out[`${p}racksDelivered`] = j.racksDelivered;
       out[`${p}sequenceErrors`] = j.sequenceErrors;
+      out[`${p}corrections`] = j.corrections;
+      out[`${p}wrongParts`] = j.wrongParts;
+      out[`${p}racksAtLine`] = j.racksAtLine;
       out[`${p}missingPositionEvents`] = j.missingPositionEvents;
       out[`${p}emergencyDeliveries`] = j.emergencyDeliveries;
       out[`${p}positionsAtLine`] = j.positionsAtLine;

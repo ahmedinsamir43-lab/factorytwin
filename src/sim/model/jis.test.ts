@@ -30,49 +30,89 @@ function supply(over: Partial<JisPolicy> = {}) {
   return { sim, j, arrivals };
 }
 
+// Sachnummern als einzelne ASCII-Buchstaben
+const pos = (parts: string, base = 0) =>
+  parts.split('').map((partNo, i) => ({ unitId: base + i, partNo }));
+
 describe('JisSupply – Sequenzgestelle (US-208)', () => {
   it('füllt Gestelle in Abrufreihenfolge und versendet volle Gestelle nach der Transferzeit', () => {
     const { sim, j, arrivals } = supply();
-    for (const p of ['A', 'B', 'A', 'B']) j.callOff(p);
+    ['A', 'B', 'A', 'B'].forEach((p, u) => {
+      j.callOff(p, u);
+    });
     expect(j.inTransit.size).toBe(1);
     sim.run(99);
     expect(arrivals).toEqual([]);
     sim.run(100);
     expect(arrivals).toEqual([0]);
-    expect(j.inTransit.get(0)?.positions).toEqual(['A', 'B', 'A']);
+    expect(j.inTransit.get(0)?.positions).toEqual(pos('ABA'));
   });
 
   it('Verbau nach Sequenznummer: ein früher eintreffendes späteres Gestell wird nicht angebrochen', () => {
     const { j } = supply();
-    for (const p of ['A', 'A', 'A', 'B', 'B', 'B']) j.callOff(p);
+    ['A', 'A', 'A', 'B', 'B', 'B'].forEach((p, u) => {
+      j.callOff(p, u);
+    });
     j.delivered(1);
-    expect(j.peek()).toBeUndefined(); // Gestell 0 fehlt: fehlende Sequenzposition
+    expect(j.take(0, 'A')).toEqual({ kind: 'missingPosition' });
     j.delivered(0);
-    expect(j.peek()).toBe('A');
-    for (let i = 0; i < 3; i++) j.take();
-    expect(j.peek()).toBe('B');
+    for (let u = 0; u < 3; u++) expect(j.take(u, 'A')).toEqual({ kind: 'ok', extraS: 0 });
+    expect(j.peek()).toEqual({ unitId: 3, partNo: 'B' });
     expect(j.emptyRacks).toBe(1);
     expect(j.positionsAtLine).toBe(3);
   });
 
+  it('Gestelle treffen in Abrufreihenfolge ein (FIFO), auch bei kürzerer Transferzeit', () => {
+    const { sim, j, arrivals } = supply({
+      supplierTransitS: { kind: 'uniform', min: 0, max: 1000 },
+    });
+    for (let u = 0; u < 30; u++) {
+      sim.run(u * 10);
+      j.callOff('A', u);
+    }
+    sim.run(5000);
+    expect(arrivals).toEqual([...arrivals].sort((a, b) => a - b));
+    expect(arrivals).toHaveLength(10);
+  });
+
   it('Anfangszustand: zwei Gestelle am Verbauort, die übrigen treffen gestaffelt ein', () => {
     const { sim, j, arrivals } = supply();
-    j.seed(['A', 'A', 'A', 'B', 'B', 'B', 'A', 'B', 'A', 'B', 'A', 'B', 'A'], 72);
+    j.seed(pos('AAABBBABABABA'), 72);
     expect(j.atLine.map((r) => r.id)).toEqual([0, 1]);
     expect([...j.inTransit.keys()]).toEqual([2, 3]);
     sim.run(3 * 72);
     expect(arrivals).toEqual([2, 3]);
-    // die angebrochene 13. Position wartet auf weitere Abrufe
-    j.callOff('B');
-    j.callOff('A');
+    j.callOff('B', 13);
+    j.callOff('A', 14);
     expect(j.inTransit.size).toBe(3);
   });
 
-  it('Vertauschung: bei Wahrscheinlichkeit 1 tauschen benachbarte Positionen', () => {
-    const { j } = supply({ swapProbability: 1, slotsPerCarrier: 2 });
-    j.callOff('A');
-    j.callOff('B');
-    expect(j.inTransit.get(0)?.positions).toEqual(['B', 'A']);
+  it('Vertauschung: Sequenzkorrektur am Verbauort, Rücklage für die Folgeeinheit, kein Fehlteil', () => {
+    const { j } = supply({
+      swapProbability: 1,
+      slotsPerCarrier: 2,
+      correctionS: { kind: 'const', value: 60 },
+    });
+    j.callOff('A', 0);
+    j.callOff('B', 1);
+    expect(j.inTransit.get(0)?.positions).toEqual([
+      { unitId: 1, partNo: 'B' },
+      { unitId: 0, partNo: 'A' },
+    ]);
+    j.delivered(0);
+    expect(j.take(0, 'A')).toEqual({ kind: 'ok', extraS: 60 });
+    expect(j.spares).toEqual([{ unitId: 1, partNo: 'B' }]);
+    expect(j.take(1, 'B')).toEqual({ kind: 'ok', extraS: 0 });
+    expect(j.sequenceErrors).toBe(1);
+    expect(j.wrongParts).toBe(0);
+  });
+
+  it('Falschteil: Position der Einheit mit falscher Variante löst Notversorgung aus', () => {
+    const { j } = supply({ wrongPartProbability: 1, slotsPerCarrier: 1 });
+    j.callOff('A', 0);
+    j.delivered(0);
+    expect(j.take(0, 'A')).toEqual({ kind: 'wrongPart' });
+    expect(j.emergencyDeliveries).toBe(1);
   });
 });
 
@@ -104,16 +144,17 @@ describe('JIS im Fabrikmodell (US-208)', () => {
     expect(r.kpis['jis.positionsAtLine'] ?? 99).toBeLessThanOrEqual(80);
   });
 
-  it('häufige Vertauschungen: je Vertauschung ein Fehlteil mit Notversorgung', () => {
+  it('häufige Vertauschungen: Sequenzkorrektur ohne Fehlteil; Falschteile mit Notversorgung', () => {
     const s = structuredClone(demo);
     jisOf(s).swapProbability = 0.02;
+    jisOf(s).wrongPartProbability = 0.002;
     const r = run(s);
-    const errors = r.kpis['jis.sequenceErrors'] ?? 0;
-    expect(errors).toBeGreaterThan(5);
-    expect(r.kpis['jis.emergencyDeliveries']).toBe(errors);
+    expect(r.kpis['jis.corrections'] ?? 0).toBeGreaterThan(5);
+    const wrong = r.kpis['jis.wrongParts'] ?? 0;
+    expect(r.kpis['jis.emergencyDeliveries']).toBe(wrong);
     const missing = jisOf(s).partNos.reduce((a, pn) => a + (r.missingPartEvents[pn] ?? 0), 0);
-    // Fehlteile = Vertauschungen + fehlende Sequenzpositionen (keine Folgefehler)
-    expect(missing).toBe(errors + (r.kpis['jis.missingPositionEvents'] ?? 0));
+    // Fehlteile nur aus Falschteilen und fehlenden Sequenzpositionen, nicht aus Vertauschungen
+    expect(missing).toBe(wrong + (r.kpis['jis.missingPositionEvents'] ?? 0));
   });
 
   it('zu knapper Abrufvorlauf: fehlende Sequenzpositionen und Bandstillstand', () => {

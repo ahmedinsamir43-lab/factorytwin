@@ -2148,6 +2148,13 @@
         "min": 600,
         "mode": 1200,
         "max": 2400
+      },
+      "wrongPartProbability": 0.0001,
+      "correctionS": {
+        "kind": "triangular",
+        "min": 30,
+        "mode": 60,
+        "max": 120
       }
     }
   ],

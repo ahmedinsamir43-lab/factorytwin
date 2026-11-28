@@ -250,7 +250,11 @@ export const jisPolicySchema = z.object({
   supplierTransitS: distSchema,
   /** Wahrscheinlichkeit je Position, mit der Nachbarposition vertauscht zu sein. */
   swapProbability: z.number().min(0).max(1),
-  /** Notversorgung bei Fehlteil durch Vertauschung bis zum Eintreffen des richtigen Teils. */
+  /** Wahrscheinlichkeit je Position für ein Falschteil (falsche Variante); Standard 0. */
+  wrongPartProbability: z.number().min(0).max(1).optional(),
+  /** Zeitzuschlag für die Sequenzkorrektur am Verbauort; Standard Dreieck(30; 60; 120) s. */
+  correctionS: distSchema.optional(),
+  /** Notversorgung bei Falschteil bis zum Eintreffen des richtigen Teils. */
   emergencyS: distSchema,
 });
 

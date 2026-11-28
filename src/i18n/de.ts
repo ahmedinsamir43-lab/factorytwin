@@ -65,7 +65,29 @@ export const de = {
   'kpi.missingPartEvents.def':
     'Anzahl der Fälle, in denen eine Sachnummer fehlte und eine Station deshalb nicht beginnen konnte. Fehlen bei einem Stillstand zwei Sachnummern, zählt er doppelt. Der Zähler an der Station im Layout zählt dagegen Stillstandsepisoden.',
   'kpi.tugger.utilization': 'Auslastung Routenzug',
-  'kpi.tugger.utilization.def': 'Anteil der Zeit mit Fahrt, Halt sowie Be- und Entladen.',
+  'kpi.tugger.utilization.def':
+    'Anteil der Zeit mit Fahrt, Halt sowie Be- und Entladen, einschließlich Warten vor belegten Wegen und Störung.',
+  'kpi.stopFailureMin': 'davon Störung',
+  'kpi.stopFailureMin.def':
+    'Stillstandsdauer, deren Ursache ein Ausfall einer Station war (MTBF/MTTR, Betriebszeitbasis).',
+  'kpi.forklift.utilization': 'Auslastung Stapler',
+  'kpi.forklift.utilization.def':
+    'Mittlerer Anteil der Zeit, in der ein Stapler einen Auftrag bearbeitet (Fahrt, Lastwechsel, Warten, Störung).',
+  'kpi.forklift.lineLeadTimeMeanMin': 'Nachschubzeit Linie',
+  'kpi.forklift.lineLeadTimeMeanMin.def':
+    'Mittlere Zeit von der Auslösung eines GLT-Nachschubs an die Linie bis zur Bereitstellung.',
+  'kpi.inbound.dwellMeanMin': 'LKW-Standzeit',
+  'kpi.inbound.dwellMeanMin.def':
+    'Mittlere Zeit vom Andocken bis zur Freigabe des Tors, einschließlich Torzuschlag und Entladung.',
+  'kpi.storage.fillMean': 'Lagerfüllgrad',
+  'kpi.storage.fillMean.def':
+    'Zeitgewichteter Anteil belegter Lagerplätze (LE) an der Lagerkapazität.',
+  'kpi.traffic.waitTotalMin': 'Wartezeit im Wegenetz',
+  'kpi.traffic.waitTotalMin.def':
+    'Summe der Wartezeiten aller Fahrzeuge vor belegten Wegsegmenten im Auswertungszeitraum.',
+  'kpi.traffic.deadlocks': 'Deadlocks',
+  'kpi.traffic.deadlocks.def':
+    'Anzahl erkannter Verklemmungen: Fahrzeuge warten zyklisch aufeinander (Wartegraph).',
   'kpi.tugger.tourTimeMeanMin': 'Umlaufzeit Routenzug',
   'kpi.tugger.tourTimeMeanMin.def':
     'Mittlere Dauer eines Umlaufs vom Beladen im Supermarkt bis zum Abladen des Leerguts.',
@@ -97,6 +119,7 @@ export const de = {
   'run.day': 'Tag',
   'run.stopBanner.missing': 'Band steht – Fehlteil an {station}: {parts}',
   'run.stopBanner.overrun': 'Band steht – Taktüberschreitung an {station}',
+  'run.stopBanner.failure': 'Band steht – Störung an {station}',
   'panel.period': 'Auswertung: {from} bis {to} ({h} h)',
   'panel.validation': 'Validierung',
   'panel.objects': 'Objekte im Layout',
@@ -132,6 +155,7 @@ export const de = {
   'rule.unreachableAccessPoint':
     'Andienpunkt {b} von {a} ist nicht an einen Verkehrsweg angebunden.',
   'legend.blocked': 'blockiert',
+  'legend.down': 'Störung',
   'legend.starved': 'wartet auf Material bzw. Einheit',
   'legend.rackLow': 'Bestand < 25 %',
   'legend.violation': 'gestrichelt mit ⚠: Regelverstoß',

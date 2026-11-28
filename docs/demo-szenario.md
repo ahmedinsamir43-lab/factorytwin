@@ -269,25 +269,27 @@ Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen 
 | Stapler               | 6 Fahrzeuge, 2,0 / 1,7 m/s, Lastaufnahme und -abgabe je 20 s, 1 LE je Fahrt; Pool mit Vorrang Linie vor Supermarkt vor Wareneingang, innerhalb der Klasse FCFS, an das nächstgelegene freie Fahrzeug (A-32); Segmentreservierung auf dem Ring (A-34)                                              | Annahme                                   |
 | GLT-Bereitstellung    | Bestellpunktverfahren mit Q = 1; s = 1, wenn die Reichweite je GLT ≥ 15 min ist, sonst s = 2 (Querträger LL, Klimagerät, Instrumententafel LL). Doppelspiel: Leergut zum Leergutplatz `EMP-1`                                                                                                     | Annahme (Hinweis des `logistik-reviewer`) |
 | Supermarkt            | Bestand je Sachnummer; Nachschub (s, Q) aus dem Lager mit s = ⌈0,5 h Bedarf⌉ + 2 KLT; Q = 24 KLT (Bedarf ≥ 6 KLT/h), 12 KLT (übrige 6147) bzw. 8 KLT (3147)                                                                                                                                       | Annahme                                   |
+| Störungen (US-205)    | alle Stationen MTBF 4 h / MTTR 3 min, Routenzug und Stapler 40 h / 30 min, jeweils exponentiell und in Betriebszeit (A-07, A-40)                                                                                                                                                                  | Annahme                                   |
+| Abruf (A-31)          | Abruf nach Verbrauch: je LKW die Auslagerungen seit dem letzten Abruf je Sachnummer, aufgerundet auf volle LE                                                                                                                                                                                     | Annahme                                   |
 | Kabelsatz             | weiterhin JIS-Platzhalter, unbegrenzt bis US-208                                                                                                                                                                                                                                                  | Annahme                                   |
 
-**Probelauf** (4 Replikationen à 24 h nach 3 h Einschwingphase; Spannweite über die Replikationen):
+**Probelauf** (4 Replikationen à 24 h nach 3 h Einschwingphase, mit Störungen; Spannweite über die Replikationen):
 
-| Kennzahl                                         | Sollfall                | Basisfall S-1               |
-| ------------------------------------------------ | ----------------------- | --------------------------- |
-| Ausbringung                                      | 49,88–49,92 Einheiten/h | 43,8–44,4 Einheiten/h       |
-| GLT-Fehlteile                                    | 0                       | 0 (Fehlteile nur Airbag LL) |
-| Staplerauslastung (6 Stapler)                    | 71–72 %                 | 66–67 %                     |
-| Transportaufträge                                | ≈ 65 /h                 | ≈ 61 /h                     |
-| Nachschubzeit an die Linie, Mittel / Maximum     | 2,5–2,6 / 4,1–5,1 min   | 2,5 / 4,2–4,5 min           |
-| LKW je Tag / Wartezeit am Tor / Standzeit        | 24 / 0 min / 45–46 min  | 24 / 0 min / 45–46 min      |
-| Lagerfüllgrad, Mittel / Maximum                  | 74 % / 79–80 %          | 89–92 % / 100 %             |
-| LE in der WE-Zone, Maximum                       | 7–15                    | 16–27                       |
-| Fehlbestände im Supermarkt                       | 0                       | 0                           |
-| Wartezeit vor belegten Segmenten, Mittel / Summe | 1,8 s / 2–3 min je Tag  | 1,8 s / 2–3 min je Tag      |
-| Deadlocks                                        | 0                       | 0                           |
+| Kennzahl                                       | Sollfall               | Basisfall S-1               |
+| ---------------------------------------------- | ---------------------- | --------------------------- |
+| Ausbringung                                    | 46,3–47,5 Einheiten/h  | 41,5–43,2 Einheiten/h       |
+| Bandstillstand gesamt / davon Störung          | 5,0–7,5 % / 69–96 min  | 13,7–17,0 % / 64–86 min     |
+| Fehlteile außer Airbag LL                      | 0                      | 1 (GLT nach Staplerausfall) |
+| Staplerauslastung (6 Stapler)                  | 67–71 %                | 61–64 %                     |
+| Transportaufträge                              | ≈ 60–63 /h             | ≈ 54–57 /h                  |
+| Nachschubzeit an die Linie, Mittel / Maximum   | 2,6–2,8 / 4,5–24 min   | 2,5–2,7 / 4,2–62 min        |
+| LKW je Tag / Wartezeit am Tor / Standzeit      | 24 / 0 min / 43–46 min | 24 / 0 min / 39–41 min      |
+| Lagerfüllgrad, Mittel / Maximum                | 73 % / 78–79 %         | 74–75 % / 79–80 %           |
+| Fehlbestände im Supermarkt                     | 0                      | 0                           |
+| Wartezeit vor belegten Segmenten, Summe je Tag | 3–79 min               | 3–8 min                     |
+| Deadlocks                                      | 0                      | 0                           |
 
-Die Staplerauslastung liegt im Bereich von 65–85 %, den der `logistik-reviewer` für einen Pool mit Torspitzen erwartet; mit 5 Staplern lag sie im Sollfall bei ≈ 86 %. Im Basisfall S-1 läuft das Lager voll: Die Anlieferung folgt dem Plan von 50 Einheiten/h und nicht dem Verbrauch (A-31). Einlagerungen warten dann auf freie Plätze, und die LE stauen sich in der WE-Zone. Die formale Prüfung übernimmt der `sim-validator`.
+Mit Störungen liegt die Ausbringung im Sollfall bei 46–47,5 Einheiten/h und damit an der in Abschnitt 4 erwarteten störungsbedingten Grenze von ≈ 46,0 Einheiten/h. Die Staplerauslastung liegt im Bereich von 65–85 %, den der `logistik-reviewer` für einen Pool mit Torspitzen erwartet; mit 5 Staplern lag sie ohne Störungen bereits bei ≈ 86 %. Der Abruf nach Verbrauch hält den Lagerfüllgrad auch im Basisfall S-1 stabil. Fällt ein Stapler auf dem Ring aus, bleibt er mit seiner Last stehen und blockiert das Segment bis zum Ende der Reparatur (A-40). Das erklärt die Ausreißer bei der Nachschubzeit und der Wartezeit im Wegenetz; die Umplanung folgt mit US-213. Die formale Prüfung übernimmt der `sim-validator`.
 
 ## 10 Simulationsergebnisse v0 (M1)
 

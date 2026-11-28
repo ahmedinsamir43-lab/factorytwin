@@ -172,26 +172,28 @@ export function Inspector() {
       <section className="panel small" aria-labelledby="legend-h">
         <h2 id="legend-h">{t('panel.legend')}</h2>
         <ul className="legend">
-          {(['working', 'done', 'missingPart', 'blocked', 'starved', 'empty'] as const).map((k) => {
-            const s = stationStateStyle[k];
-            const label =
-              k === 'starved'
-                ? 'legend.starved'
-                : k === 'blocked'
-                  ? 'legend.blocked'
-                  : (`legend.${k}` as const);
-            return (
-              <li key={k}>
-                <span
-                  className="sw"
-                  style={{ background: hex(s.color), color: hex(s.symbolColor) }}
-                >
-                  {s.symbol}
-                </span>{' '}
-                {t(label)}
-              </li>
-            );
-          })}
+          {(['working', 'done', 'missingPart', 'down', 'blocked', 'starved', 'empty'] as const).map(
+            (k) => {
+              const s = stationStateStyle[k];
+              const label =
+                k === 'starved'
+                  ? 'legend.starved'
+                  : k === 'blocked'
+                    ? 'legend.blocked'
+                    : (`legend.${k}` as const);
+              return (
+                <li key={k}>
+                  <span
+                    className="sw"
+                    style={{ background: hex(s.color), color: hex(s.symbolColor) }}
+                  >
+                    {s.symbol}
+                  </span>{' '}
+                  {t(label)}
+                </li>
+              );
+            },
+          )}
           <li>{t('legend.tugger')}</li>
           <li>
             {t('legend.rack')} · {t('legend.rackLow')}

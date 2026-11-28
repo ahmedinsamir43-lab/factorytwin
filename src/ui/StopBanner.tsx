@@ -16,10 +16,12 @@ export function StopBanner() {
             .map((p) => `${p} ${parts?.find((x) => x.partNo === p)?.description ?? ''}`.trim())
             .join(', '),
         })
-      : t('run.stopBanner.overrun', { station: info.station });
+      : info.cause === 'failure'
+        ? t('run.stopBanner.failure', { station: info.station })
+        : t('run.stopBanner.overrun', { station: info.station });
   return (
     <p className={`stop-banner ${info.cause}`} role="status">
-      {info.cause === 'missingPart' ? '!' : '⏱'} {text}
+      {info.cause === 'missingPart' ? '!' : info.cause === 'failure' ? '✕' : '⏱'} {text}
     </p>
   );
 }

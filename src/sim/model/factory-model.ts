@@ -1235,7 +1235,10 @@ export class FactoryModel {
           l.stoppedSince === undefined
             ? []
             : l.stations
-                .filter((st) => st.state === 'working' || st.state === 'missingPart')
+                .filter(
+                  (st) =>
+                    st.state === 'working' || st.state === 'missingPart' || st.state === 'down',
+                )
                 .map((st) => ({ station: st.id, state: st.state, parts: [...st.missingParts] })),
       })),
       vehicles: [

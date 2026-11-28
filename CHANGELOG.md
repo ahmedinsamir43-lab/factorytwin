@@ -12,6 +12,10 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-204: Segmentreservierung je Richtungskante mit FIFO-Warteschlange, Fahrzeugzustand `blocked`, Wartezeit je
   Kante und Deadlock-Erkennung über den Wartegraphen mit Protokoll und Kennzahl (A-34).
 
+- US-205: Störungen nach MTBF/MTTR in Betriebszeit für Stationen, Routenzug und Stapler mit preempt-resume;
+  Zustand `down`, Bandstillstandsursache „Störung“, Hinweis und Legende in der Oberfläche (A-07, A-40).
+- Abruf nach Verbrauch für die LKW-Anlieferung (`inbound.callOff`, A-31).
+
 ### Geändert
 
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone
@@ -19,6 +23,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   Vorrang der Linienversorgung in der Staplerdisposition (A-32); sechster Stapler; Leergutplatz 50 LT.
   Schema additiv: `dock.unloadTimePerUnitS`, `dock.forkliftsPerDoor`, `dock.truckOverheadS`,
   `control.forkliftDispatch`.
+- Befunde `sim-validator` Prüflauf 6: Torfreigabe nach der letzten Entladung (V-10), Teillieferungen mit
+  Rückstandsauftrag (V-11), Kanban-Karten vor dem ersten Takt (V-12, ändert die v0-Hashes), Bestellpunkt löst bei
+  Unterschreiten aus (V-13), Leergut im Stapler-Snapshot (V-14), eindeutige IDs (V-15).
 
 ### Behoben
 

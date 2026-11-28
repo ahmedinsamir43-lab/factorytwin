@@ -66,7 +66,29 @@ export const en: Record<MessageKey, string> = {
   'kpi.missingPartEvents.def':
     'Number of cases in which a part number was missing and a station could therefore not start. If two part numbers are missing in one stoppage, it counts twice. The counter at the station in the layout counts stoppage episodes instead.',
   'kpi.tugger.utilization': 'Tugger train utilisation',
-  'kpi.tugger.utilization.def': 'Share of time spent driving, stopping, loading and unloading.',
+  'kpi.tugger.utilization.def':
+    'Share of time spent driving, stopping, loading and unloading, including waiting at occupied ways and breakdowns.',
+  'kpi.stopFailureMin': 'of which breakdown',
+  'kpi.stopFailureMin.def':
+    'Stoppage caused by a station breakdown (MTBF/MTTR, based on operating time).',
+  'kpi.forklift.utilization': 'Forklift utilisation',
+  'kpi.forklift.utilization.def':
+    'Mean share of time a forklift is working on an order (driving, load handling, waiting, breakdown).',
+  'kpi.forklift.lineLeadTimeMeanMin': 'Line replenishment time',
+  'kpi.forklift.lineLeadTimeMeanMin.def':
+    'Mean time from triggering a large load carrier (GLT) replenishment for the line until it is staged.',
+  'kpi.inbound.dwellMeanMin': 'Truck dwell time',
+  'kpi.inbound.dwellMeanMin.def':
+    'Mean time from docking until the door is released, including door overhead and unloading.',
+  'kpi.storage.fillMean': 'Storage fill level',
+  'kpi.storage.fillMean.def':
+    'Time-weighted share of occupied storage locations (load units) in storage capacity.',
+  'kpi.traffic.waitTotalMin': 'Waiting time in the way network',
+  'kpi.traffic.waitTotalMin.def':
+    'Total waiting time of all vehicles in front of occupied way segments in the evaluation period.',
+  'kpi.traffic.deadlocks': 'Deadlocks',
+  'kpi.traffic.deadlocks.def':
+    'Number of detected deadlocks: vehicles waiting for each other in a cycle (wait-for graph).',
   'kpi.tugger.tourTimeMeanMin': 'Tugger train tour time',
   'kpi.tugger.tourTimeMeanMin.def':
     'Mean duration of a tour from loading at the supermarket to unloading empties.',
@@ -98,6 +120,7 @@ export const en: Record<MessageKey, string> = {
   'run.day': 'Day',
   'run.stopBanner.missing': 'Line stopped – missing part at {station}: {parts}',
   'run.stopBanner.overrun': 'Line stopped – takt overrun at {station}',
+  'run.stopBanner.failure': 'Line stopped – breakdown at {station}',
   'panel.period': 'Evaluation: {from} to {to} ({h} h)',
   'panel.validation': 'Validation',
   'panel.objects': 'Objects in layout',
@@ -131,6 +154,7 @@ export const en: Record<MessageKey, string> = {
   'rule.outsideHall': '{a} lies outside the hall.',
   'rule.unreachableAccessPoint': 'Access point {b} of {a} is not connected to a traffic way.',
   'legend.blocked': 'blocked',
+  'legend.down': 'breakdown',
   'legend.starved': 'waiting for material or unit',
   'legend.rackLow': 'stock < 25 %',
   'legend.violation': 'dashed with ⚠: rule violation',

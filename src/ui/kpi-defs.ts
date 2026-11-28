@@ -17,11 +17,18 @@ export const KPI_DEFS: readonly KpiDef[] = [
   { key: 'stopShare', unit: '%', format: 'pct', digits: 1 },
   { key: 'stopMissingPartMin', unit: 'unit.min', format: 'num', digits: 0 },
   { key: 'stopOverrunMin', unit: 'unit.min', format: 'num', digits: 0 },
+  { key: 'stopFailureMin', unit: 'unit.min', format: 'num', digits: 0 },
   { key: 'missingPartEvents', unit: '', format: 'num', digits: 0 },
   { key: 'tugger.utilization', unit: '%', format: 'pct', digits: 1 },
   { key: 'tugger.tourTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
   { key: 'tugger.loadFactorMean', unit: '%', format: 'pct', digits: 1 },
   { key: 'tugger.distanceKm', unit: 'unit.km', format: 'num', digits: 2 },
+  { key: 'forklift.utilization', unit: '%', format: 'pct', digits: 1 },
+  { key: 'forklift.lineLeadTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
+  { key: 'inbound.dwellMeanMin', unit: 'unit.min', format: 'num', digits: 0 },
+  { key: 'storage.fillMean', unit: '%', format: 'pct', digits: 0 },
+  { key: 'traffic.waitTotalMin', unit: 'unit.min', format: 'num', digits: 1 },
+  { key: 'traffic.deadlocks', unit: '', format: 'num', digits: 0 },
 ];
 
 /** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */

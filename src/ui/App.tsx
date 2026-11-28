@@ -10,6 +10,7 @@ import { CanvasView } from './CanvasView';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
 import { RunControls } from './RunControls';
+import { StopBanner } from './StopBanner';
 import { Toolbar } from './Toolbar';
 import { useT } from './useT';
 
@@ -24,21 +25,28 @@ function storage(): Storage | undefined {
 function loadDemo(): void {
   const r = validateScenario(demoJson);
   if (r.ok) useScenarioStore.getState().load(r.scenario);
+  useUiStore.getState().select(undefined);
+}
+
+function isEditable(): boolean {
+  return useRunStore.getState().status === 'idle';
 }
 
 export function App() {
   const t = useT();
   const locale = useUiStore((s) => s.locale);
+  const restored = useUiStore((s) => s.restoredNotice);
   const scenario = useScenarioStore((s) => s.scenario);
   const revision = useScenarioStore((s) => s.revision);
-  const status = useRunStore((s) => s.status);
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadError, setLoadError] = useState<string>();
 
   useEffect(() => {
-    const restored = restoreAutosave(storage());
-    if (restored.kind === 'restored') useScenarioStore.getState().load(restored.scenario);
-    else loadDemo();
+    const r = restoreAutosave(storage());
+    if (r.kind === 'restored') {
+      useScenarioStore.getState().load(r.scenario);
+      useUiStore.getState().setRestoredNotice(true);
+    } else loadDemo();
   }, []);
 
   useEffect(() => {
@@ -46,11 +54,27 @@ export function App() {
   }, [scenario, revision]);
 
   useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement
+      )
+        return;
       const sel = useUiStore.getState().selection;
       const st = useScenarioStore.getState();
       const ctrl = e.ctrlKey || e.metaKey;
+      if (e.key === 'Escape') {
+        useUiStore.getState().select(undefined);
+        useUiStore.getState().setTool('select');
+        return;
+      }
+      if (!isEditable()) return;
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) st.redo();
@@ -58,22 +82,21 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         st.redo();
+      } else if (ctrl || e.altKey) {
+        return; // z. B. Strg+R (Neuladen) nicht abfangen
       } else if (sel && (e.key === 'Delete' || e.key === 'Backspace')) {
-        st.deleteObject(sel);
-        if (!st.scenario?.layout.objects.some((o) => o.id === sel))
-          useUiStore.getState().select(undefined);
-      } else if (sel && e.key.toLowerCase() === 'r') {
-        st.rotateObject(sel);
-      } else if (e.key === 'Escape') {
+        if (sel.kind === 'way') st.deleteWay(sel.id);
+        else st.deleteObject(sel.id);
         useUiStore.getState().select(undefined);
-        useUiStore.getState().setTool('select');
-      } else if (sel && e.key.startsWith('Arrow')) {
+      } else if (sel?.kind === 'object' && e.key.toLowerCase() === 'r') {
+        st.rotateObject(sel.id);
+      } else if (sel?.kind === 'object' && e.key.startsWith('Arrow')) {
         e.preventDefault();
-        const o = st.scenario?.layout.objects.find((x) => x.id === sel);
+        const o = st.scenario?.layout.objects.find((x) => x.id === sel.id);
         if (!o) return;
         const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
         const dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-        st.moveObject(sel, o.rect.x + dx, o.rect.y + dy);
+        st.moveObject(sel.id, o.rect.x + dx, o.rect.y + dy);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -82,6 +105,13 @@ export function App() {
     };
   }, []);
 
+  const demo = () => {
+    if (useScenarioStore.getState().past.length > 0 && !window.confirm(t('menu.confirmDemo')))
+      return;
+    useRunStore.getState().reset();
+    loadDemo();
+    useUiStore.getState().setRestoredNotice(false);
+  };
   const save = () => {
     if (!scenario) return;
     const blob = new Blob([serializeScenario(scenario)], { type: 'application/json' });
@@ -96,6 +126,7 @@ export function App() {
     if (r.ok) {
       useRunStore.getState().reset();
       useScenarioStore.getState().load(r.scenario);
+      useUiStore.getState().select(undefined);
       setLoadError(undefined);
     } else {
       setLoadError(
@@ -112,14 +143,7 @@ export function App() {
           <p className="subtitle">{t('app.subtitle')}</p>
         </div>
         <div className="header-actions">
-          <button
-            onClick={() => {
-              useRunStore.getState().reset();
-              loadDemo();
-            }}
-          >
-            {t('menu.demo')}
-          </button>
+          <button onClick={demo}>{t('menu.demo')}</button>
           <button onClick={() => fileInput.current?.click()}>{t('menu.open')}</button>
           <input
             ref={fileInput}
@@ -136,7 +160,7 @@ export function App() {
             {t('menu.save')}
           </button>
           <label className="locale">
-            {t('app.language')}
+            <span>{t('app.language')}</span>
             <select
               value={locale}
               onChange={(e) => {
@@ -148,13 +172,29 @@ export function App() {
             </select>
           </label>
         </div>
+        {restored && (
+          <p className="notice" role="status">
+            {t('menu.restored')}{' '}
+            <button className="link" onClick={demo}>
+              {t('menu.restoredReload')}
+            </button>{' '}
+            <button
+              className="link"
+              onClick={() => {
+                useUiStore.getState().setRestoredNotice(false);
+              }}
+            >
+              {t('menu.dismiss')}
+            </button>
+          </p>
+        )}
+        {loadError && <pre className="error">{loadError}</pre>}
       </header>
-      {loadError && <pre className="error banner">{loadError}</pre>}
       <Toolbar />
       <main className="workspace">
         <div className="stage">
           <CanvasView />
-          {status !== 'idle' && <p className="hint">{t('run.editHint')}</p>}
+          <StopBanner />
         </div>
         <aside className="sidebar">
           <KpiPanel />

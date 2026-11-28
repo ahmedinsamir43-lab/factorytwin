@@ -83,3 +83,28 @@ describe('Szenario-Store (Editor)', () => {
     expect(useScenarioStore.getState().past).toHaveLength(0);
   });
 });
+
+describe('Platzieren und Wege bearbeiten (US-106/US-107)', () => {
+  beforeEach(() => {
+    useScenarioStore.getState().load(structuredClone(demo));
+  });
+
+  it.each(['buffer', 'parking', 'emptiesArea', 'lineRack', 'supermarket', 'station'] as const)(
+    'platziert %s schemagültig und rückgängig machbar',
+    (kind) => {
+      const n = useScenarioStore.getState().scenario?.layout.objects.length ?? 0;
+      const id = useScenarioStore.getState().addObject(kind, 2, 44);
+      expect(obj(id ?? '')).toBeDefined();
+      const r = scenarioSchema.safeParse(useScenarioStore.getState().scenario);
+      expect(r.success ? [] : r.error.issues.map((i) => i.message)).toEqual([]);
+      useScenarioStore.getState().undo();
+      expect(useScenarioStore.getState().scenario?.layout.objects).toHaveLength(n);
+    },
+  );
+
+  it('Breite, Richtung und Nutzung eines Wegs sind änderbar', () => {
+    useScenarioStore.getState().updateWay('W-N', { widthM: 4, direction: 'both', usage: 'mixed' });
+    const w = useScenarioStore.getState().scenario?.layout.ways.find((x) => x.id === 'W-N');
+    expect(w).toMatchObject({ widthM: 4, direction: 'both', usage: 'mixed' });
+  });
+});

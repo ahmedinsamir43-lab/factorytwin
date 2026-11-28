@@ -142,8 +142,7 @@ describe('Wegfindung Demo-Szenario: Einbahn-Rundkurs', () => {
 
 /**
  * Routenzug-Umlaufzeit (deterministisch): T = L/v + n · t_Halt + Σ t_Umschlag.
- * Noch nicht prüfbar, weil das Fahrzeugmodell erst mit US-110 entsteht. Hier wird der erwartete
- * Wert nach docs/demo-szenario.md, Abschn. 6.2, aus RouteTable-Länge, Fahrzeugtyp und den
+ * Hier wird der erwartete Wert nach docs/demo-szenario.md, Abschn. 6.2, aus RouteTable-Länge, Fahrzeugtyp und den
  * Bedarfsdaten des Szenarios hergeleitet:
  * - L = 140 m, v = 1,4 m/s (beladen, auf dem gesamten Umlauf) ⇒ 100 s
  * - 6 Halte à 30 s (je Linienregal einer; ST-070 ohne Linienregal) ⇒ 180 s
@@ -153,7 +152,7 @@ describe('Wegfindung Demo-Szenario: Einbahn-Rundkurs', () => {
  *   je 10 s/KLT ⇒ 2 · 2n · 10 s = 12 280/15 s ≈ 818,7 s
  * ⇒ T_Umlauf = 100 + 180 + 818,67 = 3 296/3 s ≈ 1 098,7 s ≈ 18,3 min, Fahrerbindung ≈ 61 %.
  */
-describe('Routenzug-Umlaufzeit (erwarteter Wert, Prüfung ab US-110)', () => {
+describe('Routenzug-Umlaufzeit (erwarteter Wert; Simulation in tugger-tour.test.ts)', () => {
   const vt = demo.catalog.vehicleTypes.find((t) => t.id === 'VT-RZ');
   const cycleS = route?.cycle.kind === 'fixedInterval' ? route.cycle.intervalS : Number.NaN;
   const constant = (d: { kind: string; value?: number } | undefined) =>
@@ -218,11 +217,10 @@ describe('Routenzug-Umlaufzeit (erwarteter Wert, Prüfung ab US-110)', () => {
     expect(tour / cycleS).toBeCloseTo(0.61, 2); // Fahrerbindung ≈ 61 %
   });
 
-  // Erwartung für US-110 (deterministischer Fall, konstante Zeiten, v = 1,4 m/s auf dem gesamten
-  // Umlauf): T_Umlauf = 100 s + 6 · 30 s + 10 s · (n_ab + n_auf)_Linie + 10 s · (n_ab + n_auf)_SM,
-  // im Mittel 3 296/3 s ≈ 1 098,7 s (rel. 1e-9 gegen die simulierte Umlaufzeit bei vorgegebenen
-  // KLT-Mengen je Umlauf; stochastisch: Mittel über ≥ 10 Replikationen im 95-%-KI).
-  it.todo(
-    'simulierte Umlaufzeit = 100 s + 180 s + 10 s/KLT · (Linie + Supermarkt-Bahnhof), Mittel ≈ 1 098,7 s (US-110)',
-  );
+  // Umgesetzt mit US-110 in tests/validation/tugger-tour.test.ts:
+  // (a) deterministischer Fall mit fester Liefermenge je Umlauf (nur Gleichteile, 14 KLT je
+  //     Umlauf): T = 100 s + 180 s + 10 s · 4 · 14 = 840 s, je Umlauf und im Mittel rel. 1e-9;
+  // (b) Demo-Szenario: je Umlauf exakt mit den beobachteten Mengen; Mittel über 10 Replikationen
+  //     gegen die Formel mit dem gemessenen mittleren KLT-Durchsatz im 95-%-KI. Der Wert
+  //     3 296/3 s gilt nur bei 50 Einheiten/h; im Basisfall (S-1) liegt das Mittel bei ≈ 1 003 s.
 });

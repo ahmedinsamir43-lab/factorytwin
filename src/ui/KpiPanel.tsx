@@ -1,50 +1,123 @@
+import { useState } from 'react';
 import type { MessageKey } from '../i18n';
+import { formatSimClock } from '../render/interpolation';
 import { useRunStore } from '../store/run-store';
-import { KPI_DEFS } from './kpi-defs';
-import { useT } from './useT';
+import { useScenarioStore } from '../store/scenario-store';
+import { KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
+import { useNumberFormat, useT } from './useT';
+
+function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
+  const t = useT();
+  const fmt = useNumberFormat();
+  const [open, setOpen] = useState(false);
+  const label = t(`kpi.${def.key}` as MessageKey);
+  const definition = t(`kpi.${def.key}.def` as MessageKey);
+  const shown =
+    value === undefined
+      ? '–'
+      : def.format === 'pct'
+        ? fmt(value * 100, def.digits)
+        : fmt(value, def.digits);
+  const unit = def.unit === '' || def.unit === '%' ? def.unit : t(def.unit);
+  return (
+    <div className="kpi">
+      <dt>
+        {label}
+        <button
+          className="info"
+          aria-expanded={open}
+          aria-label={`${t('panel.showDef')}: ${label}`}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          ⓘ
+        </button>
+      </dt>
+      <dd>
+        {shown} <span className="unit">{unit}</span>
+      </dd>
+      {open && <dd className="def">{definition}</dd>}
+    </div>
+  );
+}
 
 export function KpiPanel() {
   const t = useT();
-  const kpis = useRunStore((s) => s.result?.kpis ?? s.snapshot?.kpis);
-  const inWarmUp = useRunStore((s) => (s.snapshot?.time ?? 0) < s.warmUpS);
-  const missing = useRunStore((s) => s.result?.missingPartEvents);
+  const fmt = useNumberFormat();
+  const result = useRunStore((s) => s.result);
+  const snapshot = useRunStore((s) => s.snapshot);
+  const warmUp = useRunStore((s) => s.warmUpS);
+  const scenario = useScenarioStore((s) => s.scenario);
+  const time = snapshot?.time ?? 0;
+  const inWarmUp = snapshot !== undefined && time < warmUp;
+  const kpis = inWarmUp ? undefined : (result?.kpis ?? snapshot?.kpis);
+  const day = t('run.day');
+  const stationUtil = result
+    ? Object.values(result.stationStates).map((st) => {
+        const total = Object.values(st).reduce((a, b) => a + b, 0);
+        return total > 0 ? (st.working ?? 0) / total : 0;
+      })
+    : [];
+  const partName = (partNo: string) =>
+    scenario?.parts.find((p) => p.partNo === partNo)?.description ?? '';
+  const partStation = (partNo: string) =>
+    scenario?.layout.objects.find(
+      (o) =>
+        (o.type === 'lineRack' || o.type === 'stagingArea') &&
+        o.slots.some((s) => s.partNo === partNo),
+    );
   return (
     <section className="panel" aria-labelledby="kpi-h">
       <h2 id="kpi-h">{t('panel.kpis')}</h2>
-      <p className="muted small">{t('panel.kpiPeriod')}</p>
-      {!kpis ? (
+      {!snapshot ? (
         <p className="muted">{t('panel.noRun')}</p>
+      ) : inWarmUp ? (
+        <p className="badge">{t('run.warmUpProgress', { p: Math.floor((time / warmUp) * 100) })}</p>
       ) : (
-        <dl className={`kpis${inWarmUp ? ' dim' : ''}`}>
-          {KPI_DEFS.map((d) => {
-            const label = t(`kpi.${d.key}` as MessageKey);
-            const def = t(`kpi.${d.key}.def` as MessageKey);
-            const v = kpis[d.key];
-            return (
-              <div key={d.key} className="kpi" title={def}>
-                <dt>
-                  {label}
-                  <span className="info" aria-label={def} role="img">
-                    ⓘ
-                  </span>
-                </dt>
+        <p className="muted small">
+          {t('panel.period', {
+            from: formatSimClock(warmUp, 6, day),
+            to: formatSimClock(time, 6, day),
+            h: fmt((time - warmUp) / 3600, 1),
+          })}
+        </p>
+      )}
+      {kpis && (
+        <>
+          <dl className="kpis">
+            {KPI_DEFS.map((d) => (
+              <KpiTile key={d.key} def={d} value={kpis[d.key]} />
+            ))}
+            {stationUtil.length > 0 && (
+              <div className="kpi">
+                <dt>{t('panel.stationUtil')}</dt>
                 <dd>
-                  {v === undefined ? '–' : d.format(v)} <span className="unit">{d.unit}</span>
+                  {fmt((stationUtil.reduce((a, b) => a + b, 0) / stationUtil.length) * 100, 1)}{' '}
+                  <span className="unit">%</span>
                 </dd>
               </div>
-            );
-          })}
-        </dl>
+            )}
+          </dl>
+          <h3 className="small">{t('panel.validation')}</h3>
+          <dl className="kpis">
+            {VALIDATION_DEFS.map((d) => (
+              <KpiTile key={d.key} def={d} value={kpis[d.key]} />
+            ))}
+          </dl>
+        </>
       )}
-      {missing && Object.keys(missing).length > 0 && (
+      {result && Object.keys(result.missingPartEvents).length > 0 && (
         <table className="small">
-          <caption>{t('kpi.missingPartEvents')} je Sachnummer</caption>
+          <caption>{t('panel.missingTable')}</caption>
           <tbody>
-            {Object.entries(missing)
+            {Object.entries(result.missingPartEvents)
               .sort((a, b) => b[1] - a[1])
               .map(([part, n]) => (
                 <tr key={part}>
                   <th scope="row">{part}</th>
+                  <td>{partName(part)}</td>
+                  <td>{partStation(part)?.id ?? ''}</td>
                   <td>{n}</td>
                 </tr>
               ))}

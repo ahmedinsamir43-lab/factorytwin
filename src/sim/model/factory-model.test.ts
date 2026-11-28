@@ -158,3 +158,25 @@ describe('Weitere Modellpfade', () => {
     expect(r.kpis['tugger.lateDepartures'] ?? 0).toBeGreaterThan(0);
   });
 });
+
+describe('Snapshot: Ursachen eines Bandstillstands', () => {
+  it('nennt wartende Station und fehlende Sachnummer, solange die Linie steht', () => {
+    const m = new FactoryModel(demo, new RngStreams(2026, 0));
+    let found = false;
+    for (let t = demo.experiment.warmUpS; t < m.endTime && !found; t += 30) {
+      m.advance(t);
+      const snap = m.snapshot();
+      const line = snap.lines[0];
+      const waiting = line?.waitingFor.find((w) => w.state === 'missingPart');
+      if (line?.stopped && waiting) {
+        expect(waiting.parts).toContain('81-5001-L');
+        expect(waiting.station).toBe('ST-040');
+        const st = snap.stations.find((s) => s.id === 'ST-040');
+        expect(st?.missingParts).toContain('81-5001-L');
+        expect(st?.missingCount ?? 0).toBeGreaterThan(0);
+        found = true;
+      }
+    }
+    expect(found).toBe(true);
+  });
+});

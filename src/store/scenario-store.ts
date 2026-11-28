@@ -1,7 +1,8 @@
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer';
 import { create } from 'zustand';
-import type { LayoutObject, Scenario } from '../domain/schema/scenario';
+import type { LayoutObject, Scenario, TrafficWay } from '../domain/schema/scenario';
 import { checkLayout, type Violation } from '../domain/layout-rules/collisions';
+import type { PlaceKind } from '../render/scene';
 
 enablePatches();
 
@@ -33,6 +34,9 @@ export interface ScenarioState {
   /** Neuer beidseitiger Fahrweg (3 m) zwischen zwei Punkten auf dem 0,5-m-Raster. */
   addWay(from: { x: number; y: number }, to: { x: number; y: number }): void;
   deleteWay(id: string): void;
+  updateWay(id: string, patch: Partial<Pick<TrafficWay, 'widthM' | 'direction' | 'usage'>>): void;
+  /** Neues Objekt an (x, y) platzieren; liefert die neue ID. */
+  addObject(kind: PlaceKind, x: number, y: number): string | undefined;
 }
 
 function clampRectInto(obj: LayoutObject, widthM: number, depthM: number, x: number, y: number) {
@@ -151,6 +155,122 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
         allowedVehicleKinds: ['tugger', 'forklift', 'agv'],
       });
     });
+  },
+
+  updateWay(id, patch) {
+    get().apply(`Verkehrsweg ändern ${id}`, (d) => {
+      const w = d.layout.ways.find((x) => x.id === id);
+      if (w) Object.assign(w, patch);
+    });
+  },
+
+  addObject(kind, x, y) {
+    const sc = get().scenario;
+    if (!sc) return undefined;
+    const prefix: Record<PlaceKind, string> = {
+      buffer: 'PUF',
+      parking: 'PARK',
+      emptiesArea: 'LG',
+      lineRack: 'LR-N',
+      supermarket: 'SM',
+      station: 'ST',
+    };
+    const taken = new Set([
+      ...sc.layout.objects.map((o) => o.id),
+      ...sc.lines.flatMap((l) => l.stations.map((st) => st.id)),
+    ]);
+    let n = 1;
+    const idOf = (k: number) =>
+      kind === 'station' ? `ST-${String(k * 10).padStart(3, '0')}` : `${prefix[kind]}-${String(k)}`;
+    while (taken.has(idOf(n)) || taken.has(`OBJ-${idOf(n)}`)) n++;
+    const id = idOf(n);
+    const size: Record<PlaceKind, { w: number; h: number }> = {
+      buffer: { w: 3, h: 2 },
+      parking: { w: 4, h: 3 },
+      emptiesArea: { w: 4, h: 4 },
+      lineRack: { w: 4, h: 2 },
+      supermarket: { w: 10, h: 6 },
+      station: { w: 6, h: 4 },
+    };
+    const { w, h } = size[kind];
+    const rect = {
+      x: Math.max(0, Math.min(sc.layout.widthM - w, x)),
+      y: Math.max(0, Math.min(sc.layout.depthM - h, y)),
+      w,
+      h,
+    };
+    const ap = [{ id: `AP-${id}`, local: { x: w / 2, y: 0 }, role: 'both' as const }];
+    const base = { name: id, rect, rotation: 0 as const };
+    get().apply(`Platzieren ${id}`, (d) => {
+      switch (kind) {
+        case 'buffer':
+          d.layout.objects.push({
+            ...base,
+            id,
+            type: 'buffer',
+            capacityUnits: 5,
+            accessPoints: [],
+          });
+          break;
+        case 'parking':
+          d.layout.objects.push({ ...base, id, type: 'parking', accessPoints: ap });
+          break;
+        case 'emptiesArea':
+          d.layout.objects.push({
+            ...base,
+            id,
+            type: 'emptiesArea',
+            capacityLT: 50,
+            accessPoints: ap,
+          });
+          break;
+        case 'supermarket':
+          d.layout.objects.push({
+            ...base,
+            id,
+            name: 'Supermarkt',
+            type: 'supermarket',
+            pickTimePerLtS: { kind: 'const', value: 15 },
+            accessPoints: ap,
+          });
+          break;
+        case 'lineRack': {
+          const stationId = d.lines[0]?.stations[0]?.id;
+          if (!stationId) return;
+          d.layout.objects.push({
+            ...base,
+            id,
+            type: 'lineRack',
+            stationId,
+            slots: [],
+            accessPoints: ap,
+          });
+          break;
+        }
+        case 'station': {
+          // Neue Station am Linienende, Bearbeitungszeit wie die vorhandenen Standardstationen (Annahme).
+          const line = d.lines[0];
+          const template = line?.stations[0];
+          if (!line || !template) return;
+          line.stations.push({
+            id,
+            name: `Neue Station ${id}`,
+            processTimeS: template.processTimeS,
+          });
+          if (line.buffersBetween) line.buffersBetween.push(0);
+          d.layout.objects.push({
+            ...base,
+            id: `OBJ-${id}`,
+            name: id,
+            type: 'station',
+            lineId: line.id,
+            accessPoints: [],
+          });
+          break;
+        }
+      }
+    });
+    return kind === 'station' ? `OBJ-${id}` : id;
   },
 
   deleteWay(id) {

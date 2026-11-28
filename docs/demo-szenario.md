@@ -126,12 +126,12 @@ Alle Bedarfe beziehen sich auf 50 Einheiten je Stunde Betriebszeit.
 | Head Unit Komfort, ST-050          | 25,0         | 4         | 6,25      | 10                      |
 | Head Unit Premium, ST-050          | 10,0         | 4         | 2,50      | 6                       |
 | Luftdüsen-Set, ST-060              | 50,0         | 10        | 5,00      | 7                       |
-| Schraube M6, ST-020                | 300,0        | 500       | 0,60      | 3                       |
-| Schraube M6, ST-030                | 200,0        | 500       | 0,40      | 3                       |
-| Schraube M6, ST-040                | 100,0        | 500       | 0,20      | 3                       |
-| Schraube M6, ST-060                | 200,0        | 500       | 0,40      | 3                       |
+| Schraube M6, ST-020                | 300,0        | 500       | 0,60      | 2                       |
+| Schraube M6, ST-030                | 200,0        | 500       | 0,40      | 2                       |
+| Schraube M6, ST-040                | 100,0        | 500       | 0,20      | 2                       |
+| Schraube M6, ST-060                | 200,0        | 500       | 0,40      | 2                       |
 | Befestigungsclip, ST-010           | 1 000,0      | 1 000     | 1,00      | 3                       |
-| **Summe (13 Regelkreise)**         |              |           | **40,93** | **77 (Basisfall: 73)**  |
+| **Summe (13 Regelkreise)**         |              |           | **40,93** | **73 (Basisfall: 69)**  |
 
 Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ = 2 · 30 min = 1 h (Annahme A-06). Der Summand +1 ist der **Anbruchbehälter**: Beim Auslöser `onEmpty` wird die Karte erst frei, wenn der Behälter leer ist. Dann müssen die übrigen K − 1 Behälter die Wiederbeschaffungszeit überbrücken (Befund des `logistik-reviewer`; ohne diesen Summanden hatten Clips und Luftdüsen bei voller Taktleistung keine Reserve).
 
@@ -156,7 +156,7 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
   - Umschlag an der Linie: je Umlauf ≈ 20,5 Voll- und 20,5 Leer-KLT à 10 s ≈ 410 s.
   - **Umschlag am Supermarkt-Bahnhof:** Der Fahrer lädt das Leergut ab und das vorkommissionierte Vollgut auf, ohne Wechselanhänger. Das sind weitere ≈ 410 s (**Annahme**).
   - Ergebnis: T_Umlauf ≈ 100 s + 180 s + 410 s + 410 s ≈ 1 100 s ≈ 18,3 min.
-  - Der Fahrer ist damit zu ≈ 61 % des 30-min-Zyklus gebunden. Die Kommissionierung übernimmt eine eigene Rolle im Supermarkt.
+  - Der Fahrer ist damit zu ≈ 61 % des 30-min-Zyklus gebunden. Diese Werte gelten bei voller Taktleistung (50 Einheiten/h). Im Basisfall mit S-1 (≈ 44 Einheiten/h) sinken Umlaufzeit und Bindung auf ≈ 16,7 min bzw. ≈ 56 % (Abschnitt 10). Die Kommissionierung übernimmt eine eigene Rolle im Supermarkt.
 - **Planungshebel für die Vorführung:** Ein kürzerer Zyklus von 20 min senkt die Wiederbeschaffungszeit.
   - Beim Airbag LL sinkt die Kartenzahl auf ⌈45 · 0,667 · 1,15 / 4⌉ + 1 = 10, der Bestand am Band also deutlich.
   - Im Gegenzug steigt die zeitliche Bindung des Fahrers auf ≈ 69 %: 100 s + 180 s + 2 · 27,3 KLT · 10 s ≈ 826 s je 20-min-Umlauf.
@@ -222,7 +222,8 @@ Die Kommissionierkraft ist schwach ausgelastet. In der Praxis kommissioniert der
 
 - Bei 45 Stk/h werden innerhalb einer Wiederbeschaffungszeit von 60 min ≈ 11,25 KLT leer. Mit 10 Karten fehlen bei voller Taktleistung ≈ 5 Teile je Stunde (≈ 2,5 je 30-min-Zyklus); der Bandstillstand liegt bei ≈ 6–7 min/h. Das ist die Nachrechnung des `logistik-reviewer`.
 - Der Regelkreis schafft ≈ 40 Airbags LL je Stunde, das entspricht ≈ 44,4 Einheiten/h. Ab M2 liegt die störungsbedingte Grenze bei ≈ 46,0 Einheiten/h (Abschnitt 4). S-1 bleibt damit der dominierende Engpass.
-- Die Wirkung wird in US-115 mit Replikationen bestätigt.
+- 44,4 Einheiten/h ist eine **obere Schranke**: Der Regelkreis liefert höchstens K/2 = 5 KLT je 30-min-Zyklus, also 40 Airbags LL je Stunde. Taktüberschreitungen und andere Regelkreise kosten zusätzlich Zeit. Der `sim-validator` misst 44,11 [43,78; 44,44] Einheiten/h, eine Fehlmenge von 5,20 [5,09; 5,30] Stück/h und einen Fehlteilstillstand von 6,95 [6,57; 7,34] min/h (10 Replikationen, Prüflauf 4).
+- Die Kennzahl **Fehlteilereignisse** zählt Stillstandsepisoden (≈ 1,8 je Stunde), nicht fehlende Stück.
 
 **Zu S-2:** Die ursprüngliche Schwachstelle „ungünstige Haltestellenfolge“ entfällt. Bei festem Fahrplan verschiebt die Haltestellenfolge nur den Zeitpunkt im Zyklus. Die Wiederbeschaffungszeit von einem Halt zum nächsten Halt an derselben Haltestelle bleibt gleich. Die Wirkung wäre deshalb zu schwach für eine Vorführung (Hinweis des `logistik-reviewer`).
 

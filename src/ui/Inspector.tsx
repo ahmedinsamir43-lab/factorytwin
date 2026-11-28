@@ -1,24 +1,43 @@
+import { stationStateStyle } from '../render/palette';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
+import { useEditable } from './editing';
 import { useT } from './useT';
+import { violationTarget, violationText } from './violation-text';
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 export function Inspector() {
   const t = useT();
+  const editable = useEditable();
   const selection = useUiStore((s) => s.selection);
-  const obj = useScenarioStore((s) => s.scenario?.layout.objects.find((o) => o.id === selection));
-  const canDelete = useScenarioStore((s) => (selection ? s.canDelete(selection) : true));
+  const scenario = useScenarioStore((s) => s.scenario);
   const violations = useScenarioStore((s) => s.violations);
+  const obj =
+    selection?.kind === 'object'
+      ? scenario?.layout.objects.find((o) => o.id === selection.id)
+      : undefined;
+  const way =
+    selection?.kind === 'way'
+      ? scenario?.layout.ways.find((w) => w.id === selection.id)
+      : undefined;
+  const canDelete = useScenarioStore((s) => (obj ? s.canDelete(obj.id) : true));
+  const containerClass = (partNo: string) => {
+    const part = scenario?.parts.find((p) => p.partNo === partNo);
+    return (
+      scenario?.catalog.containerTypes.find((c) => c.id === part?.containerTypeId)?.class ?? 'LT'
+    );
+  };
+  const st = useScenarioStore.getState;
   return (
     <>
       <section className="panel" aria-labelledby="sel-h">
         <h2 id="sel-h">{t('panel.selection')}</h2>
-        {!obj ? (
-          <p className="muted">{t('panel.noSelection')}</p>
-        ) : (
+        {obj && (
           <dl className="props">
             <dt>{obj.name}</dt>
             <dd className="muted">
-              {obj.type} · {obj.id}
+              {t(`type.${obj.type}`)} · {obj.id}
             </dd>
             <dt>{t('panel.position')}</dt>
             <dd>
@@ -30,63 +49,154 @@ export function Inspector() {
             </dd>
             {(obj.type === 'lineRack' || obj.type === 'stagingArea') && (
               <dd className="small">
-                {obj.slots.map((s) => `${s.partNo} (${String(s.maxFullLT)} LT)`).join(', ')}
+                {obj.slots
+                  .map((s) => `${s.partNo} (${String(s.maxFullLT)} ${containerClass(s.partNo)})`)
+                  .join(', ')}
               </dd>
             )}
             {!canDelete && <dd className="small muted">{t('panel.cannotDelete')}</dd>}
           </dl>
         )}
+        {way && (
+          <div className="props">
+            <p>
+              <strong>{t('panel.way')}</strong> {way.id}
+            </p>
+            <label>
+              {t('panel.width')}{' '}
+              <input
+                type="number"
+                min={1}
+                max={8}
+                step={1}
+                value={way.widthM}
+                disabled={!editable}
+                onChange={(e) => {
+                  const v = Math.round(Number(e.target.value));
+                  if (v >= 1 && v <= 8) st().updateWay(way.id, { widthM: v });
+                }}
+              />
+            </label>
+            <label>
+              {t('panel.direction')}{' '}
+              <select
+                value={way.direction}
+                disabled={!editable}
+                onChange={(e) => {
+                  st().updateWay(way.id, { direction: e.target.value as typeof way.direction });
+                }}
+              >
+                <option value="both">{t('panel.direction.both')}</option>
+                <option value="forward">{t('panel.direction.forward')}</option>
+              </select>
+            </label>
+            <label>
+              {t('panel.usage')}{' '}
+              <select
+                value={way.usage}
+                disabled={!editable}
+                onChange={(e) => {
+                  st().updateWay(way.id, { usage: e.target.value as typeof way.usage });
+                }}
+              >
+                <option value="vehicle">{t('panel.usage.vehicle')}</option>
+                <option value="mixed">{t('panel.usage.mixed')}</option>
+                <option value="pedestrian">{t('panel.usage.pedestrian')}</option>
+              </select>
+            </label>
+            <button
+              disabled={!editable}
+              onClick={() => {
+                st().deleteWay(way.id);
+                useUiStore.getState().select(undefined);
+              }}
+            >
+              ✕ {t('panel.deleteWay')}
+            </button>
+          </div>
+        )}
+        {!obj && !way && <p className="muted">{t('panel.noSelection')}</p>}
       </section>
       <section className="panel" aria-labelledby="rules-h">
         <h2 id="rules-h">{t('panel.rules')}</h2>
         {violations.length === 0 ? (
           <p className="ok">✓ {t('panel.rulesOk')}</p>
         ) : (
-          <ul className="violations">
+          <ol className="violations">
             {violations.map((v, i) => (
               <li key={`${v.kind}-${String(i)}`}>
                 <button
                   className="link"
                   onClick={() => {
-                    useUiStore.getState().select(v.ids[0]);
+                    useUiStore.getState().select(violationTarget(v, scenario));
                   }}
                 >
-                  ⚠ {v.message}
+                  ⚠ {i + 1}: {violationText(v, scenario, t)}
                 </button>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
+      </section>
+      <section className="panel" aria-labelledby="obj-h">
+        <h2 id="obj-h">{t('panel.objects')}</h2>
+        <ul className="objlist">
+          {scenario?.layout.objects.map((o) => (
+            <li key={o.id}>
+              <button
+                className="link"
+                aria-pressed={selection?.kind === 'object' && selection.id === o.id}
+                onClick={() => {
+                  useUiStore.getState().select({ kind: 'object', id: o.id });
+                }}
+              >
+                {o.name} <span className="muted">· {t(`type.${o.type}`)}</span>
+              </button>
+            </li>
+          ))}
+          {scenario?.layout.ways.map((w) => (
+            <li key={w.id}>
+              <button
+                className="link"
+                aria-pressed={selection?.kind === 'way' && selection.id === w.id}
+                onClick={() => {
+                  useUiStore.getState().select({ kind: 'way', id: w.id });
+                }}
+              >
+                {w.id} <span className="muted">· {t('panel.way')}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
       <section className="panel small" aria-labelledby="legend-h">
         <h2 id="legend-h">{t('panel.legend')}</h2>
         <ul className="legend">
-          <li>
-            <span className="sw" style={{ background: '#2e7d32' }}>
-              ▶
-            </span>{' '}
-            {t('legend.working')}
-          </li>
-          <li>
-            <span className="sw" style={{ background: '#1565c0' }}>
-              ✓
-            </span>{' '}
-            {t('legend.done')}
-          </li>
-          <li>
-            <span className="sw" style={{ background: '#c62828' }}>
-              !
-            </span>{' '}
-            {t('legend.missingPart')}
-          </li>
-          <li>
-            <span className="sw" style={{ background: '#9aa5b1' }}>
-              ○
-            </span>{' '}
-            {t('legend.empty')}
-          </li>
+          {(['working', 'done', 'missingPart', 'blocked', 'starved', 'empty'] as const).map((k) => {
+            const s = stationStateStyle[k];
+            const label =
+              k === 'starved'
+                ? 'legend.starved'
+                : k === 'blocked'
+                  ? 'legend.blocked'
+                  : (`legend.${k}` as const);
+            return (
+              <li key={k}>
+                <span
+                  className="sw"
+                  style={{ background: hex(s.color), color: hex(s.symbolColor) }}
+                >
+                  {s.symbol}
+                </span>{' '}
+                {t(label)}
+              </li>
+            );
+          })}
           <li>{t('legend.tugger')}</li>
-          <li>{t('legend.rack')}</li>
+          <li>
+            {t('legend.rack')} · {t('legend.rackLow')}
+          </li>
+          <li>{t('legend.violation')}</li>
         </ul>
       </section>
     </>

@@ -7,6 +7,7 @@ import type { FromWorker, RunStatus, ToWorker } from '../sim/worker/protocol';
 export interface WorkerLike {
   postMessage(msg: ToWorker): void;
   onmessage: ((ev: MessageEvent<FromWorker>) => void) | null;
+  onerror?: ((ev: ErrorEvent) => void) | null;
   terminate(): void;
 }
 
@@ -17,6 +18,25 @@ const defaultFactory: WorkerFactory = () =>
     type: 'module',
   });
 
+/** Ursache des aktuellen bzw. zuletzt beobachteten Bandstillstands (Befund H4). */
+export interface StopInfo {
+  readonly cause: 'missingPart' | 'overrun';
+  readonly station: string;
+  readonly parts: readonly string[];
+}
+
+/** Mindestanzeigedauer eines Stillstandshinweises in ms Wanduhrzeit. */
+export const STOP_HOLD_MS = 1500;
+
+export function stopInfoOf(snapshot: Snapshot): StopInfo | undefined {
+  const line = snapshot.lines[0];
+  if (!line?.stopped) return undefined;
+  const missing = line.waitingFor.find((w) => w.state === 'missingPart');
+  if (missing) return { cause: 'missingPart', station: missing.station, parts: missing.parts };
+  const working = line.waitingFor[0];
+  return working ? { cause: 'overrun', station: working.station, parts: [] } : undefined;
+}
+
 export interface RunState {
   status: RunStatus | 'idle';
   speed: number;
@@ -26,6 +46,8 @@ export interface RunState {
   snapshotWallMs: number;
   result: RunResult | undefined;
   error: string | undefined;
+  stopInfo: StopInfo | undefined;
+  stopInfoUntil: number;
   endTime: number;
   warmUpS: number;
   start(scenario: Scenario): void;
@@ -58,19 +80,26 @@ export const useRunStore = create<RunState>()((set, get) => {
         set({ status: 'ready', endTime: m.endTime, warmUpS: m.warmUpS, error: undefined });
         break;
       case 'error':
+        worker?.terminate();
+        worker = undefined;
         set({
           status: 'idle',
           error: [m.message, ...(m.issues ?? []).map((i) => `${i.path}: ${i.message}`)].join('\n'),
         });
         break;
-      case 'snapshot':
+      case 'snapshot': {
+        const now = wallClock();
+        const info = stopInfoOf(m.snapshot);
         set({
           snapshot: m.snapshot,
           status: m.status,
           actualSpeed: m.actualSpeed,
-          snapshotWallMs: wallClock(),
+          snapshotWallMs: now,
+          stopInfo: info ?? (now < get().stopInfoUntil ? get().stopInfo : undefined),
+          stopInfoUntil: info ? now + STOP_HOLD_MS : get().stopInfoUntil,
         });
         break;
+      }
       case 'finished':
         set({ result: m.result, status: 'finished' });
         break;
@@ -78,19 +107,30 @@ export const useRunStore = create<RunState>()((set, get) => {
   };
   return {
     status: 'idle',
-    speed: 100,
+    speed: 1000,
     actualSpeed: 0,
     snapshot: undefined,
     snapshotWallMs: 0,
     result: undefined,
     error: undefined,
+    stopInfo: undefined,
+    stopInfoUntil: 0,
     endTime: 0,
     warmUpS: 0,
     start(scenario) {
       worker?.terminate();
       worker = factory();
       worker.onmessage = onMessage;
-      set({ status: 'idle', snapshot: undefined, result: undefined, error: undefined });
+      worker.onerror = (ev) => {
+        set({ status: 'idle', error: `Simulationsfehler: ${ev.message}` });
+      };
+      set({
+        status: 'idle',
+        snapshot: undefined,
+        result: undefined,
+        error: undefined,
+        stopInfo: undefined,
+      });
       send({ type: 'init', scenario });
     },
     play() {
@@ -118,6 +158,7 @@ export const useRunStore = create<RunState>()((set, get) => {
         result: undefined,
         error: undefined,
         actualSpeed: 0,
+        stopInfo: undefined,
       });
     },
   };

@@ -3,28 +3,37 @@ import { FactoryScene } from '../render/scene';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
+import { useEditable } from './editing';
 import { sceneRegistry } from './scene-registry';
+import { useT } from './useT';
 
 /** Bettet die PixiJS-Szene ein und verbindet sie mit den Stores (ADR-0008). */
 export function CanvasView() {
+  const t = useT();
   const host = useRef<HTMLDivElement>(null);
   const scenario = useScenarioStore((s) => s.scenario);
   const violations = useScenarioStore((s) => s.violations);
   const selection = useUiStore((s) => s.selection);
   const tool = useUiStore((s) => s.tool);
+  const editable = useEditable();
 
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     const scene = new FactoryScene(el, {
-      onSelect: (id) => {
-        useUiStore.getState().select(id);
+      onSelect: (sel) => {
+        useUiStore.getState().select(sel);
       },
       onMove: (id, x, y) => {
         useScenarioStore.getState().moveObject(id, x, y);
       },
       onDrawWay: (from, to) => {
         useScenarioStore.getState().addWay(from, to);
+      },
+      onPlace: (kind, x, y) => {
+        const id = useScenarioStore.getState().addObject(kind, x, y);
+        useUiStore.getState().setTool('select');
+        if (id) useUiStore.getState().select({ kind: 'object', id });
       },
     });
     scene.setLiveSource(() => {
@@ -41,6 +50,7 @@ export function CanvasView() {
     void scene.init(dark).then(() => {
       const s = useScenarioStore.getState();
       if (s.scenario) scene.setScenario(s.scenario, s.violations, useUiStore.getState().selection);
+      scene.setTool(useUiStore.getState().tool);
     });
     return () => {
       sceneRegistry.set(undefined);
@@ -56,5 +66,9 @@ export function CanvasView() {
     sceneRegistry.get()?.setTool(tool);
   }, [tool]);
 
-  return <div className="canvas-host" ref={host} />;
+  useEffect(() => {
+    sceneRegistry.get()?.setEditable(editable);
+  }, [editable]);
+
+  return <div className="canvas-host" ref={host} role="img" aria-label={t('aria.canvas')} />;
 }

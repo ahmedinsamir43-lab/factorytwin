@@ -43,11 +43,11 @@ export function positionAt(
 }
 
 /** Simulationszeit als „Tag n, hh:mm“ ab Kalenderbeginn (Montag 06:00, Annahme bis US-206). */
-export function formatSimClock(seconds: number, startHour = 6): string {
+export function formatSimClock(seconds: number, startHour = 6, dayLabel = 'Tag'): string {
   const total = Math.floor(seconds) + startHour * 3600;
   const day = Math.floor(total / 86400) + 1;
   const rem = total % 86400;
   const hh = String(Math.floor(rem / 3600)).padStart(2, '0');
   const mm = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
-  return `Tag ${String(day)}, ${hh}:${mm}`;
+  return `${dayLabel} ${String(day)}, ${hh}:${mm}`;
 }

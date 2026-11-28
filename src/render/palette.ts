@@ -2,8 +2,11 @@ import type { LayoutObject } from '../domain/schema/scenario';
 import type { StationState, TuggerState } from '../sim/model/factory-model';
 
 /**
- * Farben und Symbole der Darstellung. Zustände sind nie allein über Farbe codiert
- * (WCAG 2.1, Kriterium 1.4.1): Jeder Zustand hat zusätzlich ein Symbol.
+ * Semantische Farben der Darstellung (Befund M1 des ui-reviewer):
+ * Grün = arbeitet, Rot = Fehlteil bzw. Störung, Amber = Warnung bzw. niedriger Bestand,
+ * Grau = Ruhe. Zustände sind nie allein über Farbe codiert (WCAG 2.1, Kriterium 1.4.1):
+ * Jeder Zustand hat zusätzlich ein Symbol; Symbole stehen dunkel auf hellen und hell auf
+ * dunklen Flächen (Kontrast ≥ 4,5 : 1).
  */
 export interface CanvasTheme {
   readonly background: number;
@@ -13,6 +16,7 @@ export interface CanvasTheme {
   readonly way: number;
   readonly wayEdge: number;
   readonly text: number;
+  readonly plate: number;
   readonly selection: number;
   readonly violation: number;
 }
@@ -20,50 +24,66 @@ export interface CanvasTheme {
 export const lightTheme: CanvasTheme = {
   background: 0xe9edf2,
   gridMinor: 0xd5dbe3,
-  gridMajor: 0xb3bdca,
+  gridMajor: 0xa7b2c0,
   hall: 0xf8f9fb,
-  way: 0xfbe7a6,
-  wayEdge: 0xc9a227,
+  way: 0xf6dc85,
+  wayEdge: 0x6b5300,
   text: 0x1c2430,
+  plate: 0xffffff,
   selection: 0x1f5fae,
-  violation: 0xc62828,
+  violation: 0xb3261e,
 };
 
 export const darkTheme: CanvasTheme = {
   background: 0x0e1217,
   gridMinor: 0x222a35,
-  gridMajor: 0x34404f,
+  gridMajor: 0x3d4a5b,
   hall: 0x161b22,
-  way: 0x4a3f1a,
-  wayEdge: 0xb08d1f,
+  way: 0x5a4a14,
+  wayEdge: 0xf2d06b,
   text: 0xe6eaf0,
+  plate: 0x0e1217,
   selection: 0x6ea8ff,
-  violation: 0xff6b6b,
+  violation: 0xff8a80,
 };
 
 export const objectColor: Record<LayoutObject['type'], number> = {
-  station: 0x8fa9c9,
-  lineRack: 0x7fb3a3,
-  stagingArea: 0xb7a58a,
-  supermarket: 0x9cc18a,
-  buffer: 0xc2b0d6,
-  emptiesArea: 0xbdbdbd,
-  shipping: 0xd9a58a,
-  parking: 0xcfd8dc,
+  station: 0xa9bfd9,
+  lineRack: 0x9cc7b9,
+  stagingArea: 0xcdbb9f,
+  supermarket: 0xb3d3a3,
+  buffer: 0xd3c4e3,
+  emptiesArea: 0xcfcfcf,
+  shipping: 0xe6bfa8,
+  parking: 0xdce3e6,
 };
 
-export const stationStateStyle: Record<StationState, { color: number; symbol: string }> = {
-  empty: { color: 0x9aa5b1, symbol: '○' },
-  working: { color: 0x2e7d32, symbol: '▶' },
-  done: { color: 0x1565c0, symbol: '✓' },
-  missingPart: { color: 0xc62828, symbol: '!' },
-  starved: { color: 0x9aa5b1, symbol: '…' },
-  blocked: { color: 0xef6c00, symbol: '■' },
+const DARK = 0x1c2430;
+const WHITE = 0xffffff;
+
+export interface StateStyle {
+  readonly color: number;
+  readonly symbol: string;
+  readonly symbolColor: number;
+}
+
+export const stationStateStyle: Record<StationState, StateStyle> = {
+  working: { color: 0x2e7d32, symbol: '▶', symbolColor: WHITE },
+  done: { color: 0xb0bec5, symbol: '✓', symbolColor: DARK },
+  missingPart: { color: 0xc62828, symbol: '!', symbolColor: WHITE },
+  blocked: { color: 0xf9a825, symbol: '■', symbolColor: DARK },
+  starved: { color: 0xeceff1, symbol: '…', symbolColor: DARK },
+  empty: { color: 0xeceff1, symbol: '○', symbolColor: DARK },
 };
 
-export const tuggerStateStyle: Record<TuggerState, { color: number; symbol: string }> = {
-  idle: { color: 0x607d8b, symbol: 'P' },
-  travelLoaded: { color: 0x1565c0, symbol: '▶' },
-  travelEmpty: { color: 0x90a4ae, symbol: '▷' },
-  handling: { color: 0xef6c00, symbol: '⇅' },
+/** Routenzug: neutrale Fahrzeugfarbe, Zustand über Symbol im Etikett. */
+export const tuggerStateStyle: Record<TuggerState, { symbol: string }> = {
+  idle: { symbol: 'P' },
+  travelLoaded: { symbol: '▶' },
+  travelEmpty: { symbol: '▷' },
+  handling: { symbol: '⇅' },
 };
+
+export const TUGGER_BODY = 0x37474f;
+export const RACK_OK = 0x1b5e20;
+export const RACK_LOW = 0xf9a825;

@@ -53,8 +53,25 @@ body {
 
 .app {
   display: grid;
-  grid-template-rows: auto auto auto 1fr auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'header' 'toolbar' 'workspace' 'footer';
   height: 100%;
+}
+
+.app-header {
+  grid-area: header;
+}
+
+.toolbar {
+  grid-area: toolbar;
+}
+
+.workspace {
+  grid-area: workspace;
+}
+
+.app-footer {
+  grid-area: footer;
 }
 
 .app-header {
@@ -193,10 +210,6 @@ button.link {
   grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
   margin: 0;
-}
-
-.kpis.dim {
-  opacity: 0.6;
 }
 
 .kpi {
@@ -357,4 +370,99 @@ table.small td {
   .clock {
     margin-left: 0;
   }
+}
+
+.app-header .notice,
+.app-header .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.notice {
+  background: var(--badge);
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+}
+
+.locale {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.place {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.stop-banner {
+  position: absolute;
+  left: 50%;
+  top: 0.6rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  font-weight: 600;
+  max-width: 90%;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+}
+
+.stop-banner.missingPart {
+  background: #b3261e;
+  color: #ffffff;
+}
+
+.stop-banner.overrun {
+  background: #f9a825;
+  color: #1c2430;
+}
+
+button.info {
+  border: none;
+  background: none;
+  padding: 0 0.2rem;
+  margin-left: 0.15rem;
+  color: var(--text-muted);
+  cursor: help;
+}
+
+.kpi .def {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text);
+  margin-top: 0.2rem;
+}
+
+.objlist {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.objlist button[aria-pressed='true'] {
+  font-weight: 700;
+  background: none;
+  color: var(--accent);
+}
+
+.props label {
+  display: block;
+  margin: 0.3rem 0;
+}
+
+.props input {
+  width: 4rem;
+}
+
+button.preset {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+h3.small {
+  margin: 0.6rem 0 0.3rem;
 }

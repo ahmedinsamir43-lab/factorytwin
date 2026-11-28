@@ -31,6 +31,19 @@ export class SimRunner {
   ) {}
 
   handle(msg: ToWorker): void {
+    try {
+      this.dispatch(msg);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  private fail(e: unknown): void {
+    this.status = 'finished';
+    this.post({ type: 'error', message: e instanceof Error ? e.message : String(e) });
+  }
+
+  private dispatch(msg: ToWorker): void {
     switch (msg.type) {
       case 'init': {
         const parsed = scenarioSchema.safeParse(msg.scenario);
@@ -97,7 +110,11 @@ export class SimRunner {
     this.ticking = true;
     this.clock.setTimer(() => {
       this.ticking = false;
-      this.tick();
+      try {
+        this.tick();
+      } catch (e) {
+        this.fail(e);
+      }
     }, FRAME_MS);
   }
 

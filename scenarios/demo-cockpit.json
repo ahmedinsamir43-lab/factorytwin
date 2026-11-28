@@ -165,8 +165,8 @@
         "slots": [
           {
             "partNo": "07-0812",
-            "maxFullLT": 3,
-            "initialFullLT": 3
+            "maxFullLT": 2,
+            "initialFullLT": 2
           }
         ]
       },
@@ -195,8 +195,8 @@
         "slots": [
           {
             "partNo": "07-0812",
-            "maxFullLT": 3,
-            "initialFullLT": 3
+            "maxFullLT": 2,
+            "initialFullLT": 2
           }
         ]
       },
@@ -235,8 +235,8 @@
           },
           {
             "partNo": "07-0812",
-            "maxFullLT": 3,
-            "initialFullLT": 3
+            "maxFullLT": 2,
+            "initialFullLT": 2
           }
         ]
       },
@@ -320,8 +320,8 @@
           },
           {
             "partNo": "07-0812",
-            "maxFullLT": 3,
-            "initialFullLT": 3
+            "maxFullLT": 2,
+            "initialFullLT": 2
           }
         ]
       },
@@ -1427,7 +1427,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-020",
       "sourceId": "SM-1",
-      "cards": 3,
+      "cards": 2,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1441,7 +1441,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-030",
       "sourceId": "SM-1",
-      "cards": 3,
+      "cards": 2,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1478,7 +1478,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-040",
       "sourceId": "SM-1",
-      "cards": 3,
+      "cards": 2,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1551,7 +1551,7 @@
       "partNo": "07-0812",
       "pointOfUseId": "LR-060",
       "sourceId": "SM-1",
-      "cards": 3,
+      "cards": 2,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },

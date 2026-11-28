@@ -1,0 +1,74 @@
+# FactoryTwin – Verifikation und Validierung
+
+Vorgehen in Anlehnung an VDI 3633 Blatt 1 und Rabe, Spieckermann und Wenzel (2008). Die Prüfungen nimmt der Subagent `sim-validator` vor. Die Tests liegen unter `tests/validation/` und laufen in der CI bei jedem Push mit.
+
+**Prüfregeln:**
+
+- Stochastische Fälle: mindestens 10 Replikationen und verworfene Einschwingphase. Ein Test gilt als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall liegt (t-Verteilung).
+- Deterministische Fälle: relative Toleranz 10⁻⁹.
+- Toleranzen werden nicht nachträglich aufgeweitet.
+
+## Prüflauf 1 – Simulationskern (US-102 bis US-104)
+
+| Merkmal        | Angabe                                      |
+| -------------- | ------------------------------------------- |
+| Datum          | 2026-11-28                                  |
+| Geprüfter Code | Commit `3168f35` (`main` nach PR #1)        |
+| Testsuite      | 14 Testdateien, 121 Tests, Laufzeit ≈ 2,7 s |
+
+### Ergebnisse
+
+M/M/1 ρ = 0,5: λ = 0,5, μ = 1; 20 Replikationen, Einschwingphase 1 000, Lauf 10 000.
+M/M/1 ρ = 0,8: λ = 0,8, μ = 1; 20 Replikationen, Einschwingphase 2 000, Lauf 20 000.
+
+| Referenzfall                                                                                                      | Erwartet                                     | Simuliert (95-%-KI)                                                                                        | Status                                           |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| M/M/1 ρ = 0,5: ρ                                                                                                  | 0,5                                          | 0,4984 [0,4934; 0,5034]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,5: L                                                                                                  | 1                                            | 0,9988 [0,9666; 1,0309]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,5: W                                                                                                  | 2                                            | 2,0023 [1,9458; 2,0588]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,5: L_q                                                                                                | 0,5                                          | 0,5004 [0,4726; 0,5282]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,5: W_q                                                                                                | 1                                            | 1,0028 [0,9512; 1,0545]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,5: Ausbringung                                                                                        | 0,5                                          | 0,4986 [0,4953; 0,5019]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,8: ρ                                                                                                  | 0,8                                          | 0,7982 [0,7934; 0,8030]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,8: L                                                                                                  | 4                                            | 3,9029 [3,7220; 4,0837]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,8: W                                                                                                  | 5                                            | 4,8881 [4,6795; 5,0967]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,8: L_q                                                                                                | 3,2                                          | 3,1047 [2,9280; 3,2814]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,8: W_q                                                                                                | 4                                            | 3,8877 [3,6809; 4,0945]                                                                                    | bestanden                                        |
+| M/M/1 ρ = 0,8: Ausbringung                                                                                        | 0,8                                          | 0,7979 [0,7939; 0,8019]                                                                                    | bestanden                                        |
+| Little's Law L − λ̂·Ŵ (ρ = 0,5 / 0,8)                                                                              | 0                                            | 0,00006 [−0,00002; 0,00014] / 0,00022 [−0,00054; 0,00098]                                                  | bestanden                                        |
+| Little's Law L_q − λ̂·Ŵ_q (ρ = 0,5 / 0,8)                                                                          | 0                                            | 0,00003 [−0,00003; 0,00008] / 0,00025 [−0,00050; 0,00100]                                                  | bestanden                                        |
+| Little's Law auf dem Stichprobenpfad (leer → leer, 3 Replikationen, je ≈ 16 000 Kunden)                           | exakt, rel. 10⁻⁹                             | größter rel. Fehler 6,6 · 10⁻¹⁵                                                                            | bestanden                                        |
+| D/D/1 a = 10, s = 8                                                                                               | ρ = L = 0,8; W = 8; W_q = 0; Ausbringung 0,1 | exakt                                                                                                      | bestanden                                        |
+| D/D/1 a = 0,1, s = 0,07 (nicht exakt darstellbar)                                                                 | ρ = 0,7; W = 0,07                            | größter rel. Fehler 1,2 · 10⁻¹³                                                                            | bestanden                                        |
+| D/D/1 a = s = 10 (Gleichzeitigkeit)                                                                               | ρ = 1; W = 10; W_q = 0                       | exakt                                                                                                      | bestanden                                        |
+| D/D/1 Überlast a = 8, s = 10                                                                                      | Ausbringung = 1/max(a, s) = 0,1              | exakt                                                                                                      | bestanden                                        |
+| Reproduzierbarkeit, gleicher Seed                                                                                 | identisches Protokoll                        | 10 941 Ereignisse identisch, Hash `81bd9713` = `81bd9713`, unabhängig von der Anlagereihenfolge der Ströme | bestanden                                        |
+| Anderer Seed: Hashes verschieden                                                                                  | 20 von 20 verschieden                        | 20 von 20                                                                                                  | bestanden                                        |
+| Anderer Seed: Differenz-KI enthält 0 (W / L / ρ)                                                                  | 0                                            | 0,0315 [−0,0589; 0,1220] / 0,0300 [−0,0187; 0,0788] / 0,0039 [−0,0059; 0,0136]                             | bestanden                                        |
+| Kausalität (monotone Uhr, Folgeereignis ≥ Auslöser, FIFO)                                                         | 0 Verstöße                                   | 0                                                                                                          | bestanden                                        |
+| Event-Queue gegen naive Referenzimplementierung (fast-check, 300 Läufe)                                           | gleiche Reihenfolge                          | identisch                                                                                                  | bestanden                                        |
+| Stornierung (M/M/1 mit Abbruch nach Geduldszeit)                                                                  | Zugang = bedient + abgebrochen + Bestand     | 23 856 = 15 928 + 7 928 + 0                                                                                | bestanden                                        |
+| t-Quantile gegen geschlossene Form (ν = 1…60)                                                                     | rel. 10⁻⁹                                    | größter rel. Fehler 2,2 · 10⁻¹²                                                                            | bestanden                                        |
+| KI-Überdeckung Normalverteilung (2 000 × 10 Replikationen)                                                        | 0,95; Annahmebereich [1867; 1931]            | 1914 / 2000 = 0,957                                                                                        | bestanden                                        |
+| KI-Überdeckung Exponentialverteilung                                                                              | 0,95; [1867; 1931]                           | 1899 / 2000 = 0,950                                                                                        | bestanden                                        |
+| Fließlinie, Routenzug-Umlaufzeit, Kanban, Erhaltungssätze je Sachnummer, Little's Law für Puffer/Supermarkt/Linie | –                                            | –                                                                                                          | nicht prüfbar – Komponente fehlt (US-108/US-110) |
+
+### Befunde
+
+**V-1 – Fehlerhaft angelegter Test (behoben in der Testanlage, nicht im Kern)**
+
+- **Fehlschlag:** Die erste Fassung von `reproducibility.test.ts` prüfte zwei Seeds mit je 10 Replikationen und je drei Kennzahlen. Für jeden Seed musste das 95-%-KI den analytischen Wert enthalten. Für Seed 1001 lag L bei 0,9693 [0,9434; 0,9952], erwartet ist 1. Der Test schlug fehl.
+- **Analyse durch `sim-validator`:**
+  - Dieselbe Seed-Folge mit 200 Replikationen ergibt 0,9955 [0,9879; 1,0031].
+  - Die geschätzte Ankunftsrate der ersten 10 Replikationen lag zufällig niedrig (0,4964 [0,4922; 0,5006]).
+  - Über 400 unabhängige Seeds verfehlt das 10-Replikationen-KI den Wert in 6,5 % der Fälle. Das ist mit dem nominalen Fehler 1. Art von 5 % verträglich.
+- **Ursache:** Die Testanlage selbst. Sie prüfte gleichzeitig mehrere Intervalle zu je 95 %, ohne das Gesamtniveau anzupassen, etwa nach Bonferroni. Ein Fehlalarm war damit wahrscheinlich.
+- **Entscheidung:** Der Test prüft nur noch seinen eigentlichen Gegenstand, die Verträglichkeit zweier Seeds über das Differenz-KI. Die Lage der KI zum analytischen Wert prüft `mm1.test.ts` mit 20 Replikationen. Seed und Toleranzen wurden nicht verändert. Die ursprünglich gemessenen Werte bleiben in diesem Bericht und in der Testausgabe sichtbar.
+
+**V-2 – Hinweis für künftige Komponenten**
+
+`Simulator.run(until)` verarbeitet auch Ereignisse mit Zeitpunkt genau `until`. Zähler am Ende eines Beobachtungsfensters (Einschwingphase, Auswertungsende) müssen das berücksichtigen, insbesondere in US-108 und US-110.
+
+### Gesamturteil
+
+**Bestanden mit Einschränkungen.** Alle prüfbaren Referenzfälle für Uhr, Event-Queue, Zufallszahlen, Verteilungen, Statistik und Konfidenzintervalle bestehen. Die Referenzfälle der Logistikkomponenten folgen mit US-115.

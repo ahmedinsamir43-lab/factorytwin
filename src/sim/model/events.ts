@@ -17,7 +17,15 @@ export type ModelEvent =
 
 /** `blocked`: wartet vor einem belegten Wegsegment (US-204); `down`: Störung (US-205). */
 export type VehicleState =
-  'idle' | 'travelLoaded' | 'travelEmpty' | 'handling' | 'blocked' | 'down';
+  | 'idle'
+  | 'travelLoaded'
+  | 'travelEmpty'
+  | 'handling'
+  | 'blocked'
+  | 'down'
+  | 'break'
+  | 'offShift'
+  | 'unstaffed';
 
 export interface Motion {
   readonly x0: number;

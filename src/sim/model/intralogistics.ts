@@ -141,7 +141,6 @@ interface ForkliftRt {
   /** Am Tor entladene LE, die nach Abschluss des Schritts in die WE-Zone übergeht. */
   unloaded: UnloadedLE | undefined;
   readonly bd: Breakdown;
-  stateBeforeDown: VehicleState;
   frozenEnd: { x: number; y: number } | undefined;
 }
 
@@ -214,18 +213,17 @@ export class Intralogistics {
         host.streams.stream(`failure/${v.id}`),
         v.id,
         {
-          onDown: () => {
+          onSuspend: () => {
             const f = this.forklifts[index];
-            if (!f) return;
-            f.stateBeforeDown = f.state;
-            freezeMotion(f, host.sim.now);
-            this.setState(f, 'down');
+            if (f) freezeMotion(f, host.sim.now);
           },
-          onUp: () => {
+          onResume: (rest) => {
             const f = this.forklifts[index];
-            if (!f) return;
-            this.setState(f, f.stateBeforeDown);
-            resumeMotion(f, host.sim.now, f.bd.suspendedTaskS);
+            if (f) resumeMotion(f, host.sim.now, rest);
+          },
+          onStatus: () => {
+            const f = this.forklifts[index];
+            if (f) f.timer.set(host.sim.now, f.bd.display(f.state));
           },
         },
       );
@@ -248,7 +246,6 @@ export class Intralogistics {
         distanceEmptyM: 0,
         unloaded: undefined,
         bd,
-        stateBeforeDown: 'idle',
         frozenEnd: undefined,
       });
     });
@@ -625,7 +622,7 @@ export class Intralogistics {
 
   private setState(f: ForkliftRt, state: VehicleState): void {
     f.state = state;
-    f.timer.set(this.host.sim.now, state);
+    f.timer.set(this.host.sim.now, f.bd.display(state));
   }
 
   private dur(f: ForkliftRt, d: Dist | undefined): number {

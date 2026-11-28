@@ -29,8 +29,17 @@ import {
  */
 
 export type StationState =
-  'empty' | 'working' | 'done' | 'missingPart' | 'starved' | 'blocked' | 'down';
-export type StopCause = 'missingPart' | 'failure' | 'overrun';
+  | 'empty'
+  | 'working'
+  | 'done'
+  | 'missingPart'
+  | 'starved'
+  | 'blocked'
+  | 'down'
+  | 'break'
+  | 'offShift'
+  | 'unstaffed';
+export type StopCause = 'missingPart' | 'failure' | 'staffing' | 'overrun';
 export type TuggerState = VehicleState;
 
 interface WorkUnit {
@@ -137,7 +146,6 @@ interface TuggerRt {
   readonly loadFactor: Tally;
   readonly edgePasses: Map<number, number>;
   readonly bd: Breakdown;
-  stateBeforeDown: TuggerState;
   frozenEnd: { x: number; y: number } | undefined;
 }
 
@@ -396,13 +404,11 @@ export class FactoryModel {
         this.streams.stream(`failure/${st.id}`),
         st.id,
         {
-          onDown: () => {
-            if (!holder.st) return;
-            holder.st.failedInCycle = true;
-            this.setStation(holder.st, 'down');
-          },
-          onUp: () => {
-            if (holder.st) this.setStation(holder.st, 'working');
+          onStatus: () => {
+            const s = holder.st;
+            if (!s) return;
+            if (s.bd.down) s.failedInCycle = true;
+            s.timer.set(this.sim.now, s.bd.display(s.state));
           },
         },
       );
@@ -441,6 +447,7 @@ export class FactoryModel {
       stops: {
         missingPart: { count: 0, seconds: 0 },
         failure: { count: 0, seconds: 0 },
+        staffing: { count: 0, seconds: 0 },
         overrun: { count: 0, seconds: 0 },
       },
       stopsByStation: new Map(),
@@ -465,18 +472,15 @@ export class FactoryModel {
       this.streams.stream(`failure/${vehicle.id}`),
       vehicle.id,
       {
-        onDown: () => {
-          const t = holder.t;
-          if (!t) return;
-          t.stateBeforeDown = t.state;
-          freezeMotion(t, this.sim.now);
-          this.setTugger(t, 'down');
+        onSuspend: () => {
+          if (holder.t) freezeMotion(holder.t, this.sim.now);
         },
-        onUp: () => {
+        onResume: (rest) => {
+          if (holder.t) resumeMotion(holder.t, this.sim.now, rest);
+        },
+        onStatus: () => {
           const t = holder.t;
-          if (!t) return;
-          this.setTugger(t, t.stateBeforeDown);
-          resumeMotion(t, this.sim.now, t.bd.suspendedTaskS);
+          if (t) t.timer.set(this.sim.now, t.bd.display(t.state));
         },
       },
     );
@@ -518,7 +522,6 @@ export class FactoryModel {
       loadFactor: this.stats.register(new Tally()),
       edgePasses: new Map(),
       bd,
-      stateBeforeDown: 'idle',
       frozenEnd: undefined,
     };
     holder.t = rt;
@@ -609,6 +612,7 @@ export class FactoryModel {
       l.stops.missingPart = { count: 0, seconds: 0 };
       l.stops.overrun = { count: 0, seconds: 0 };
       l.stops.failure = { count: 0, seconds: 0 };
+      l.stops.staffing = { count: 0, seconds: 0 };
       l.stopsByStation.clear();
       for (const st of l.stations) st.missingCount = 0;
       // Ein Fehlteil, das in der Einschwingphase begann und andauert, zählt im Auswertungszeitraum (V-7).
@@ -639,9 +643,10 @@ export class FactoryModel {
     this.warmUpDone = true;
   }
 
+  /** Fachlicher Zustand; Statistik und Anzeige zeigen Störung bzw. Pause vorrangig. */
   private setStation(st: StationRt, state: StationState): void {
     st.state = state;
-    st.timer.set(this.sim.now, state);
+    st.timer.set(this.sim.now, st.bd.display(state));
   }
 
   private newUnit(line: LineRt): WorkUnit {
@@ -940,9 +945,10 @@ export class FactoryModel {
     this.runNextStep(ri);
   }
 
+  /** Fachlicher Zustand; Statistik und Anzeige zeigen Störung bzw. Pause vorrangig. */
   private setTugger(t: TuggerRt, state: TuggerState): void {
     t.state = state;
-    t.timer.set(this.sim.now, state);
+    t.timer.set(this.sim.now, t.bd.display(state));
   }
 
   private handling(t: TuggerRt, dist: Dist, n: number): number {

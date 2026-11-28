@@ -10,21 +10,28 @@ export interface FailureSpec {
   readonly mttrS: Dist;
 }
 
+/** Art einer kalendergesteuerten Unterbrechung (US-206). */
+export type PauseKind = 'break' | 'offShift';
+
 export interface BreakdownHooks {
-  /** Ausfall beginnt; die laufende Aufgabe ist bereits angehalten. */
-  onDown(): void;
-  /** Reparatur beendet; die Aufgabe läuft anschließend mit ihrer Restdauer weiter. */
-  onUp(): void;
+  /** Die Ressource wird angehalten (Störung oder Pause); die laufende Aufgabe ist bereits angehalten. */
+  onSuspend?(): void;
+  /** Die Ressource läuft wieder; die Aufgabe wird danach mit der Restdauer `restS` fortgesetzt. */
+  onResume?(restS: number | undefined): void;
+  /** Angezeigter Zustand hat sich geändert (Störung bzw. Pause begonnen oder beendet). */
+  onStatus(): void;
 }
 
 /**
- * Störungsmodell einer Ressource (US-205, A-07, Law 2015, Kap. 14.4).
+ * Unterbrechungsmodell einer Ressource: Störungen (US-205, A-07, Law 2015, Kap. 14.4) und
+ * Pausen bzw. schichtfreie Zeit (US-206, A-08).
  *
  * - Die Zeit bis zum Ausfall wird in **Betriebszeit** gezählt: Die Ausfalluhr läuft nur, solange
- *   die Ressource arbeitet (`setOperating(true)`), z. B. eine Station in Bearbeitung oder ein
- *   Fahrzeug in Fahrt oder Lastwechsel. Warten, Leerlauf und Blockierung zählen nicht.
- * - Ein Ausfall unterbricht die laufende Aufgabe (preempt-resume): Deren Abschlussereignis wird
- *   storniert und nach der Reparatur mit der Restdauer neu eingeplant.
+ *   die Ressource arbeitet (`setOperating(true)`) und weder gestört noch pausiert ist.
+ * - Störung und Pause halten die laufende Aufgabe an (preempt-resume): Deren Abschlussereignis
+ *   wird storniert und nach Ende aller Haltegründe mit der Restdauer neu eingeplant. Eine während
+ *   des Haltens begonnene Aufgabe startet erst danach.
+ * - Eine Reparatur läuft in Kalenderzeit weiter, auch während einer Pause (Annahme A-41).
  * - Nach jeder Reparatur wird eine neue Zeit bis zum Ausfall gezogen. Damit ergibt sich die
  *   technische Verfügbarkeit bezogen auf die Betriebszeit zu A = MTBF / (MTBF + MTTR).
  */
@@ -39,6 +46,7 @@ export class Breakdown {
   private suspendedS: number | undefined;
   private downSince = 0;
   down = false;
+  pause: PauseKind | undefined;
   failures = 0;
   downS = 0;
 
@@ -56,13 +64,28 @@ export class Breakdown {
     return this.spec !== undefined;
   }
 
+  /** Angehalten durch Störung oder Pause. */
+  get held(): boolean {
+    return this.down || this.pause !== undefined;
+  }
+
+  /** Angezeigter Zustand: Störung vor Pause vor fachlichem Zustand. */
+  display<S extends string>(base: S): S | 'down' | PauseKind {
+    return this.down ? 'down' : (this.pause ?? base);
+  }
+
   private drawTtf(): number {
     return this.spec ? Math.max(0, sample(this.spec.mtbfS, this.rng)) : Number.POSITIVE_INFINITY;
   }
 
-  /** Plant das Abschlussereignis der laufenden Aufgabe ein, damit ein Ausfall es anhalten kann. */
+  /** Plant das Abschlussereignis der laufenden Aufgabe ein, damit Störung oder Pause es anhalten können. */
   task(delay: number, payload: ModelEvent): void {
     this.taskPayload = payload;
+    if (this.held) {
+      this.taskHandle = undefined;
+      this.suspendedS = delay;
+      return;
+    }
     this.taskDue = this.sim.now + delay;
     this.taskHandle = this.sim.schedule(delay, payload);
   }
@@ -75,7 +98,7 @@ export class Breakdown {
 
   private sync(): void {
     if (!this.spec) return;
-    const run = this.wantOperating && !this.down;
+    const run = this.wantOperating && !this.held;
     const now = this.sim.now;
     if (run && this.runningSince === undefined) {
       this.runningSince = now;
@@ -91,41 +114,63 @@ export class Breakdown {
     }
   }
 
+  private suspendTask(): void {
+    if (this.taskHandle && this.sim.cancel(this.taskHandle)) {
+      this.suspendedS = Math.max(0, this.taskDue - this.sim.now);
+    }
+    this.taskHandle = undefined;
+    this.hooks.onSuspend?.();
+  }
+
+  private resumeTask(): void {
+    const rest = this.suspendedS;
+    this.hooks.onResume?.(rest);
+    this.suspendedS = undefined;
+    if (rest !== undefined && this.taskPayload) this.task(rest, this.taskPayload);
+  }
+
   /** Ereignis `breakdown`: Ausfall beginnt. */
   onBreakdown(): void {
     if (!this.spec || this.down) return;
     const now = this.sim.now;
+    // Die Uhr ist abgelaufen; sie wird erst nach der Reparatur neu gestartet.
     this.runningSince = undefined;
     this.failHandle = undefined;
+    const wasHeld = this.held;
     this.down = true;
     this.downSince = now;
     this.failures++;
-    if (this.taskHandle && this.sim.cancel(this.taskHandle)) {
-      this.suspendedS = Math.max(0, this.taskDue - now);
-    }
-    this.taskHandle = undefined;
-    this.hooks.onDown();
+    if (!wasHeld) this.suspendTask();
+    this.hooks.onStatus();
     this.sim.schedule(Math.max(0, sample(this.spec.mttrS, this.rng)), {
       k: 'repaired',
       res: this.resource,
     });
   }
 
-  /** Ereignis `repaired`: Reparatur beendet, Aufgabe mit Restdauer fortsetzen. */
+  /** Ereignis `repaired`: Reparatur beendet, Aufgabe mit Restdauer fortsetzen (sofern keine Pause). */
   onRepaired(): void {
     if (!this.down) return;
-    const now = this.sim.now;
     this.down = false;
-    this.downS += now - this.downSince;
+    this.downS += this.sim.now - this.downSince;
     this.remainingS = this.drawTtf();
-    this.hooks.onUp();
-    const rest = this.suspendedS;
-    this.suspendedS = undefined;
-    if (rest !== undefined && this.taskPayload) this.task(rest, this.taskPayload);
+    this.hooks.onStatus();
+    if (!this.held) this.resumeTask();
     this.sync();
   }
 
-  /** Restdauer der angehaltenen Aufgabe (für Darstellung der Fahrbewegung). */
+  /** Beginn bzw. Ende einer Pause oder schichtfreien Zeit (US-206). */
+  setPause(kind: PauseKind | undefined): void {
+    if (this.pause === kind) return;
+    const wasHeld = this.held;
+    this.pause = kind;
+    if (!wasHeld && this.held) this.suspendTask();
+    this.hooks.onStatus();
+    if (wasHeld && !this.held) this.resumeTask();
+    this.sync();
+  }
+
+  /** Restdauer der angehaltenen Aufgabe. */
   get suspendedTaskS(): number | undefined {
     return this.suspendedS;
   }
@@ -143,14 +188,14 @@ export class Breakdown {
   }
 }
 
-/** Fahrzeug mit darstellbarer Bewegung, das durch eine Störung angehalten werden kann. */
+/** Fahrzeug mit darstellbarer Bewegung, das durch Störung oder Pause angehalten werden kann. */
 export interface MovingResource {
   motion: Motion | undefined;
   position: { x: number; y: number };
   frozenEnd: { x: number; y: number } | undefined;
 }
 
-/** Hält eine laufende Fahrbewegung an der aktuellen Position an (Ausfall während der Fahrt). */
+/** Hält eine laufende Fahrbewegung an der aktuellen Position an. */
 export function freezeMotion(v: MovingResource, now: number): void {
   const m = v.motion;
   if (m && m.t1 > m.t0) {

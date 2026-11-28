@@ -24,12 +24,13 @@ function harness(
   let operatingS = 0;
   let since = 0;
   const bd = new Breakdown(sim, spec, new RngStreams(11, rep).stream('failure/R'), 'R', {
-    onDown: () => {
+    onSuspend: () => {
       operatingS += sim.now - since;
     },
-    onUp: () => {
+    onResume: () => {
       since = sim.now;
     },
+    onStatus: () => undefined,
   });
   const start = () => {
     since = sim.now;
@@ -73,8 +74,7 @@ describe('Breakdown – Störungen nach MTBF/MTTR (US-205)', () => {
   it('ohne Störungsangabe keine Ausfallereignisse', () => {
     const sim = new Simulator<ModelEvent>({ describe: describeEvent });
     const bd = new Breakdown(sim, undefined, new RngStreams(1, 0).stream('x'), 'X', {
-      onDown: () => undefined,
-      onUp: () => undefined,
+      onStatus: () => undefined,
     });
     bd.setOperating(true);
     expect(bd.enabled).toBe(false);

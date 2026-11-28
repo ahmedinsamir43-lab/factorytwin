@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CalendarError, compileCalendar } from '../calendar/calendar';
 import { distSchema } from './dist';
 
 /**
@@ -179,6 +180,8 @@ export const stationSpecSchema = z.object({
   name: z.string().min(1),
   processTimeS: distSchema,
   failure: z.object({ mtbfS: distSchema, mttrS: distSchema }).optional(),
+  /** Werker:innen je Schicht (US-211); Standard 1. */
+  requiredWorkers: nonNegInt.optional(),
 });
 
 export const assemblyLineSchema = z
@@ -236,7 +239,84 @@ export const supplyPolicySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unlimited'), partNo: z.string().min(1), pointOfUseId: id }),
 ]);
 
-export const vehicleSchema = z.object({ id, typeId: id, homeAccessPointId: id });
+export const vehicleSchema = z.object({
+  id,
+  typeId: id,
+  homeAccessPointId: id,
+  /** Reihenfolge der Fahrerzuordnung je Schicht (kleiner = zuerst); Standard: Reihenfolge im Fuhrpark. */
+  staffingPriority: z.number().int().optional(),
+});
+
+// ------------------------------------------------------------------ Schichtmodell und Personal
+
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit hh:mm');
+const weekday = z.number().int().min(1).max(7);
+
+/** Schichtart (US-206): Beginn und Ende als Uhrzeit; Ende ≤ Beginn bedeutet Folgetag. */
+export const shiftTypeSchema = z.object({
+  id,
+  name: z.string().min(1),
+  start: clock,
+  end: clock,
+  breaks: z.array(
+    z.object({
+      start: clock,
+      durationS: positive,
+      /** all: alle Ressourcen pausieren; line: nur die Montagelinie (versetzte Pausen). */
+      scope: z.enum(['all', 'line']).optional(),
+    }),
+  ),
+});
+
+const shiftRefSchema = z.object({ week: posInt, weekday, shiftTypeId: id });
+
+/** Kalender (ADR-0009): Wochenplan mit Schichtarten, Zusatz- und Ausfallschichten je Woche. */
+export const calendarSchema = z.object({
+  /** Wochentag und Uhrzeit zum Zeitpunkt t = 0 (ISO 8601, 1 = Montag). */
+  startWeekday: weekday,
+  startTime: clock.optional(),
+  shiftTypes: z.array(shiftTypeSchema).min(1),
+  weekPlan: z.array(z.object({ weekday, shiftTypeIds: z.array(id) })),
+  extraShifts: z.array(shiftRefSchema).optional(),
+  cancelledShifts: z.array(shiftRefSchema).optional(),
+});
+
+export const personnelRoleIds = [
+  'assembler',
+  'tuggerDriver',
+  'forkliftDriver',
+  'picker',
+  'receiving',
+] as const;
+export const personnelRoleIdSchema = z.enum(personnelRoleIds);
+
+export const personnelSchema = z.object({
+  roles: z.array(
+    z.object({
+      id: personnelRoleIdSchema,
+      name: z.string().min(1),
+      costEurPerH: nonNegative,
+    }),
+  ),
+  /** Besetzungsregeln; je Rolle gilt die spezifischste passende (Woche > Wochentag > Schichtart > '*'). */
+  staffing: z.array(
+    z.object({
+      shiftTypeId: z.union([id, z.literal('*')]),
+      weekday: z.union([weekday, z.literal('*')]),
+      week: posInt.optional(),
+      headcount: z.partialRecord(personnelRoleIdSchema, nonNegInt),
+    }),
+  ),
+});
+
+export const economicsSchema = z.object({
+  /** Zuschläge auf Personalkosten in %; Nacht nach ArbZG § 2 (mehr als 2 h zwischen 23 und 6 Uhr). */
+  shiftSurcharges: z.object({
+    nightPct: nonNegative,
+    saturdayPct: nonNegative,
+    sundayPct: nonNegative,
+  }),
+});
 
 /** Täglich wiederkehrendes Anlieferzeitfenster eines LKW (US-201). */
 export const inboundWindowSchema = z.object({
@@ -315,6 +395,9 @@ const scenarioObject = z.object({
       callOff: z.enum(['fixed', 'consumption']).optional(),
     })
     .optional(),
+  calendar: calendarSchema.optional(),
+  personnel: personnelSchema.optional(),
+  economics: economicsSchema.optional(),
   /** Steuerungsregeln der Intralogistik; Standard: Linienversorgung vor Supermarkt vor Einlagerung (A-32). */
   control: z.object({ forkliftDispatch: z.enum(['linePriority', 'fcfs']).optional() }).optional(),
   program: programSchema,
@@ -367,6 +450,38 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
     issue(['tuggerRoutes'], `Routen-ID mehrfach vergeben: ${d}`);
   for (const d of duplicates((s.inbound?.windows ?? []).map((w) => w.id)))
     issue(['inbound', 'windows'], `Zeitfenster-ID mehrfach vergeben: ${d}`);
+
+  if (s.calendar) {
+    const types = new Set(s.calendar.shiftTypes.map((t) => t.id));
+    for (const d of duplicates([...types])) issue(['calendar'], `Schichtart mehrfach: ${d}`);
+    s.calendar.shiftTypes.forEach((t, i) => {
+      if (t.start === t.end)
+        issue(['calendar', 'shiftTypes', i, 'end'], `Schicht ${t.id}: Beginn und Ende gleich`);
+    });
+    const refs = [
+      ...s.calendar.weekPlan.flatMap((p) => p.shiftTypeIds),
+      ...(s.calendar.extraShifts ?? []).map((e) => e.shiftTypeId),
+      ...(s.calendar.cancelledShifts ?? []).map((e) => e.shiftTypeId),
+      ...(s.personnel?.staffing ?? []).map((r) => r.shiftTypeId).filter((x) => x !== '*'),
+    ];
+    for (const r of refs)
+      if (!types.has(r)) issue(['calendar'], `Schichtart ${r} ist nicht definiert`);
+    if (refs.every((r) => types.has(r))) {
+      try {
+        // Zwei Wochen genügen für die Überlappungsprüfung des Wochenplans; Zusatzschichten bis zur
+        // spätesten referenzierten Woche.
+        const maxWeek = Math.max(2, ...(s.calendar.extraShifts ?? []).map((e) => e.week + 1));
+        compileCalendar(s.calendar, maxWeek * 7 * 86_400);
+      } catch (e) {
+        if (e instanceof CalendarError) issue(['calendar'], e.message);
+        else throw e;
+      }
+    }
+  }
+  if (s.personnel) {
+    for (const d of duplicates(s.personnel.roles.map((r) => r.id)))
+      issue(['personnel', 'roles'], `Rolle mehrfach: ${d}`);
+  }
 
   const objects = new Map(s.layout.objects.map((o) => [o.id, o]));
   const parts = new Set(s.parts.map((p) => p.partNo));

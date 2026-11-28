@@ -150,6 +150,12 @@ export const en: Record<MessageKey, string> = {
   'type.storage': 'Storage',
   'type.dock': 'Goods receipt (dock)',
   'rule.objectOverlap': '{a} overlaps {b}.',
+  'rule.wayTooNarrow':
+    'Traffic way {a} is {actual} m wide; {required} m are required (vehicle or load, side and passing clearance per ASR A1.8).',
+  'rule.unreachableForVehicle': '{vehicle}: no permitted route from {a} to {b}.',
+  'vehicle.tugger': 'Tugger train',
+  'vehicle.forklift': 'Forklift',
+  'vehicle.agv': 'AGV',
   'rule.wayBlocked': 'Traffic way {a} is blocked by {b}.',
   'rule.outsideHall': '{a} lies outside the hall.',
   'rule.unreachableAccessPoint': 'Access point {b} of {a} is not connected to a traffic way.',

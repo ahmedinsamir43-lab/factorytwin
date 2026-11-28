@@ -24,6 +24,10 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   Personalmangel; Personalauslastung je Rolle und Schicht, Ausbringung je Personalstunde, Personalkosten mit
   Schichtzuschlägen (A-12 bis A-14, A-42, A-43, A-45).
 
+- US-207: Wegbreitenprüfung in Anlehnung an ASR A1.8 (Einrichtungs- und Begegnungsverkehr, Mischverkehr,
+  Gehwege) mit Ist- und Sollbreite in der Meldung; Erreichbarkeitsprüfung je Fahrzeugart für Routenzughaltestellen,
+  Bestellpunktverfahren und Wareneingang (A-20, A-46).
+
 ### Geändert
 
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone

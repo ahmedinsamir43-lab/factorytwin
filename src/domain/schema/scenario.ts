@@ -364,6 +364,8 @@ export const scenarioMetaSchema = z.object({
 
 export const layoutRulesSchema = z.object({
   sideClearanceM: nonNegative,
+  /** Randzuschlag bei Mischverkehr mit Fußgängern (ASR A1.8); Standard 0,75 m (A-46). */
+  sideClearanceMixedM: nonNegative.optional(),
   passingClearanceM: nonNegative,
   pedestrianMinWidthM: positive,
   enforce: z.enum(['warn', 'block']),

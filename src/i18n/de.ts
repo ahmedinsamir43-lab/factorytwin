@@ -150,6 +150,12 @@ export const de = {
   'type.storage': 'Lager',
   'type.dock': 'Wareneingang (Dock)',
   'rule.objectOverlap': '{a} überschneidet {b}.',
+  'rule.wayTooNarrow':
+    'Verkehrsweg {a} ist {actual} m breit, erforderlich sind {required} m (Fahrzeug bzw. Last, Rand- und Begegnungszuschlag nach ASR A1.8).',
+  'rule.unreachableForVehicle': '{vehicle}: kein freigegebener Fahrweg von {a} nach {b}.',
+  'vehicle.tugger': 'Routenzug',
+  'vehicle.forklift': 'Stapler',
+  'vehicle.agv': 'FTS',
   'rule.wayBlocked': 'Verkehrsweg {a} ist durch {b} verstellt.',
   'rule.outsideHall': '{a} liegt außerhalb der Halle.',
   'rule.unreachableAccessPoint':

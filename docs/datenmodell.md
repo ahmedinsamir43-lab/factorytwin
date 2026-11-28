@@ -418,6 +418,7 @@ interface Economics {
 }
 interface LayoutRuleConfig {
   sideClearanceM: number; // Randzuschlag
+  sideClearanceMixedM?: number; // Randzuschlag bei Mischverkehr, Standard 0,75 m
   passingClearanceM: number; // Begegnungszuschlag
   pedestrianMinWidthM: number;
   enforce: 'warn' | 'block';

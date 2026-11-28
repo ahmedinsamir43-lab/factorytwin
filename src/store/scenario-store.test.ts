@@ -44,6 +44,18 @@ describe('Szenario-Store (Editor)', () => {
     expect(r.success ? [] : r.error.issues.map((i) => i.message)).toEqual([]);
   });
 
+  it('Verkehrsweg anlegen und löschen', () => {
+    const n = useScenarioStore.getState().scenario?.layout.ways.length ?? 0;
+    useScenarioStore.getState().addWay({ x: 5, y: 45 }, { x: 15, y: 45 });
+    const ways = useScenarioStore.getState().scenario?.layout.ways ?? [];
+    expect(ways).toHaveLength(n + 1);
+    const added = ways[ways.length - 1];
+    expect(added?.id).toBe(`W-${String(n + 1)}`);
+    expect(scenarioSchema.safeParse(useScenarioStore.getState().scenario).success).toBe(true);
+    useScenarioStore.getState().deleteWay(added?.id ?? '');
+    expect(useScenarioStore.getState().scenario?.layout.ways).toHaveLength(n);
+  });
+
   it('Routenstart (Supermarkt-Bahnhof) ist nicht löschbar', () => {
     expect(useScenarioStore.getState().canDelete('SM-1')).toBe(false);
     useScenarioStore.getState().deleteObject('SM-1');

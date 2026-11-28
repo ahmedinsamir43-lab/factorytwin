@@ -30,6 +30,9 @@ export interface ScenarioState {
   /** Löschen ist nur zulässig, wenn kein Routenstart und kein Fahrzeug-Heimatpunkt betroffen ist. */
   canDelete(id: string): boolean;
   deleteObject(id: string): void;
+  /** Neuer beidseitiger Fahrweg (3 m) zwischen zwei Punkten auf dem 0,5-m-Raster. */
+  addWay(from: { x: number; y: number }, to: { x: number; y: number }): void;
+  deleteWay(id: string): void;
 }
 
 function clampRectInto(obj: LayoutObject, widthM: number, depthM: number, x: number, y: number) {
@@ -132,6 +135,28 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
       !sc.tuggerRoutes.some((r) => aps.has(r.startAccessPointId)) &&
       !sc.fleet.some((v) => aps.has(v.homeAccessPointId))
     );
+  },
+
+  addWay(from, to) {
+    get().apply('Verkehrsweg anlegen', (d) => {
+      let n = d.layout.ways.length + 1;
+      while (d.layout.ways.some((w) => w.id === `W-${String(n)}`)) n++;
+      d.layout.ways.push({
+        id: `W-${String(n)}`,
+        from,
+        to,
+        widthM: 3,
+        usage: 'vehicle',
+        direction: 'both',
+        allowedVehicleKinds: ['tugger', 'forklift', 'agv'],
+      });
+    });
+  },
+
+  deleteWay(id) {
+    get().apply(`Verkehrsweg löschen ${id}`, (d) => {
+      d.layout.ways = d.layout.ways.filter((w) => w.id !== id);
+    });
   },
 
   deleteObject(id) {

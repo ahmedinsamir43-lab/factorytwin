@@ -58,6 +58,13 @@ export const layoutObjectSchema = z.discriminatedUnion('type', [
     stationId: id,
     slots: z.array(slotSchema),
   }),
+  /** GLT-Bereitstellfläche (Bodenstellplätze) am Verbauort, Annahme A-19. */
+  z.object({
+    ...objectBase,
+    type: z.literal('stagingArea'),
+    stationId: id,
+    slots: z.array(slotSchema),
+  }),
   z.object({ ...objectBase, type: z.literal('supermarket'), pickTimePerLtS: distSchema }),
   z.object({ ...objectBase, type: z.literal('buffer'), capacityUnits: posInt }),
   z.object({ ...objectBase, type: z.literal('emptiesArea'), capacityLT: posInt }),
@@ -306,7 +313,7 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
     }
     if (o.type === 'station' && !lineIds.has(o.lineId))
       issue(['layout', 'objects', i, 'lineId'], `unbekannte Linie ${o.lineId}`);
-    if (o.type === 'lineRack') {
+    if (o.type === 'lineRack' || o.type === 'stagingArea') {
       if (!stations.has(o.stationId))
         issue(['layout', 'objects', i, 'stationId'], `unbekannte Station ${o.stationId}`);
       o.slots.forEach((sl, j) => {
@@ -326,8 +333,13 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
   s.supply.forEach((p, i) => {
     if (!parts.has(p.partNo)) issue(['supply', i, 'partNo'], `unbekannte Sachnummer ${p.partNo}`);
     const pou = objects.get(p.pointOfUseId);
-    if (pou?.type !== 'lineRack')
+    if (p.kind === 'kanban' && pou?.type !== 'lineRack')
       issue(['supply', i, 'pointOfUseId'], `Verbauort ${p.pointOfUseId} ist kein Linienregal`);
+    if (p.kind === 'unlimited' && pou?.type !== 'lineRack' && pou?.type !== 'stagingArea')
+      issue(
+        ['supply', i, 'pointOfUseId'],
+        `Verbauort ${p.pointOfUseId} ist weder Linienregal noch GLT-Bereitstellfläche`,
+      );
     if (p.kind === 'kanban') {
       if (objects.get(p.sourceId)?.type !== 'supermarket')
         issue(['supply', i, 'sourceId'], `Quelle ${p.sourceId} ist kein Supermarkt`);

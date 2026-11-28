@@ -143,16 +143,16 @@ Die Kartenzahl folgt aus K = ⌈D · (T_W + T_S) · (1 + α) / C⌉ mit (T_W + T
   - Vereinfachung: Jeder KLT belegt unabhängig von seiner Größe einen Platz. Ein KLT 3147 zählt also wie ein KLT 6147. Das ist konservativ.
 - **Umlaufzeit** (deterministische Näherung): T_Umlauf = L / v + n_Halte · t_Halt + Σ t_Umschlag.
   - Rundkurs L = 140 m: Einbahn-Rechteck um Supermarkt und Linie, Werte aus `scenarios/demo-cockpit.json`. v = 1,4 m/s.
-  - 7 Haltestellen à 30 s, eine je Linienregal.
+  - 6 Haltestellen à 30 s, eine je Linienregal. Die Prüfstation ST-070 hat kein Linienregal.
     - In der Praxis bedient ein Halt eher zwei Regale, es wären also 3–4 Halte; der Fahrer geht dann am Zug entlang.
     - Die Modellvereinfachung kostet ≈ 90 s je Umlauf (Erfahrungswert des `logistik-reviewer`).
   - Umschlag an der Linie: je Umlauf ≈ 20,5 Voll- und 20,5 Leer-KLT à 10 s ≈ 410 s.
   - **Umschlag am Supermarkt-Bahnhof:** Der Fahrer lädt das Leergut ab und das vorkommissionierte Vollgut auf, ohne Wechselanhänger. Das sind weitere ≈ 410 s (**Annahme**).
-  - Ergebnis: T_Umlauf ≈ 100 s + 210 s + 410 s + 410 s ≈ 1 130 s ≈ 18,8 min.
-  - Der Fahrer ist damit zu ≈ 63 % des 30-min-Zyklus gebunden. Die Kommissionierung übernimmt eine eigene Rolle im Supermarkt.
+  - Ergebnis: T_Umlauf ≈ 100 s + 180 s + 410 s + 410 s ≈ 1 100 s ≈ 18,3 min.
+  - Der Fahrer ist damit zu ≈ 61 % des 30-min-Zyklus gebunden. Die Kommissionierung übernimmt eine eigene Rolle im Supermarkt.
 - **Planungshebel für die Vorführung:** Ein kürzerer Zyklus von 20 min senkt die Wiederbeschaffungszeit.
   - Beim Airbag LL sinkt die Kartenzahl auf ⌈45 · 0,667 · 1,15 / 4⌉ = 9, der Bestand am Band also deutlich.
-  - Im Gegenzug steigt die zeitliche Bindung des Fahrers auf ≈ 71 %: 100 s + 210 s + 2 · 27,3 KLT · 10 s ≈ 856 s je 20-min-Umlauf.
+  - Im Gegenzug steigt die zeitliche Bindung des Fahrers auf ≈ 69 %: 100 s + 180 s + 2 · 27,3 KLT · 10 s ≈ 826 s je 20-min-Umlauf.
   - Damit ist der Zielkonflikt zwischen Bestand am Verbauort und Fördermitteleinsatz quantifizierbar.
 - **Limitation:** Schleppkurven des 10 m langen Zugs in den 90°-Ecken bei 3 m Wegbreite werden nicht betrachtet (Annahme A-02). In der Praxis werden Kurven häufig auf 3,5–4,5 m aufgeweitet (Erfahrungswert).
 
@@ -195,7 +195,7 @@ Die Kartenzahl folgt aus K = ⌈D · (T_W + T_S) · (1 + α) / C⌉ mit (T_W + T
 | Rolle                             | Kopfzahl | Begründung                                                                   |
 | --------------------------------- | -------- | ---------------------------------------------------------------------------- |
 | Werker:in                         | 7        | 1 je Station (Annahme)                                                       |
-| Routenzugfahrer:in                | 1        | 1 Routenzug, ≈ 63 % gebunden (Abschnitt 6.2)                                 |
+| Routenzugfahrer:in                | 1        | 1 Routenzug, ≈ 61 % gebunden (Abschnitt 6.2)                                 |
 | Kommissionierer:in Supermarkt     | 1        | ≈ 20,5 KLT je 30 min à 15 s ≈ 17 % Auslastung zuzüglich Supermarkt-Nachschub |
 | Staplerfahrer:in                  | 5        | Abschnitt 6.3; die Entladung im Wareneingang übernimmt der Staplerpool       |
 | Wareneingang (Buchung, Kontrolle) | 1        | ohne Flurförderzeug                                                          |

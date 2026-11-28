@@ -106,3 +106,32 @@ describe('Szenario-Schema', () => {
     expect(issuesOf({ ...demo(), schemaVersion: 2 }).length).toBeGreaterThan(0);
   });
 });
+
+describe('GLT-Bereitstellflächen', () => {
+  it('nehmen nur unbegrenzt verfügbare Teile auf, Kanban erfordert ein Linienregal', () => {
+    const s = demo();
+    const glt = s.supply.find((p) => p.kind === 'unlimited');
+    const k = s.supply.find((p) => p.kind === 'kanban');
+    if (!glt || k?.kind !== 'kanban') throw new Error('Demo unvollständig');
+    glt.pointOfUseId = 'SM-1';
+    k.pointOfUseId = 'BF-010';
+    const issues = issuesOf(s).join('\n');
+    expect(issues).toMatch(/weder Linienregal noch GLT-Bereitstellfläche/);
+    expect(issues).toMatch(/BF-010 ist kein Linienregal/);
+  });
+
+  it('das Demo-Szenario führt GLT ausschließlich auf Bereitstellflächen', () => {
+    const s = demo();
+    const glt = new Set(
+      s.parts
+        .filter(
+          (p) => s.catalog.containerTypes.find((c) => c.id === p.containerTypeId)?.class === 'GLT',
+        )
+        .map((p) => p.partNo),
+    );
+    for (const o of s.layout.objects) {
+      if (o.type === 'lineRack') for (const sl of o.slots) expect(glt.has(sl.partNo)).toBe(false);
+      if (o.type === 'stagingArea') for (const sl of o.slots) expect(glt.has(sl.partNo)).toBe(true);
+    }
+  });
+});

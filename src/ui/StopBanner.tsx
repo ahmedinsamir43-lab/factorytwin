@@ -18,10 +18,13 @@ export function StopBanner() {
         })
       : info.cause === 'failure'
         ? t('run.stopBanner.failure', { station: info.station })
-        : t('run.stopBanner.overrun', { station: info.station });
+        : info.cause === 'staffing'
+          ? t('run.stopBanner.staffing', { station: info.station })
+          : t('run.stopBanner.overrun', { station: info.station });
+  const icon = { missingPart: '!', failure: '✕', staffing: '∅', overrun: '⏱' }[info.cause];
   return (
     <p className={`stop-banner ${info.cause}`} role="status">
-      {info.cause === 'missingPart' ? '!' : info.cause === 'failure' ? '✕' : '⏱'} {text}
+      {icon} {text}
     </p>
   );
 }

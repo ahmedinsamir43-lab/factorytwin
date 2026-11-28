@@ -20,7 +20,7 @@ const defaultFactory: WorkerFactory = () =>
 
 /** Ursache des aktuellen bzw. zuletzt beobachteten Bandstillstands (Befund H4). */
 export interface StopInfo {
-  readonly cause: 'missingPart' | 'failure' | 'overrun';
+  readonly cause: 'missingPart' | 'failure' | 'staffing' | 'overrun';
   readonly station: string;
   readonly parts: readonly string[];
 }
@@ -35,6 +35,8 @@ export function stopInfoOf(snapshot: Snapshot): StopInfo | undefined {
   if (missing) return { cause: 'missingPart', station: missing.station, parts: missing.parts };
   const down = line.waitingFor.find((w) => w.state === 'down');
   if (down) return { cause: 'failure', station: down.station, parts: [] };
+  const unstaffed = line.waitingFor.find((w) => w.state === 'unstaffed');
+  if (unstaffed) return { cause: 'staffing', station: unstaffed.station, parts: [] };
   const working = line.waitingFor[0];
   return working ? { cause: 'overrun', station: working.station, parts: [] } : undefined;
 }

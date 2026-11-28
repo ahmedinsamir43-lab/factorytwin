@@ -38,4 +38,14 @@ describe('Stillstandsursache für den Hinweis (H4, US-205)', () => {
     );
     expect(stopInfoOf(snap([], false))).toBeUndefined();
   });
+
+  it('Personalmangel nach Störung, vor Taktüberschreitung', () => {
+    const info = stopInfoOf(
+      snap([
+        { station: 'ST-010', state: 'working', parts: [] },
+        { station: 'ST-070', state: 'unstaffed', parts: [] },
+      ]),
+    );
+    expect(info).toEqual({ cause: 'staffing', station: 'ST-070', parts: [] });
+  });
 });

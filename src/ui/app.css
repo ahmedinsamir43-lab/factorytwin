@@ -414,6 +414,11 @@ table.small td {
   color: #ffffff;
 }
 
+.stop-banner.staffing {
+  background: #e65100;
+  color: #ffffff;
+}
+
 .stop-banner.failure {
   background: #6a1b9a;
   color: #ffffff;

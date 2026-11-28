@@ -3,7 +3,7 @@
   "meta": {
     "id": "demo-cockpit",
     "name": "Cockpit-Vormontage (OEM) – Demo v0",
-    "description": "Synthetisches Demo-Szenario nach docs/demo-szenario.md, Version v0 (M1): getaktete Linie mit 7 Stationen, Kanban-Kreislauf (13 Regelkreise) mit einem Routenzug; GLT-Teile auf GLT-Bereitstellflächen, in v0 als unbegrenzt verfügbar angenommen.",
+    "description": "Synthetisches Demo-Szenario nach docs/demo-szenario.md, Version v0 (M1): getaktete Linie mit 7 Stationen, Kanban-Kreislauf (13 Regelkreise) mit einem Routenzug; GLT-Teile auf GLT-Bereitstellflächen, Kabelsatz auf einem JIS-Platzhalter, in v0 als unbegrenzt verfügbar angenommen.",
     "perspective": "OEM",
     "synthetic": true,
     "assumptionsNote": "Alle Werte sind synthetische Annahmen; Herleitung in docs/demo-szenario.md. Bewusste Schwachstelle S-1: Airbag LL mit 10 statt 13 Kanban-Karten (regelmäßige Fehlteile erwartet)."
@@ -225,13 +225,13 @@
         "slots": [
           {
             "partNo": "81-5001-L",
-            "maxFullLT": 10,
+            "maxFullLT": 13,
             "initialFullLT": 10
           },
           {
             "partNo": "81-5001-R",
-            "maxFullLT": 2,
-            "initialFullLT": 2
+            "maxFullLT": 3,
+            "initialFullLT": 3
           },
           {
             "partNo": "07-0812",
@@ -265,28 +265,28 @@
         "slots": [
           {
             "partNo": "81-6001",
-            "maxFullLT": 3,
-            "initialFullLT": 3
+            "maxFullLT": 4,
+            "initialFullLT": 4
           },
           {
             "partNo": "81-6002",
-            "maxFullLT": 7,
-            "initialFullLT": 7
-          },
-          {
-            "partNo": "81-6101",
-            "maxFullLT": 5,
-            "initialFullLT": 5
-          },
-          {
-            "partNo": "81-6102",
             "maxFullLT": 8,
             "initialFullLT": 8
           },
           {
+            "partNo": "81-6101",
+            "maxFullLT": 6,
+            "initialFullLT": 6
+          },
+          {
+            "partNo": "81-6102",
+            "maxFullLT": 9,
+            "initialFullLT": 9
+          },
+          {
             "partNo": "81-6103",
-            "maxFullLT": 3,
-            "initialFullLT": 3
+            "maxFullLT": 5,
+            "initialFullLT": 5
           }
         ]
       },
@@ -401,36 +401,6 @@
             "partNo": "81-1001-R",
             "maxFullLT": 2,
             "initialFullLT": 2
-          },
-          {
-            "partNo": "81-2001",
-            "maxFullLT": 2,
-            "initialFullLT": 2
-          },
-          {
-            "partNo": "81-2002",
-            "maxFullLT": 2,
-            "initialFullLT": 2
-          },
-          {
-            "partNo": "81-2003",
-            "maxFullLT": 2,
-            "initialFullLT": 2
-          },
-          {
-            "partNo": "81-2004",
-            "maxFullLT": 2,
-            "initialFullLT": 2
-          },
-          {
-            "partNo": "81-2005",
-            "maxFullLT": 2,
-            "initialFullLT": 2
-          },
-          {
-            "partNo": "81-2006",
-            "maxFullLT": 2,
-            "initialFullLT": 2
           }
         ]
       },
@@ -530,6 +500,52 @@
             "partNo": "81-8001-R",
             "maxFullLT": 2,
             "initialFullLT": 2
+          }
+        ]
+      },
+      {
+        "id": "JIS-010",
+        "name": "JIS-Bereitstellplatz Kabelsatz (Platzhalter bis US-208)",
+        "type": "stagingArea",
+        "stationId": "ST-010",
+        "rect": {
+          "x": 14,
+          "y": 38,
+          "w": 6,
+          "h": 4
+        },
+        "rotation": 0,
+        "accessPoints": [],
+        "slots": [
+          {
+            "partNo": "81-2001",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2002",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2003",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2004",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2005",
+            "maxFullLT": 1,
+            "initialFullLT": 1
+          },
+          {
+            "partNo": "81-2006",
+            "maxFullLT": 1,
+            "initialFullLT": 1
           }
         ]
       }
@@ -678,11 +694,22 @@
       {
         "id": "GLT-SG",
         "class": "GLT",
-        "designation": "Sondergestell Querträger",
+        "designation": "Sondergestell (Querträger, Instrumententafel)",
         "outerMm": {
           "l": 1600,
           "w": 1200,
           "h": 1100
+        },
+        "foldable": false
+      },
+      {
+        "id": "JIS-SG",
+        "class": "GLT",
+        "designation": "JIS-Sequenzgestell (10 Plätze)",
+        "outerMm": {
+          "l": 1600,
+          "w": 1000,
+          "h": 1200
         },
         "foldable": false
       }
@@ -738,43 +765,43 @@
     {
       "partNo": "81-2001",
       "description": "Kabelsatz Cockpit LL Basis",
-      "containerTypeId": "GLT-GB",
-      "qtyPerContainer": 20,
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
       "variantSpecific": true
     },
     {
       "partNo": "81-2002",
       "description": "Kabelsatz Cockpit LL Komfort",
-      "containerTypeId": "GLT-GB",
-      "qtyPerContainer": 20,
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
       "variantSpecific": true
     },
     {
       "partNo": "81-2003",
       "description": "Kabelsatz Cockpit LL Premium",
-      "containerTypeId": "GLT-GB",
-      "qtyPerContainer": 20,
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
       "variantSpecific": true
     },
     {
       "partNo": "81-2004",
       "description": "Kabelsatz Cockpit RL Basis",
-      "containerTypeId": "GLT-GB",
-      "qtyPerContainer": 20,
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
       "variantSpecific": true
     },
     {
       "partNo": "81-2005",
       "description": "Kabelsatz Cockpit RL Komfort",
-      "containerTypeId": "GLT-GB",
-      "qtyPerContainer": 20,
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
       "variantSpecific": true
     },
     {
       "partNo": "81-2006",
       "description": "Kabelsatz Cockpit RL Premium",
-      "containerTypeId": "GLT-GB",
-      "qtyPerContainer": 20,
+      "containerTypeId": "JIS-SG",
+      "qtyPerContainer": 10,
       "variantSpecific": true
     },
     {
@@ -1368,32 +1395,32 @@
     {
       "kind": "unlimited",
       "partNo": "81-2001",
-      "pointOfUseId": "BF-010"
+      "pointOfUseId": "JIS-010"
     },
     {
       "kind": "unlimited",
       "partNo": "81-2002",
-      "pointOfUseId": "BF-010"
+      "pointOfUseId": "JIS-010"
     },
     {
       "kind": "unlimited",
       "partNo": "81-2003",
-      "pointOfUseId": "BF-010"
+      "pointOfUseId": "JIS-010"
     },
     {
       "kind": "unlimited",
       "partNo": "81-2004",
-      "pointOfUseId": "BF-010"
+      "pointOfUseId": "JIS-010"
     },
     {
       "kind": "unlimited",
       "partNo": "81-2005",
-      "pointOfUseId": "BF-010"
+      "pointOfUseId": "JIS-010"
     },
     {
       "kind": "unlimited",
       "partNo": "81-2006",
-      "pointOfUseId": "BF-010"
+      "pointOfUseId": "JIS-010"
     },
     {
       "kind": "kanban",
@@ -1442,7 +1469,7 @@
       "partNo": "81-5001-R",
       "pointOfUseId": "LR-040",
       "sourceId": "SM-1",
-      "cards": 2,
+      "cards": 3,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1470,7 +1497,7 @@
       "partNo": "81-6001",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 3,
+      "cards": 4,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1479,7 +1506,7 @@
       "partNo": "81-6002",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 7,
+      "cards": 8,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1488,7 +1515,7 @@
       "partNo": "81-6101",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 5,
+      "cards": 6,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1497,7 +1524,7 @@
       "partNo": "81-6102",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 8,
+      "cards": 9,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },
@@ -1506,7 +1533,7 @@
       "partNo": "81-6103",
       "pointOfUseId": "LR-050",
       "sourceId": "SM-1",
-      "cards": 3,
+      "cards": 5,
       "trigger": "onEmpty",
       "tuggerRouteId": "RZ-ROUTE-1"
     },

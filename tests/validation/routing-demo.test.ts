@@ -142,20 +142,32 @@ describe('Wegfindung Demo-Szenario: Einbahn-Rundkurs', () => {
 
 /**
  * Routenzug-Umlaufzeit (deterministisch): T = L/v + n · t_Halt + Σ t_Umschlag.
- * Noch nicht prüfbar, weil das Fahrzeugmodell erst mit US-110 entsteht. Hier wird nur der
- * erwartete Wert aus der RouteTable-Länge und den Fahrzeugparametern dokumentiert.
+ * Noch nicht prüfbar, weil das Fahrzeugmodell erst mit US-110 entsteht. Hier wird der erwartete
+ * Wert nach docs/demo-szenario.md, Abschn. 6.2, aus RouteTable-Länge, Fahrzeugtyp und den
+ * Bedarfsdaten des Szenarios hergeleitet:
+ * - L = 140 m, v = 1,4 m/s (beladen, auf dem gesamten Umlauf) ⇒ 100 s
+ * - 6 Halte à 30 s (je Linienregal einer; ST-070 ohne Linienregal) ⇒ 180 s
+ * - KLT-Bedarf 40,933 KLT/h = 614/15 KLT/h (13 Kanban-Regelkreise) ⇒ je 30-min-Umlauf
+ *   n = 307/15 ≈ 20,47 Voll- und ebenso viele Leer-KLT
+ * - Umschlag an der Linie (Voll ab, Leer auf) und am Supermarkt-Bahnhof (Leer ab, Voll auf)
+ *   je 10 s/KLT ⇒ 2 · 2n · 10 s = 12 280/15 s ≈ 818,7 s
+ * ⇒ T_Umlauf = 100 + 180 + 818,67 = 3 296/3 s ≈ 1 098,7 s ≈ 18,3 min, Fahrerbindung ≈ 61 %.
  */
 describe('Routenzug-Umlaufzeit (erwarteter Wert, Prüfung ab US-110)', () => {
   const vt = demo.catalog.vehicleTypes.find((t) => t.id === 'VT-RZ');
+  const cycleS = route?.cycle.kind === 'fixedInterval' ? route.cycle.intervalS : Number.NaN;
+  const constant = (d: { kind: string; value?: number } | undefined) =>
+    d?.kind === 'const' ? (d.value ?? Number.NaN) : Number.NaN;
 
   it('Fahr- und Halteanteil aus RouteTable-Länge und Fahrzeugtyp', () => {
     const seq = ['AP-SM-1', ...(route?.stops ?? []).map((s) => s.accessPointId), 'AP-SM-1'];
     const length = seq.slice(1).reduce((a, to, i) => a + rt.distance(seq[i] ?? '', to), 0);
     const nStops = route?.stops.length ?? 0;
-    const tHalt = vt?.stopOverheadS.kind === 'const' ? vt.stopOverheadS.value : Number.NaN;
+    const tHalt = constant(vt?.stopOverheadS);
     expect(length).toBe(140);
     expect(nStops).toBe(6);
     expect(tHalt).toBe(30);
+    expect(cycleS).toBe(1800);
     // beladen 1,4 m/s ⇒ 100 s; leer 1,7 m/s ⇒ 82,35 s
     expect(relErr(length / (vt?.speedLoadedMps ?? Number.NaN), 100)).toBeLessThanOrEqual(
       ROUTING_TOL,
@@ -164,9 +176,53 @@ describe('Routenzug-Umlaufzeit (erwarteter Wert, Prüfung ab US-110)', () => {
       ROUTING_TOL,
     );
     expect(nStops * tHalt).toBe(180);
-    // Erwartung für US-110 bei n_LT umgeschlagenen Ladungsträgern à 10 s:
-    // T_Umlauf = 100 s + 180 s + 10 s · n_LT (bei v = 1,4 m/s auf dem gesamten Umlauf)
+    // Je Linienregal mit Kanban-Regelkreis genau ein Halt, ST-070 hat kein Linienregal
+    const racks = demo.layout.objects.filter((o) => o.type === 'lineRack').map((o) => o.id);
+    expect(racks).toEqual(['LR-010', 'LR-020', 'LR-030', 'LR-040', 'LR-050', 'LR-060']);
+    expect((route?.stops ?? []).map((s) => s.accessPointId.replace('AP-', '')).sort()).toEqual(
+      racks,
+    );
   });
 
-  it.todo('simulierte Umlaufzeit = L/v + n · t_Halt + Σ t_Umschlag (Fahrzeugmodell US-110)');
+  it('Umschlaganteil und erwartete Umlaufzeit aus den Bedarfsdaten (Abschn. 6.2)', () => {
+    const rate = 3600 / (demo.lines[0]?.taktTimeS ?? Number.NaN);
+    expect(rate).toBe(50);
+    const share = (id: string) =>
+      id === '*' ? 1 : (demo.products.find((p) => p.id === id)?.mixShare ?? Number.NaN);
+    let kltPerH = 0;
+    let loops = 0;
+    for (const sp of demo.supply) {
+      if (sp.kind !== 'kanban') continue;
+      loops++;
+      expect(sp.tuggerRouteId).toBe(route?.id);
+      const station = sp.pointOfUseId.replace('LR-', 'ST-');
+      const demand = demo.bom
+        .filter((b) => b.partNo === sp.partNo && b.stationId === station)
+        .reduce((a, b) => a + rate * share(b.productVariantId) * b.qtyPerUnit, 0);
+      const qty = demo.parts.find((p) => p.partNo === sp.partNo)?.qtyPerContainer ?? Number.NaN;
+      kltPerH += demand / qty;
+    }
+    expect(loops).toBe(13);
+    // Handrechnung Abschn. 6.1: Σ KLT/h = 40,93 = 614/15
+    expect(relErr(kltPerH, 614 / 15)).toBeLessThanOrEqual(ROUTING_TOL);
+
+    const nPerCycle = (kltPerH * cycleS) / 3600; // je Umlauf Voll-KLT = Leer-KLT (Gleichgewicht)
+    const tLoad = constant(vt?.loadTimePerLtS);
+    const tUnload = constant(vt?.unloadTimePerLtS);
+    expect([tLoad, tUnload]).toEqual([10, 10]);
+    const handlingLine = nPerCycle * tUnload + nPerCycle * tLoad; // Voll ab, Leer auf
+    const handlingSm = nPerCycle * tUnload + nPerCycle * tLoad; // Leer ab, Voll auf
+    expect(relErr(handlingLine, 6140 / 15)).toBeLessThanOrEqual(ROUTING_TOL); // ≈ 409,3 s
+    const tour = 140 / (vt?.speedLoadedMps ?? Number.NaN) + 6 * 30 + handlingLine + handlingSm;
+    expect(relErr(tour, 3296 / 3)).toBeLessThanOrEqual(ROUTING_TOL); // ≈ 1 098,7 s ≈ 18,3 min
+    expect(tour / cycleS).toBeCloseTo(0.61, 2); // Fahrerbindung ≈ 61 %
+  });
+
+  // Erwartung für US-110 (deterministischer Fall, konstante Zeiten, v = 1,4 m/s auf dem gesamten
+  // Umlauf): T_Umlauf = 100 s + 6 · 30 s + 10 s · (n_ab + n_auf)_Linie + 10 s · (n_ab + n_auf)_SM,
+  // im Mittel 3 296/3 s ≈ 1 098,7 s (rel. 1e-9 gegen die simulierte Umlaufzeit bei vorgegebenen
+  // KLT-Mengen je Umlauf; stochastisch: Mittel über ≥ 10 Replikationen im 95-%-KI).
+  it.todo(
+    'simulierte Umlaufzeit = 100 s + 180 s + 10 s/KLT · (Linie + Supermarkt-Bahnhof), Mittel ≈ 1 098,7 s (US-110)',
+  );
 });

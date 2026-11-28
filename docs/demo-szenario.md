@@ -56,7 +56,7 @@ Die Linie ist synchron getaktet und hat 7 Stationen. Danach folgt ein Sequenzpuf
 | ST-070  | Elektrische Prüfung und Sichtkontrolle                            | Dreieck(0,85; 0,93; 1,05) · T | wie oben    |
 
 - **ST-070** ist bewusst knapper ausgetaktet, sodass Taktüberschreitungen sichtbar werden. Das ist eine **Annahme** für die Vorführung.
-  - Die Wahrscheinlichkeit einer Taktüberschreitung beträgt ≈ 10 % je Takt. In einer real ausgetakteten Linie läge sie bei unter 1–2 % (Erfahrungswert).
+  - Die Wahrscheinlichkeit einer Taktüberschreitung an ST-070 beträgt ≈ 10 % je Takt, an den übrigen Stationen je ≈ 1,5 %. Auf Linienebene überschreitet damit in ≈ 18 % der Takte mindestens eine Station den Takt (1 − 0,985⁶ · 0,90). In einer real ausgetakteten Linie läge der Wert je Station bei unter 1–2 % (Erfahrungswert).
   - Der Ausbringungsverlust ist trotzdem gering (≈ 0,1–0,3 s je Takt). Die Wirkung zeigt sich vor allem in der Zahl der Taktüberschreitungen.
 - **Störungen:** An Handarbeitsplätzen treten eher häufige, kurze Stillstände auf. Dafür stehen MTBF 4 h und MTTR 3 min (Erfahrungswert des `logistik-reviewer`).
 
@@ -69,20 +69,20 @@ Die Linie ist synchron getaktet und hat 7 Stationen. Danach folgt ein Sequenzpuf
 
 ## 5 Teilestamm, Stückliste, Steuerung
 
-| Sachnummer     | Bezeichnung                      | Variante                  | Station            | Menge/Einheit | Ladungsträger                       | Füllmenge  | Steuerung                                                     |
-| -------------- | -------------------------------- | ------------------------- | ------------------ | ------------- | ----------------------------------- | ---------- | ------------------------------------------------------------- |
-| 81-1001-L / -R | Querträger Cockpit               | LL / RL                   | ST-010             | 1             | GLT Sondergestell                   | 8          | Bestellpunkt (s=1, Q=1), Stapler aus Lager                    |
-| 81-2001…2006   | Kabelsatz Cockpit                | 6 Varianten               | ST-010             | 1             | Sequenzgestell (JIS) bzw. Gitterbox | 10 bzw. 20 | JIS vom Lieferanten (US-208); Rückfall: Bestellpunkt, Stapler |
-| 81-3001        | Klimagerät                       | –                         | ST-020             | 1             | GLT                                 | 6          | Bestellpunkt (s=1, Q=1), Stapler                              |
-| 81-4001-L / -R | Lenksäule                        | LL / RL                   | ST-030             | 1             | GLT                                 | 12         | Bestellpunkt (s=1, Q=1), Stapler                              |
-| 81-5001-L / -R | Airbagmodul Beifahrer            | LL / RL                   | ST-040             | 1             | VDA-KLT 6147                        | 4          | Kanban, Routenzug                                             |
-| 81-5101-L / -R | Handschuhkasten                  | LL / RL                   | ST-040             | 1             | GLT                                 | 16         | Bestellpunkt (s=1, Q=1), Stapler                              |
-| 81-6001 / 6002 | Kombiinstrument analog / digital | Basis / Komfort+Premium   | ST-050             | 1             | VDA-KLT 6147                        | 6          | Kanban, Routenzug                                             |
-| 81-6101…6103   | Head Unit                        | Basis / Komfort / Premium | ST-050             | 1             | VDA-KLT 6147                        | 4          | Kanban, Routenzug                                             |
-| 81-8001-L / -R | Instrumententafel (Oberschale)   | LL / RL                   | ST-060             | 1             | GLT Sondergestell                   | 6          | Bestellpunkt (s=1, Q=1), Stapler                              |
-| 81-7001        | Luftdüsen-Set                    | –                         | ST-060             | 1             | VDA-KLT 6147                        | 10         | Kanban, Routenzug                                             |
-| 07-0812        | Schraube M6                      | –                         | ST-020/030/040/060 | 6 / 4 / 2 / 4 | VDA-KLT 3147                        | 500        | Kanban, Routenzug (4 Regelkreise)                             |
-| 07-0950        | Befestigungsclip                 | –                         | ST-010             | 20            | VDA-KLT 3147                        | 1 000      | Kanban, Routenzug                                             |
+| Sachnummer     | Bezeichnung                      | Variante                  | Station            | Menge/Einheit | Ladungsträger      | Füllmenge | Steuerung                                                                             |
+| -------------- | -------------------------------- | ------------------------- | ------------------ | ------------- | ------------------ | --------- | ------------------------------------------------------------------------------------- |
+| 81-1001-L / -R | Querträger Cockpit               | LL / RL                   | ST-010             | 1             | GLT Sondergestell  | 8         | Bestellpunkt (s=1, Q=1), Stapler aus Lager                                            |
+| 81-2001…2006   | Kabelsatz Cockpit                | 6 Varianten               | ST-010             | 1             | JIS-Sequenzgestell | 10        | JIS vom Lieferanten (US-208); in v0 Platzhalter (2 Gestellplätze westlich von ST-010) |
+| 81-3001        | Klimagerät                       | –                         | ST-020             | 1             | GLT                | 6         | Bestellpunkt (s=1, Q=1), Stapler                                                      |
+| 81-4001-L / -R | Lenksäule                        | LL / RL                   | ST-030             | 1             | GLT                | 12        | Bestellpunkt (s=1, Q=1), Stapler                                                      |
+| 81-5001-L / -R | Airbagmodul Beifahrer            | LL / RL                   | ST-040             | 1             | VDA-KLT 6147       | 4         | Kanban, Routenzug                                                                     |
+| 81-5101-L / -R | Handschuhkasten                  | LL / RL                   | ST-040             | 1             | GLT                | 16        | Bestellpunkt (s=1, Q=1), Stapler                                                      |
+| 81-6001 / 6002 | Kombiinstrument analog / digital | Basis / Komfort+Premium   | ST-050             | 1             | VDA-KLT 6147       | 6         | Kanban, Routenzug                                                                     |
+| 81-6101…6103   | Head Unit                        | Basis / Komfort / Premium | ST-050             | 1             | VDA-KLT 6147       | 4         | Kanban, Routenzug                                                                     |
+| 81-8001-L / -R | Instrumententafel (Oberschale)   | LL / RL                   | ST-060             | 1             | GLT Sondergestell  | 6         | Bestellpunkt (s=1, Q=1), Stapler                                                      |
+| 81-7001        | Luftdüsen-Set                    | –                         | ST-060             | 1             | VDA-KLT 6147       | 10        | Kanban, Routenzug                                                                     |
+| 07-0812        | Schraube M6                      | –                         | ST-020/030/040/060 | 6 / 4 / 2 / 4 | VDA-KLT 3147       | 500       | Kanban, Routenzug (4 Regelkreise)                                                     |
+| 07-0950        | Befestigungsclip                 | –                         | ST-010             | 20            | VDA-KLT 3147       | 1 000     | Kanban, Routenzug                                                                     |
 
 **Umfang:** 25 Sachnummern, davon 10 KLT-Sachnummern in 13 Kanban-Regelkreisen und 15 GLT- bzw. JIS-Sachnummern.
 
@@ -118,23 +118,29 @@ Alle Bedarfe beziehen sich auf 50 Einheiten je Stunde Betriebszeit.
 | Regelkreis (Sachnummer, Verbauort) | Bedarf Stk/h | Füllmenge | KLT/h     | Kanban-Karten K         |
 | ---------------------------------- | ------------ | --------- | --------- | ----------------------- |
 | Airbag LL, ST-040                  | 45,0         | 4         | 11,25     | 13 (Basisfall: 10, S-1) |
-| Airbag RL, ST-040                  | 5,0          | 4         | 1,25      | 2                       |
-| Kombi analog, ST-050               | 15,0         | 6         | 2,50      | 3                       |
-| Kombi digital, ST-050              | 35,0         | 6         | 5,83      | 7                       |
-| Head Unit Basis, ST-050            | 15,0         | 4         | 3,75      | 5                       |
-| Head Unit Komfort, ST-050          | 25,0         | 4         | 6,25      | 8                       |
-| Head Unit Premium, ST-050          | 10,0         | 4         | 2,50      | 3                       |
+| Airbag RL, ST-040                  | 5,0          | 4         | 1,25      | 3                       |
+| Kombi analog, ST-050               | 15,0         | 6         | 2,50      | 4                       |
+| Kombi digital, ST-050              | 35,0         | 6         | 5,83      | 8                       |
+| Head Unit Basis, ST-050            | 15,0         | 4         | 3,75      | 6                       |
+| Head Unit Komfort, ST-050          | 25,0         | 4         | 6,25      | 9                       |
+| Head Unit Premium, ST-050          | 10,0         | 4         | 2,50      | 5                       |
 | Luftdüsen-Set, ST-060              | 50,0         | 10        | 5,00      | 6                       |
 | Schraube M6, ST-020                | 300,0        | 500       | 0,60      | 2                       |
 | Schraube M6, ST-030                | 200,0        | 500       | 0,40      | 2                       |
 | Schraube M6, ST-040                | 100,0        | 500       | 0,20      | 2                       |
 | Schraube M6, ST-060                | 200,0        | 500       | 0,40      | 2                       |
 | Befestigungsclip, ST-010           | 1 000,0      | 1 000     | 1,00      | 2                       |
-| **Summe (13 Regelkreise)**         |              |           | **40,93** | **57 (Basisfall: 54)**  |
+| **Summe (13 Regelkreise)**         |              |           | **40,93** | **64 (Basisfall: 61)**  |
 
-Die Kartenzahl folgt aus K = ⌈D · (T_W + T_S) · (1 + α) / C⌉ mit (T_W + T_S) = 2 · 30 min = 1 h (Annahme A-06) und α = 0,15. Mindestens werden 2 Karten angesetzt (Zweibehälterprinzip).
+Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉) mit T_WBZ = 2 · 30 min = 1 h (Annahme A-06).
 
-- **Beispiel Airbag LL:** K = ⌈45 · 1 · 1,15 / 4⌉ = ⌈12,94⌉ = 13.
+- **Sicherheitsbestand:** SB = max(α · D · T_WBZ; z · σ_WBZ) mit α = 0,15 und z = 2,33, das entspricht einem Servicegrad von 99 % (Annahme A-21).
+- **Streuung des Bedarfs:** σ_WBZ ist die Standardabweichung des Bedarfs innerhalb der Wiederbeschaffungszeit. Sie ergibt sich aus dem Variantenmix: Bei 50 Einheiten je Stunde und Variantenanteil p ist der Bedarf binomialverteilt, σ_WBZ = √(50 · p · (1 − p)). Für Gleichteile wie Schrauben, Clips und Luftdüsen ist σ = 0, dort wirkt allein α.
+- **Begründung:** Eine erste Fassung verwendete nur den pauschalen Faktor α. In der Simulation (US-110) führte sie bei Varianten mit geringem Anteil (Airbag RL, Head Unit Premium, Kombi analog) zu häufigen Fehlteilen und ≈ 13–19 % Bandstillstand, obwohl die Kartenzahlen „richtig“ dimensioniert waren. Der Grund ist die relative Streuung des Variantenbedarfs. Sie ist bei kleinen Anteilen hoch und deckt sich nicht durch einen pauschalen Zuschlag. Mit dem streuungsbasierten Sicherheitsbestand sinkt der Stillstand im Probelauf (5 Replikationen) auf 0,3–1,8 %.
+- **Linienregale** sind auf die Sollkartenzahl ausgelegt, beim Airbag LL also auf 13 Plätze, auch wenn der Basisfall nur 10 Karten führt.
+
+- **Beispiel Airbag LL (p = 0,9):** α · D = 6,75 > z · σ = 2,33 · 2,12 = 4,94, also K = ⌈(45 + 6,75) / 4⌉ = 13.
+- **Beispiel Head Unit Premium (p = 0,2):** z · σ = 2,33 · 2,83 = 6,59 > α · D = 1,5, also K = ⌈(10 + 6,59) / 4⌉ = 5. Mit α allein wären es 3.
 - **Hinweis zur Wiederbeschaffungszeit:** Bei festem Fahrplan liegt die WBZ zwischen einem und zwei Zyklen (30–60 min), im Mittel bei ≈ 45 min. 60 min ist die konservative Obergrenze.
 
 ### 6.2 Routenzug
@@ -142,7 +148,7 @@ Die Kartenzahl folgt aus K = ⌈D · (T_W + T_S) · (1 + α) / C⌉ mit (T_W + T
 - **Kapazitätsprüfung:** 3 Anhänger × 12 KLT = 36 KLT je Umlauf. Bei 30 min Zykluszeit sind das 72 KLT/h. Der Bedarf von 40,9 KLT/h ergibt eine mittlere Ladekapazitätsauslastung von ≈ 57 %. Der Rest ist Reserve für Mixschwankungen.
   - Vereinfachung: Jeder KLT belegt unabhängig von seiner Größe einen Platz. Ein KLT 3147 zählt also wie ein KLT 6147. Das ist konservativ.
 - **Umlaufzeit** (deterministische Näherung): T_Umlauf = L / v + n_Halte · t_Halt + Σ t_Umschlag.
-  - Rundkurs L = 140 m: Einbahn-Rechteck um Supermarkt und Linie, Werte aus `scenarios/demo-cockpit.json`. v = 1,4 m/s.
+  - Rundkurs L = 140 m: Einbahn-Rechteck zwischen Supermarkt (Norden) und Linie (Süden), Werte aus `scenarios/demo-cockpit.json`. v = 1,4 m/s.
   - 6 Haltestellen à 30 s, eine je Linienregal. Die Prüfstation ST-070 hat kein Linienregal.
     - In der Praxis bedient ein Halt eher zwei Regale, es wären also 3–4 Halte; der Fahrer geht dann am Zug entlang.
     - Die Modellvereinfachung kostet ≈ 90 s je Umlauf (Erfahrungswert des `logistik-reviewer`).
@@ -172,7 +178,8 @@ Die Kartenzahl folgt aus K = ⌈D · (T_W + T_S) · (1 + α) / C⌉ mit (T_W + T
 
 **Fuhrpark:**
 
-- **5 Stapler** werden in einem gemeinsamen Pool disponiert, wie in US-202 vorgesehen. Die mittlere Auslastung liegt dann bei ≈ 65 %. Das liegt unter der Zielauslastung von 70–80 %, die der `logistik-reviewer` als Erfahrungswert nennt. Mit 4 Staplern läge sie bei ≈ 81 %, also an der Obergrenze.
+- **5 Stapler** werden in einem gemeinsamen Pool disponiert, wie in US-202 vorgesehen. Die mittlere Auslastung liegt dann bei **mindestens** ≈ 65 %. Nicht enthalten sind die Verladung des GLT-Leerguts (≈ 0,4–1,0 Äquivalente), Leer- und Positionierfahrten im Pool (+10–20 %) und die JIS-Gestelle (+0,1). Realistisch sind nach Einschätzung des `logistik-reviewer` 75–88 %. Mit 4 Staplern läge schon die Untergrenze bei ≈ 81 %.
+- **Zweibehälterprinzip für GLT:** Die Reichweite je GLT liegt bei Instrumententafel und Klimagerät bei ≈ 7 min, beim Querträger bei ≈ 10 min. Der Pool muss also innerhalb dieser Zeit nachliefern. Die Simulation in M2 zeigt, ob s = 1 ausreicht oder s = 2 nötig ist.
 - Die Dimensionierung wird in M2 per Simulation überprüft.
 
 **Wirkung von JIS beim Kabelsatz:**
@@ -212,7 +219,7 @@ Die Kommissionierkraft ist schwach ausgelastet. In der Praxis kommissioniert der
 
 **Zu S-1:**
 
-- Bei 45 Stk/h werden innerhalb einer Wiederbeschaffungszeit von 60 min ≈ 11,25 KLT leer. Mit 10 Karten fehlen bei voller Taktleistung in nahezu jedem Zyklus ≈ 5 Teile. Das ist die Nachrechnung des `logistik-reviewer`.
+- Bei 45 Stk/h werden innerhalb einer Wiederbeschaffungszeit von 60 min ≈ 11,25 KLT leer. Mit 10 Karten fehlen bei voller Taktleistung ≈ 5 Teile je Stunde (≈ 2,5 je 30-min-Zyklus); der Bandstillstand liegt bei ≈ 6–7 min/h. Das ist die Nachrechnung des `logistik-reviewer`.
 - Der Regelkreis schafft ≈ 40 Airbags LL je Stunde, das entspricht ≈ 44,4 Einheiten/h. Ab M2 liegt die störungsbedingte Grenze bei ≈ 46,0 Einheiten/h (Abschnitt 4). S-1 bleibt damit der dominierende Engpass.
 - Die Wirkung wird in US-115 mit Replikationen bestätigt.
 
@@ -222,24 +229,24 @@ Alle Wirkungen sind **Erwartungen** aus der Planungsrechnung. Sie werden nach de
 
 ## 8 Layout (Grobkonzept)
 
-| Merkmal             | Festlegung                                                                                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Halle               | 80 m × 50 m, Stützenraster 20 m × 25 m (Annahme); Innenstützen bei (20; 25), (40; 25), (60; 25)                                                                                       |
-| Wareneingang        | Nordseite mit 2 Docks; Leergutsammelplatz angrenzend (in v0 noch neben dem Supermarkt, ohne Anbindung)                                                                                |
-| Lager               | Westseite: Blocklager für GLT, Hochregal für palettierte KLT                                                                                                                          |
-| Supermarkt          | zentral, mit Bahnhof für den Routenzug                                                                                                                                                |
-| Montagelinie        | Südseite, Ost-West-Richtung, 7 Stationen, Stationsteilung 6 m (Annahme)                                                                                                               |
-| Bereitstellung      | Linienregale (KLT-Durchlaufregale) auf der Nordseite der Linie, befüllt vom Routenzug; GLT-Bereitstellflächen auf der Südseite der Linie (je Station 6 m × 4 m), versorgt vom Stapler |
-| Übergabe Endmontage | Ostwand (Senke, Sequenzpuffer)                                                                                                                                                        |
-| Verkehrswege        | Einbahn-Rundkurs 140 m für den Routenzug um Supermarkt und Linie (3 m breit); in M2 Staplergasse südlich der GLT-Bereitstellflächen; Gehwege entlang der Außenwände                   |
+| Merkmal             | Festlegung                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Halle               | 80 m × 50 m, Stützenraster 20 m × 25 m (Annahme); Innenstützen bei (20; 25), (40; 25), (60; 25)                                                                                                                                                   |
+| Wareneingang        | Nordseite mit 2 Docks; Leergutsammelplatz angrenzend (in v0 noch neben dem Supermarkt, ohne Anbindung)                                                                                                                                            |
+| Lager               | Westseite: Blocklager für GLT, Hochregal für palettierte KLT                                                                                                                                                                                      |
+| Supermarkt          | zentral, mit Bahnhof für den Routenzug                                                                                                                                                                                                            |
+| Montagelinie        | Südseite, Ost-West-Richtung, 7 Stationen, Stationsteilung 6 m (Annahme)                                                                                                                                                                           |
+| Bereitstellung      | Linienregale (KLT-Durchlaufregale) auf der Nordseite der Linie, befüllt vom Routenzug; GLT-Bereitstellflächen auf der Südseite der Linie (je Station 6 m × 4 m), versorgt vom Stapler                                                             |
+| Übergabe Endmontage | Ostwand (Senke, Sequenzpuffer)                                                                                                                                                                                                                    |
+| Verkehrswege        | Einbahn-Rundkurs 140 m für den Routenzug zwischen Supermarkt und Linie (3 m breit); ab M2 Staplergasse südlich der GLT-Bereitstellflächen (mit 4 m nur Einbahnverkehr neben einem Gehweg) und Gehwege entlang der Außenwände; in v0 keine Gehwege |
 
 ## 9 Abgrenzung von Version v0 (M1) zur finalen Version (M5)
 
-| Inhalt                                           | v0 (M1)                                                         | final (M5)                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Linie, Stationen, Stückliste                     | vollständig im Sinne der verdichteten Demo-Linie                | vollständig                                                       |
-| Kanban-Kreis KLT mit Routenzug                   | vollständig                                                     | vollständig                                                       |
-| GLT-Teile und Kabelsatz                          | auf GLT-Bereitstellflächen, als unbegrenzt verfügbar angenommen | Stapler bzw. JIS                                                  |
-| Supermarkt-Nachschub                             | unbegrenzt (Annahme A-10)                                       | Bestellpunktverfahren aus Lager                                   |
-| Wareneingang, Schichtmodell, Personal, Störungen | –                                                               | vollständig                                                       |
-| Leergutsammelplatz                               | ohne Anbindung                                                  | nach Tagesmenge, getrennt nach KLT und GLT dimensioniert (US-210) |
+| Inhalt                                           | v0 (M1)                                                                                        | final (M5)                                                        |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Linie, Stationen, Stückliste                     | vollständig im Sinne der verdichteten Demo-Linie                                               | vollständig                                                       |
+| Kanban-Kreis KLT mit Routenzug                   | vollständig                                                                                    | vollständig                                                       |
+| GLT-Teile und Kabelsatz                          | auf GLT-Bereitstellflächen bzw. JIS-Platzhalter (JIS-010), als unbegrenzt verfügbar angenommen | Stapler bzw. JIS                                                  |
+| Supermarkt-Nachschub                             | unbegrenzt (Annahme A-10)                                                                      | Bestellpunktverfahren aus Lager                                   |
+| Wareneingang, Schichtmodell, Personal, Störungen | –                                                                                              | vollständig                                                       |
+| Leergutsammelplatz                               | ohne Anbindung                                                                                 | nach Tagesmenge, getrennt nach KLT und GLT dimensioniert (US-210) |

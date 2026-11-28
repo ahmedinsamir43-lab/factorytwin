@@ -105,3 +105,30 @@ Die Trennschärfe der Tests wurde mit 14 gezielt eingebauten Fehlern geprüft. 1
 - **D-1 (behoben):** Die Umlaufzeitrechnung in `docs/demo-szenario.md` passte nicht zum Szenario. Sie ist nach dem Logistik-Review korrigiert.
 
 **Gesamturteil:** nach Korrektur von R-1 alle prüfbaren Referenzfälle bestanden. Die Bestätigung durch einen erneuten Prüflauf folgt mit dem überarbeiteten Demo-Szenario.
+
+## Prüflauf 3 – Wegfindung nach Korrektur (US-107)
+
+| Merkmal        | Angabe                             |
+| -------------- | ---------------------------------- |
+| Datum          | 2026-11-28                         |
+| Geprüfter Code | Commit `8971a80`                   |
+| Testsuite      | 25 Testdateien, 185 Tests (1 todo) |
+
+| Referenzfall                                                           | Erwartet                            | Simuliert                            | Status                   |
+| ---------------------------------------------------------------------- | ----------------------------------- | ------------------------------------ | ------------------------ |
+| R-1 Regressionsfall                                                    | 9 m in beide Richtungen             | 9 m / 9 m                            | bestanden                |
+| R-1 Gegenprobe gegen den Stand vor der Korrektur                       | Test schlägt fehl                   | schlägt fehl                         | bestanden                |
+| Zufallslayouts mit Fahr-, Misch- und Gehwegen (150 Läufe in der Suite) | keine Abweichung zur Rasterreferenz | 3 150 Paare, 0 Verstöße              | bestanden                |
+| Zufallslayouts lokal (4 Seeds, bis 20 000 Läufe)                       | keine Abweichung                    | 0 Verstöße                           | bestanden                |
+| Gehwege für alle Fahrzeugarten gesperrt (H-1), Anbindung nach A-20     | ∞ bzw. Umweg                        | wie erwartet                         | bestanden                |
+| Demo nach Überarbeitung: Rundkurs, Distanzmatrix, 6 Halte              | 140 m; Handrechnung                 | identisch                            | bestanden                |
+| Erwartete Umlaufzeit nach `demo-szenario.md`, Abschn. 6.2              | 3 296/3 s ≈ 1 098,7 s               | Rechnung aus den Szenariodaten exakt | bestanden (nur Rechnung) |
+| Simulierte Umlaufzeit                                                  | 1 098,7 s                           | –                                    | offen bis US-110         |
+
+**Hinweise:**
+
+- **H-2/H-3:** Die Beschreibung des Rundkurses und die Angabe zu Gehwegen in `docs/demo-szenario.md` sind korrigiert.
+- **H-4:** Die Abstandsregel in US-207 muss festlegen, ob der Mindestabstand vom Wegrand oder von der Fahrzeugkontur gemessen wird.
+- **H-5:** Die Referenz-Umlaufzeit rechnet durchgehend mit der beladenen Geschwindigkeit, und das Fahrzeugmodell muss dieselbe Konvention verwenden.
+
+**Gesamturteil:** bestanden mit Einschränkungen (Umlaufzeit erst mit US-110 prüfbar).

@@ -11,6 +11,8 @@ import { parseScenarioJson } from '../../../src/io/scenario-json';
  * - Wegenetz als feines Gitter im 0,5-m-Raster (jede Rasterposition auf einer Mittellinie ist ein
  *   Knoten), kürzeste Wege per Breitensuche mit Schrittweite 0,5 m,
  * - Pfadprüfung direkt gegen die Verkehrswege des Szenarios.
+ * Befahrbarkeit laut Annahme A-20: Gehwege (`usage` 'pedestrian') sind für alle Fahrzeugarten
+ * gesperrt, unabhängig von `allowedVehicleKinds`; sonst gilt die Freigabeliste des Wegs.
  */
 
 export const ROUTING_TOL = 1e-9;
@@ -56,6 +58,11 @@ export function refProject(p: Point, way: TrafficWay): { point: Point; distance:
 
 export function onCentreline(p: Point, way: TrafficWay): boolean {
   return refProject(p, way).distance === 0;
+}
+
+/** Darf `kind` den Weg befahren? (Freigabeliste; Gehwege für Fahrzeuge gesperrt, A-20) */
+export function refPassable(way: TrafficWay, kind: VehicleKind): boolean {
+  return way.usage !== 'pedestrian' && way.allowedVehicleKinds.includes(kind);
 }
 
 export interface RefBinding {
@@ -108,7 +115,7 @@ export function refLatticeDistances(
     else adj.set(a, [b]);
   };
   for (const way of layout.ways) {
-    if (!way.allowedVehicleKinds.includes(kind)) continue;
+    if (!refPassable(way, kind)) continue;
     const steps = Math.round(
       (Math.abs(way.to.x - way.from.x) + Math.abs(way.to.y - way.from.y)) * 2,
     );
@@ -175,6 +182,7 @@ export function checkPath(
       return issues;
     }
     if (!way.allowedVehicleKinds.includes(kind)) issues.push(`Weg ${way.id} nicht für ${kind}`);
+    if (way.usage === 'pedestrian') issues.push(`Gehweg ${way.id} von ${kind} befahren`);
     if (!onCentreline(p, way) || !onCentreline(q, way))
       issues.push(`Kante ${String(ei)} liegt nicht auf der Mittellinie von ${way.id}`);
     const horizontal = way.from.y === way.to.y;

@@ -12,6 +12,7 @@ import {
   refBindings,
   refDistance,
   refLatticeDistances,
+  refPassable,
   relErr,
 } from './support/routing-reference';
 
@@ -26,6 +27,14 @@ import {
  * - Pfadlänge = Distanz, Pfad zusammenhängend, einfach, nur freigegebene Kanten, Einbahn
  *   nie entgegen der Richtung (Pfadprüfung direkt gegen die Verkehrswege),
  * - jede Graphkante liegt auf der Mittellinie ihres Wegs und folgt bei Einbahn dessen Richtung.
+ *
+ * Wegnutzung gemischt (Fahrweg, Mischverkehr, Gehweg); Gehwege sind für alle Fahrzeugarten gesperrt
+ * (Hinweis H-1, Annahme A-20), auch wenn Fahrzeugarten eingetragen sind. Die Anbindung erfolgt an den
+ * nächstgelegenen Weg unabhängig von dessen Nutzung (A-20).
+ *
+ * Lokal vertiefte Prüfung ohne Änderung der Suite, z. B.:
+ *   ROUTING_NUM_RUNS=3000 ROUTING_SEED=1 npx vitest run tests/validation/routing-consistency.test.ts
+ * (ab etwa 5000 Läufen zusätzlich --testTimeout=600000 angeben)
  */
 
 const KINDS: readonly VehicleKind[] = ['tugger', 'forklift', 'agv'];
@@ -42,6 +51,11 @@ const wayArb = fc
     oneWay: fc.boolean(),
     width: fc.integer({ min: 1, max: 3 }),
     kinds: fc.subarray([...KINDS], { minLength: 0, maxLength: 3 }),
+    usage: fc.oneof(
+      { arbitrary: fc.constant('vehicle' as const), weight: 2 },
+      { arbitrary: fc.constant('mixed' as const), weight: 1 },
+      { arbitrary: fc.constant('pedestrian' as const), weight: 1 },
+    ),
   })
   .map((r) => {
     const p = { x: r.a, y: r.b };
@@ -50,6 +64,7 @@ const wayArb = fc
       from: r.reversed ? q : p,
       to: r.reversed ? p : q,
       widthM: r.width,
+      usage: r.usage,
       direction: r.oneWay ? ('forward' as const) : ('both' as const),
       allowedVehicleKinds: r.kinds,
     };
@@ -87,7 +102,7 @@ const layoutArb = fc
       widthM: 40,
       depthM: 40,
       obstacles: [],
-      ways: ways.map((w, i): TrafficWay => ({ id: `W${String(i)}`, usage: 'vehicle', ...w })),
+      ways: ways.map((w, i): TrafficWay => ({ id: `W${String(i)}`, ...w })),
       objects: objects.map((o, i): LayoutObject => ({
         id: `O${String(i)}`,
         name: `O${String(i)}`,
@@ -99,10 +114,16 @@ const layoutArb = fc
     },
   }));
 
-const PARAMS = { numRuns: 150, seed: 107_2026 };
+const PARAMS = {
+  numRuns: Number(process.env.ROUTING_NUM_RUNS ?? 150),
+  seed: Number(process.env.ROUTING_SEED ?? 107_2026),
+};
 
 describe('Wegfindung: Konsistenz auf zufälligen Layouts', () => {
   it('Andienpunkt-Lage (Drehmatrix) und Anbindung (≤ halbe Wegbreite + 1 m) = Referenz', () => {
+    // Abdeckung: Projektionspunkt auf ≥ 2 Mittellinien (Befund R-1) bzw. auf einem Gehweg (H-1)
+    let multiWay = 0;
+    let onPedestrian = 0;
     fc.assert(
       fc.property(layoutArb, (scn) => {
         const g = buildWayGraph(scn);
@@ -125,11 +146,18 @@ describe('Wegfindung: Konsistenz auf zufälligen Layouts', () => {
             expect(b?.node).toBeDefined();
             expect(g.nodes[b?.node ?? -1]?.pos).toEqual(r.point);
             expect(b?.offsetM).toBe(r.distance);
+            const pt = r.point;
+            const carriers = scn.layout.ways.filter((w) => onCentreline(pt, w));
+            if (carriers.length >= 2) multiWay++;
+            if (carriers.some((w) => w.usage === 'pedestrian')) onPedestrian++;
           }
         }
       }),
       PARAMS,
     );
+    // Generator-Plausibilität (keine Toleranz): bei Seed 107 2026 und 150 Läufen 25 bzw. 90 Fälle
+    expect(multiWay).toBeGreaterThanOrEqual(PARAMS.numRuns / 15);
+    expect(onPedestrian).toBeGreaterThanOrEqual(PARAMS.numRuns / 5);
   });
 
   it('jede Graphkante liegt auf ihrem Weg; Einbahn nur in Wegrichtung; Länge = Knotenabstand', () => {
@@ -142,7 +170,8 @@ describe('Wegfindung: Konsistenz auf zufälligen Layouts', () => {
           const q = g.nodes[e.to]?.pos;
           if (!w || !p || !q) throw new Error('Kante ohne Weg oder Knoten');
           expect(onCentreline(p, w) && onCentreline(q, w)).toBe(true);
-          expect(e.allowed).toEqual(w.allowedVehicleKinds);
+          expect(e.allowed).toEqual(w.usage === 'pedestrian' ? [] : w.allowedVehicleKinds);
+          for (const kind of KINDS) expect(e.allowed.includes(kind)).toBe(refPassable(w, kind));
           const span = w.from.y === w.to.y ? q.x - p.x : q.y - p.y;
           expect(e.lengthM).toBe(Math.abs(span));
           expect(e.lengthM).toBeGreaterThan(0);

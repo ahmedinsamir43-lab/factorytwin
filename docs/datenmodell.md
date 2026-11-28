@@ -189,7 +189,8 @@ type LayoutObject =
   | (LayoutObjectBase & { type: 'supermarket'; slots: SupermarketSlot[]; pickTimePerLtS: Dist })
   | (LayoutObjectBase & { type: 'sequencingArea'; pickTimePerSlotS: Dist }) // JIS-Sequenzierung
   | (LayoutObjectBase & { type: 'station'; lineId: string }) // Geometrie der Taktstation
-  | (LayoutObjectBase & { type: 'lineRack'; stationId: string; slots: LineRackSlot[] }) // Bereitstellung am Verbauort
+  | (LayoutObjectBase & { type: 'lineRack'; stationId: string; slots: LineRackSlot[] }) // KLT-Linienregal am Verbauort
+  | (LayoutObjectBase & { type: 'stagingArea'; stationId: string; slots: LineRackSlot[] }) // GLT-Bereitstellfläche bzw. JIS-Platz (A-19)
   | (LayoutObjectBase & { type: 'buffer'; capacityUnits: number })
   | (LayoutObjectBase & { type: 'emptiesArea'; capacityLT: number })
   | (LayoutObjectBase & { type: 'shipping' })

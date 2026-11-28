@@ -178,4 +178,40 @@ Die Trennschärfe der Tests wurde mit 12 gezielt eingebauten Fehlern geprüft; a
 - **V-3, V-10 (Testanlage):** Im Test korrigiert. V-10 betraf wie V-1 mehrere gleichzeitige 95-%-KI.
 - **V-9 (offen):** Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen sind nicht ausgegeben; Little für Puffer und Supermarkt bleibt deshalb ungeprüft.
 
-**Gesamturteil nach Korrektur:** Die Regressionstests zu V-4, V-5 und V-8 bestehen. Die Bestätigung durch einen erneuten Prüflauf steht aus (Prüflauf 5).
+**Gesamturteil nach Korrektur:** Die Regressionstests zu V-4, V-5 und V-8 bestehen; bestätigt in Prüflauf 5.
+
+## Prüflauf 5 – Fabrikmodell nach Korrektur (US-115)
+
+| Merkmal        | Angabe                                               |
+| -------------- | ---------------------------------------------------- |
+| Datum          | 2026-11-28                                           |
+| Geprüfter Code | Commit `01ea64e`                                     |
+| Testsuite      | 41 Dateien, 328 Tests (1 todo); `npm run check` grün |
+| Abdeckung      | Zeilen 97,8 %, Zweige 87,1 %                         |
+
+| Referenzfall                                                             | Erwartet                                | Simuliert (95-%-KI)                                                 | Status    |
+| ------------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------- | --------- |
+| V-4: alle Stationen exakt im Takt, 1 000 Takte                           | 1 000 Abgänge, Stillstand 0             | exakt                                                               | bestanden |
+| V-5: Anfangsbestand > Kartenzahl                                         | Schemameldung, Modellabbruch            | wie erwartet                                                        | bestanden |
+| V-5: Kartenzahl wirkt (Airbag LL, cards 10, Anfangsbestand 4)            | ≤ 41,83 Stk/h und > 16,83 Stk/h         | 39,90 [39,85; 39,96] Stk/h                                          | bestanden |
+| V-8: Haltestelle nicht auf der Route                                     | Schemameldung, Modellabbruch            | wie erwartet                                                        | bestanden |
+| V-7: Fehlteil über das Ende der Einschwingphase                          | Zählung gleich der Referenz             | 6 von 6 Fällen exakt                                                | bestanden |
+| Zustandsmeldung (Snapshot): `waitingFor`, `missingParts`, `missingCount` | 0 Verstöße                              | 0 Verstöße nach jedem Ereignis (≈ 17 250 Ereignisse, 5 Varianten)   | bestanden |
+| Kartenformel für alle 13 Kreise                                          | Soll 73, Basisfall 69                   | exakt                                                               | bestanden |
+| Sollfall: Fehlteil-Episoden je Kreis und Wiederbeschaffungszeit          | ≤ 0,01 (Servicegrad 99 %)               | 0,00064 [−0,00081; 0,00209]                                         | bestanden |
+| Fehlteilfreie Vergleichsvariante: TH = 3600 / E[max(72, max T_i)]        | 49,886 /h                               | 49,892 [49,876; 49,907]                                             | bestanden |
+| Sollfall: Ausbringung                                                    | 49,83–49,92 /h (Doku)                   | 49,883 [49,864; 49,902]                                             | bestanden |
+| S-1: Ausbringung / Fehlmenge / Fehlteilstillstand                        | ≤ 44,4 /h; ≈ 5 Stk/h; 6–7 min/h         | 44,17 [43,86; 44,48]; 5,15 [5,06; 5,23]; 6,89 [6,52; 7,25]          | bestätigt |
+| S-1 gegen Sollkarten (gepaart, CRN)                                      | Stillstand niedriger, Ausbringung höher | Δ Stillstand −6,88 [−7,25; −6,51] min/h; Δ TH +5,72 [5,40; 6,04] /h | bestanden |
+
+Die Trennschärfe der Tests wurde mit 12 gezielt eingebauten Fehlern geprüft; alle 12 wurden erkannt.
+
+### Befunde und Hinweise
+
+- **V-7, Restfall:** Bei K = 1, Auslöser `onEmpty` und einer Entnahmemenge, die die Füllmenge nicht teilt, blockiert die Linie dauerhaft. Behoben über die Schemaregel A-28 (bei `onEmpty` mindestens 2 Karten). Der frühere `it.todo` ist durch einen Test der Schemaregel ersetzt. Das Modell selbst blockiert bei direkter Verwendung ohne Schema weiterhin.
+- **H-6:** Der Fehlteilzähler an der Station springt zum Ende der Einschwingphase auf 0 bzw. auf 1, wenn gerade ein Fehlteil andauert. Das ist konsistent mit den übrigen Kennzahlen.
+- **H-8:** „Fehlteilereignisse“ zählt je Sachnummer, der Stationszähler im Layout zählt Episoden. Bezeichnung und Definition in der Oberfläche sind angepasst.
+- **H-9:** Die Haltestelle ist der erste Andienpunkt des Linienregals, dokumentiert als A-27.
+- **H-10:** Die S-1-Ausbringung verschiebt sich leicht von 44,11 auf 44,17 /h, weil die übrigen Kreise je eine Karte mehr haben (Anbruchbehälter). Die KI überlappen.
+
+**Gesamturteil:** **bestanden.** Die Einschränkung aus V-7 ist durch die Schemaregel A-28 behoben. Offen bleibt V-9: Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen fehlen noch, sodass Little's Law für Puffer und Supermarkt erst ab M2 prüfbar ist.

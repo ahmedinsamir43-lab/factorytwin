@@ -14,7 +14,8 @@ import {
 } from './support/factory-reference';
 
 /**
- * Schwachstelle S-1 (docs/demo-szenario.md, Abschn. 7): Airbag LL mit 10 statt 13 Karten.
+ * Schwachstelle S-1 (docs/demo-szenario.md, Abschn. 7): Airbag LL mit 10 statt 14 Karten
+ * (Sollkartenzahl seit der Kartenformel mit Anbruchbehälter 14, vorher 13; Prüflauf 5).
  *
  * Erwartung der Doku: ≈ 5 Fehlteile je Stunde (≈ 2,5 je Zyklus), Bandstillstand ≈ 6–7 min/h,
  * Regelkreis schafft ≈ 40 Airbags LL/h ⇒ ≈ 44,4 Einheiten/h.
@@ -29,7 +30,7 @@ import {
  *
  * Geprüft: (1) die Schranke je Replikation (exakt, mit Randglied), (2) Ausbringung,
  * Fehlteilmenge und Stillstand im 95-%-KI über 10 Replikationen (Seed 2026, vorab fest),
- * (3) Wirkung der Sollkartenzahl 13 als gepaarte Differenz mit gemeinsamen Zufallszahlen.
+ * (3) Wirkung der Sollkartenzahl 14 als gepaarte Differenz mit gemeinsamen Zufallszahlen.
  */
 
 const KEY = 'LR-040/81-5001-L';
@@ -75,9 +76,9 @@ function replicate(cards: number) {
   return out;
 }
 
-describe('Schwachstelle S-1: Airbag LL mit 10 statt 13 Karten (10 Replikationen)', () => {
+describe('Schwachstelle S-1: Airbag LL mit 10 statt 14 Karten (10 Replikationen)', () => {
   const base = replicate(10);
-  const target = replicate(13);
+  const target = replicate(14);
 
   it('Regelkreisleistung ≤ K/2 KLT je Zyklus (Schranke je Replikation)', () => {
     for (const b of base.bound) expect(b.consumed).toBeLessThanOrEqual(b.bound);
@@ -107,19 +108,19 @@ describe('Schwachstelle S-1: Airbag LL mit 10 statt 13 Karten (10 Replikationen)
     expect(Math.min(...base.missingEventsLL)).toBeGreaterThan(0);
   });
 
-  it('Sollkartenzahl 13: Fehlteilstillstand sinkt deutlich, Ausbringung steigt (gepaart, CRN)', () => {
+  it('Sollkartenzahl 14: Fehlteilstillstand sinkt deutlich, Ausbringung steigt (gepaart, CRN)', () => {
     const dStop = pairedDifference(base.stopMissingMinPerH, target.stopMissingMinPerH);
     const dTh = pairedDifference(base.throughput, target.throughput);
-    const th13 = ci95(target.throughput);
-    const stop13 = ci95(target.stopMissingMinPerH);
+    const th14 = ci95(target.throughput);
+    const stop14 = ci95(target.stopMissingMinPerH);
     console.info(
-      `[S-1] 13 Karten: Ausbringung ${fmt(th13, 3)} /h, Fehlteilstillstand ${fmt(stop13, 3)} min/h; ` +
-        `Differenz 13 − 10: Stillstand ${fmt(dStop, 3)} min/h, Ausbringung ${fmt(dTh, 3)} /h`,
+      `[S-1] 14 Karten: Ausbringung ${fmt(th14, 3)} /h, Fehlteilstillstand ${fmt(stop14, 3)} min/h; ` +
+        `Differenz 14 − 10: Stillstand ${fmt(dStop, 3)} min/h, Ausbringung ${fmt(dTh, 3)} /h`,
     );
     expect(dStop.significant && dStop.high < 0).toBe(true);
     expect(dTh.significant && dTh.low > 0).toBe(true);
     // „deutlich“: Fehlteilstillstand auf weniger als ein Fünftel
-    expect(stop13.mean).toBeLessThan(ci95(base.stopMissingMinPerH).mean / 5);
-    expect(th13.low).toBeGreaterThan(400 / 9);
+    expect(stop14.mean).toBeLessThan(ci95(base.stopMissingMinPerH).mean / 5);
+    expect(th14.low).toBeGreaterThan(400 / 9);
   });
 });

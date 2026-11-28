@@ -356,6 +356,11 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
         pou?.type === 'lineRack' ? pou.slots.find((sl) => sl.partNo === p.partNo) : undefined;
       if (!slot)
         issue(['supply', i], `Linienregal ${p.pointOfUseId} hat keinen Platz für ${p.partNo}`);
+      else if (p.trigger === 'onEmpty' && p.cards < 2)
+        issue(
+          ['supply', i, 'cards'],
+          'Bei Auslöser onEmpty sind mindestens 2 Karten nötig (Zweibehälterprinzip); mit 1 Karte kann der Regelkreis dauerhaft blockieren',
+        );
       else if (slot.initialFullLT > p.cards)
         issue(
           ['supply', i, 'cards'],

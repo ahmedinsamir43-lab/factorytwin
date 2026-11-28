@@ -62,9 +62,9 @@ export const en: Record<MessageKey, string> = {
   'kpi.stopMissingPartMin': 'of which missing parts',
   'kpi.stopMissingPartMin.def':
     'Stoppage caused by a missing part at the station that finished last.',
-  'kpi.missingPartEvents': 'Missing-part events',
+  'kpi.missingPartEvents': 'Missing-part events (per part number)',
   'kpi.missingPartEvents.def':
-    'Number of cases in which a station could not start because parts were missing.',
+    'Number of cases in which a part number was missing and a station could therefore not start. If two part numbers are missing in one stoppage, it counts twice. The counter at the station in the layout counts stoppage episodes instead.',
   'kpi.tugger.utilization': 'Tugger train utilisation',
   'kpi.tugger.utilization.def': 'Share of time spent driving, stopping, loading and unloading.',
   'kpi.tugger.tourTimeMeanMin': 'Tugger train tour time',

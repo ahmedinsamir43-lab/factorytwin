@@ -61,9 +61,9 @@ export const de = {
   'kpi.stopMissingPartMin': 'davon Fehlteile',
   'kpi.stopMissingPartMin.def':
     'Stillstandsdauer, deren Ursache ein fehlendes Teil an der zuletzt fertigen Station war.',
-  'kpi.missingPartEvents': 'Fehlteilereignisse',
+  'kpi.missingPartEvents': 'Fehlteilereignisse (je Sachnummer)',
   'kpi.missingPartEvents.def':
-    'Anzahl der Fälle, in denen eine Station wegen fehlender Teile nicht beginnen konnte.',
+    'Anzahl der Fälle, in denen eine Sachnummer fehlte und eine Station deshalb nicht beginnen konnte. Fehlen bei einem Stillstand zwei Sachnummern, zählt er doppelt. Der Zähler an der Station im Layout zählt dagegen Stillstandsepisoden.',
   'kpi.tugger.utilization': 'Auslastung Routenzug',
   'kpi.tugger.utilization.def': 'Anteil der Zeit mit Fahrt, Halt sowie Be- und Entladen.',
   'kpi.tugger.tourTimeMeanMin': 'Umlaufzeit Routenzug',

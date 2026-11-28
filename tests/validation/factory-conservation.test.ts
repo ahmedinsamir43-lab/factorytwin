@@ -228,7 +228,7 @@ describe('Kartenerhaltung je Regelkreis (soweit über die Schnittstelle beobacht
 
 describe('Szenariokonsistenz der Kanban-Regelkreise', () => {
   it('Befund V-5: die Kartenzahl supply.cards bestimmt den Regelkreis', () => {
-    // Demo: Airbag LL cards = 10. Nur cards auf 13 setzen (Regal hat 13 Plätze).
+    // Demo: Airbag LL cards = 10. Nur cards auf 13 setzen (Regal hat 14 Plätze, Anfangsbestand 10).
     const demo = loadDemo();
     const changed = structuredClone(demo);
     for (const p of changed.supply)

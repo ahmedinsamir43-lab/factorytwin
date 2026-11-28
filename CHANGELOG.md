@@ -18,6 +18,11 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   Ende der Einschwingphase; Replikationen mit t-Konfidenzintervall und gepaarter Differenz (CRN);
   M/M/1-Integrationstest (λ = 0,8/min, μ = 1/min, 20 Replikationen): W = 4,96 min [4,82; 5,10],
   L = 3,97 [3,85; 4,10], analytisch 5 bzw. 4.
+- Validierung des Simulationskerns durch `sim-validator` (`tests/validation/`, `docs/validierung.md`):
+  M/M/1 bei ρ = 0,5 und 0,8, Little's Law, D/D/1, Reproduzierbarkeit, Kausalität, KI-Überdeckung.
+- US-105: Szenario-Schema v1 (Zod) mit referenzieller Integrität und Fehlerbericht mit Pfad;
+  JSON-Laden/Speichern mit Round-Trip-Test; Autosave-Logik; Demo-Szenario v0
+  `scenarios/demo-cockpit.json` (synthetisch, OEM-Sicht).
 
 ## M0 – Architektur und Planung
 

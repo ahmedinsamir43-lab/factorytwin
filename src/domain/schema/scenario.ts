@@ -1,0 +1,366 @@
+import { z } from 'zod';
+import { distSchema } from './dist';
+
+/**
+ * Szenario-Schema, Version 1 (docs/datenmodell.md, Abschn. 1; ADR-0005).
+ * Umfang M1: Layout, Teilestamm, Stückliste, getaktete Linie, Kanban mit Routenzug, Experiment.
+ * Spätere Meilensteine ergänzen Teilmodelle (Lager, Stapler, Schichtmodell, Personal) innerhalb
+ * von schemaVersion 1, solange keine Veröffentlichung erfolgt ist.
+ */
+
+const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'ID: Buchstaben, Ziffern, . _ -');
+const finite = z.number().refine(Number.isFinite, 'muss eine endliche Zahl sein');
+const positive = finite.refine((v) => v > 0, 'muss > 0 sein');
+const nonNegative = finite.refine((v) => v >= 0, 'muss ≥ 0 sein');
+const posInt = z.number().int().positive();
+const nonNegInt = z.number().int().nonnegative();
+const halfMetre = finite.refine((v) => Number.isInteger(v * 2), 'Raster 0,5 m');
+
+export const rectSchema = z.object({
+  x: nonNegInt,
+  y: nonNegInt,
+  w: posInt,
+  h: posInt,
+});
+export const rotationSchema = z.union([
+  z.literal(0),
+  z.literal(90),
+  z.literal(180),
+  z.literal(270),
+]);
+
+export const accessPointSchema = z.object({
+  id,
+  /** Lage relativ zur linken oberen Ecke des Objekts vor Rotation, in m. */
+  local: z.object({ x: halfMetre, y: halfMetre }),
+  role: z.enum(['load', 'unload', 'both']),
+});
+
+const objectBase = {
+  id,
+  name: z.string().min(1),
+  rect: rectSchema,
+  rotation: rotationSchema,
+  accessPoints: z.array(accessPointSchema),
+};
+
+export const slotSchema = z.object({
+  partNo: z.string().min(1),
+  maxFullLT: posInt,
+  initialFullLT: nonNegInt,
+});
+
+export const layoutObjectSchema = z.discriminatedUnion('type', [
+  z.object({ ...objectBase, type: z.literal('station'), lineId: id }),
+  z.object({
+    ...objectBase,
+    type: z.literal('lineRack'),
+    stationId: id,
+    slots: z.array(slotSchema),
+  }),
+  z.object({ ...objectBase, type: z.literal('supermarket'), pickTimePerLtS: distSchema }),
+  z.object({ ...objectBase, type: z.literal('buffer'), capacityUnits: posInt }),
+  z.object({ ...objectBase, type: z.literal('emptiesArea'), capacityLT: posInt }),
+  z.object({ ...objectBase, type: z.literal('shipping') }),
+  z.object({ ...objectBase, type: z.literal('parking') }),
+]);
+
+export const vehicleKindSchema = z.enum(['tugger', 'forklift', 'agv']);
+
+export const trafficWaySchema = z
+  .object({
+    id,
+    from: z.object({ x: halfMetre, y: halfMetre }),
+    to: z.object({ x: halfMetre, y: halfMetre }),
+    widthM: posInt,
+    usage: z.enum(['vehicle', 'pedestrian', 'mixed']),
+    direction: z.enum(['both', 'forward']),
+    allowedVehicleKinds: z.array(vehicleKindSchema),
+    speedLimitMps: positive.optional(),
+    capacityVehicles: posInt.optional(),
+  })
+  .refine((w) => w.from.x === w.to.x || w.from.y === w.to.y, {
+    error: 'Verkehrsweg muss achsparallel sein',
+    path: ['to'],
+  })
+  .refine((w) => w.from.x !== w.to.x || w.from.y !== w.to.y, {
+    error: 'Verkehrsweg muss eine Länge > 0 haben',
+    path: ['to'],
+  });
+
+export const layoutSchema = z.object({
+  widthM: posInt,
+  depthM: posInt,
+  objects: z.array(layoutObjectSchema),
+  ways: z.array(trafficWaySchema),
+  obstacles: z.array(z.object({ id, kind: z.enum(['column', 'wall']), rect: rectSchema })),
+});
+
+export const containerTypeSchema = z.object({
+  id,
+  class: z.enum(['KLT', 'GLT']),
+  designation: z.string().min(1),
+  outerMm: z.object({ l: posInt, w: posInt, h: posInt }),
+  foldable: z.boolean(),
+});
+
+export const vehicleTypeSchema = z.object({
+  id,
+  kind: vehicleKindSchema,
+  name: z.string().min(1),
+  speedEmptyMps: positive,
+  speedLoadedMps: positive,
+  capacity: z.object({ unit: z.enum(['KLT', 'GLT']), amount: posInt }),
+  lengthM: positive,
+  widthM: positive,
+  loadTimePerLtS: distSchema,
+  unloadTimePerLtS: distSchema,
+  stopOverheadS: distSchema,
+  failure: z.object({ mtbfS: distSchema, mttrS: distSchema }).optional(),
+  costs: z.object({ investEur: nonNegative, operatingEurPerH: nonNegative }),
+  requiresDriver: z.boolean(),
+});
+
+export const partSchema = z.object({
+  partNo: z.string().min(1),
+  description: z.string().min(1),
+  containerTypeId: id,
+  qtyPerContainer: posInt,
+  variantSpecific: z.boolean(),
+});
+
+export const productVariantSchema = z.object({ id, name: z.string().min(1), mixShare: positive });
+
+export const bomLineSchema = z.object({
+  productVariantId: z.union([id, z.literal('*')]),
+  stationId: id,
+  partNo: z.string().min(1),
+  qtyPerUnit: posInt,
+});
+
+export const stationSpecSchema = z.object({
+  id,
+  name: z.string().min(1),
+  processTimeS: distSchema,
+  failure: z.object({ mtbfS: distSchema, mttrS: distSchema }).optional(),
+});
+
+export const assemblyLineSchema = z
+  .object({
+    id,
+    name: z.string().min(1),
+    mode: z.enum(['synchronous', 'asynchronous']),
+    taktTimeS: positive,
+    stations: z.array(stationSpecSchema).min(1),
+    /** Puffer zwischen Station i und i+1 (nur asynchron), Länge = Stationen − 1; 0 = Blockierung. */
+    buffersBetween: z.array(nonNegInt).optional(),
+    release: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('takt') }),
+      z.object({ kind: z.literal('arrival'), interArrivalS: distSchema }),
+    ]),
+    outputBufferUnits: nonNegInt,
+  })
+  .refine((l) => !l.buffersBetween || l.buffersBetween.length === l.stations.length - 1, {
+    error: 'buffersBetween muss genau Stationen − 1 Einträge haben',
+    path: ['buffersBetween'],
+  });
+
+export const kanbanPolicySchema = z.object({
+  kind: z.literal('kanban'),
+  partNo: z.string().min(1),
+  pointOfUseId: id,
+  sourceId: id,
+  cards: posInt,
+  trigger: z.enum(['onEmpty', 'onFirstPick']),
+  tuggerRouteId: id,
+});
+export const supplyPolicySchema = z.discriminatedUnion('kind', [
+  kanbanPolicySchema,
+  /** Teil gilt als unbegrenzt verfügbar (Annahme, z. B. GLT-Teile in Demo v0). */
+  z.object({ kind: z.literal('unlimited'), partNo: z.string().min(1), pointOfUseId: id }),
+]);
+
+export const vehicleSchema = z.object({ id, typeId: id, homeAccessPointId: id });
+
+export const tuggerRouteSchema = z.object({
+  id,
+  vehicleId: id,
+  startAccessPointId: id,
+  stops: z.array(z.object({ accessPointId: id })).min(1),
+  cycle: z.object({ kind: z.literal('fixedInterval'), intervalS: positive, offsetS: nonNegative }),
+});
+
+export const programSchema = z.object({
+  kind: z.literal('mix'),
+});
+
+export const experimentSchema = z.object({
+  seed: z.number().int(),
+  warmUpS: nonNegative,
+  runLengthS: positive,
+  replications: posInt,
+});
+
+export const scenarioMetaSchema = z.object({
+  id,
+  name: z.string().min(1),
+  description: z.string(),
+  perspective: z.enum(['OEM', 'TIER1']),
+  synthetic: z.boolean(),
+  assumptionsNote: z.string().optional(),
+});
+
+export const layoutRulesSchema = z.object({
+  sideClearanceM: nonNegative,
+  passingClearanceM: nonNegative,
+  pedestrianMinWidthM: positive,
+  enforce: z.enum(['warn', 'block']),
+});
+
+const scenarioObject = z.object({
+  schemaVersion: z.literal(1),
+  meta: scenarioMetaSchema,
+  layout: layoutSchema,
+  catalog: z.object({
+    containerTypes: z.array(containerTypeSchema),
+    vehicleTypes: z.array(vehicleTypeSchema),
+  }),
+  parts: z.array(partSchema),
+  products: z.array(productVariantSchema).min(1),
+  bom: z.array(bomLineSchema),
+  lines: z.array(assemblyLineSchema),
+  supply: z.array(supplyPolicySchema),
+  fleet: z.array(vehicleSchema),
+  tuggerRoutes: z.array(tuggerRouteSchema),
+  program: programSchema,
+  rules: layoutRulesSchema,
+  experiment: experimentSchema,
+});
+
+export type Scenario = z.infer<typeof scenarioObject>;
+export type LayoutObject = z.infer<typeof layoutObjectSchema>;
+export type TrafficWay = z.infer<typeof trafficWaySchema>;
+export type AssemblyLine = z.infer<typeof assemblyLineSchema>;
+export type SupplyPolicy = z.infer<typeof supplyPolicySchema>;
+export type VehicleType = z.infer<typeof vehicleTypeSchema>;
+
+function duplicates(values: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const dup = new Set<string>();
+  for (const v of values) {
+    if (seen.has(v)) dup.add(v);
+    seen.add(v);
+  }
+  return [...dup];
+}
+
+/** Fachliche Konsistenzregeln über Teilmodelle hinweg (referenzielle Integrität, Summen). */
+export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
+  const issue = (path: (string | number)[], message: string) => {
+    ctx.addIssue({ code: 'custom', path, message });
+  };
+
+  const objectIds = s.layout.objects.map((o) => o.id);
+  const stationIds = s.lines.flatMap((l) => l.stations.map((st) => st.id));
+  const apIds = s.layout.objects.flatMap((o) => o.accessPoints.map((ap) => ap.id));
+  const allIds = [
+    ...objectIds,
+    ...s.layout.ways.map((w) => w.id),
+    ...s.lines.map((l) => l.id),
+    ...stationIds,
+  ];
+  for (const d of duplicates(allIds)) issue(['layout'], `ID mehrfach vergeben: ${d}`);
+  for (const d of duplicates(apIds)) issue(['layout'], `Andienpunkt-ID mehrfach vergeben: ${d}`);
+  for (const d of duplicates(s.parts.map((p) => p.partNo)))
+    issue(['parts'], `Sachnummer mehrfach: ${d}`);
+
+  const objects = new Map(s.layout.objects.map((o) => [o.id, o]));
+  const parts = new Set(s.parts.map((p) => p.partNo));
+  const containers = new Set(s.catalog.containerTypes.map((c) => c.id));
+  const variants = new Set(s.products.map((p) => p.id));
+  const vehicleTypes = new Set(s.catalog.vehicleTypes.map((v) => v.id));
+  const vehicles = new Set(s.fleet.map((v) => v.id));
+  const routes = new Set(s.tuggerRoutes.map((r) => r.id));
+  const aps = new Set(apIds);
+  const stations = new Set(stationIds);
+  const lineIds = new Set(s.lines.map((l) => l.id));
+
+  const mixSum = s.products.reduce((a, p) => a + p.mixShare, 0);
+  if (Math.abs(mixSum - 1) > 1e-9)
+    issue(['products'], `Summe der Mixanteile muss 1 sein (ist ${mixSum})`);
+
+  s.parts.forEach((p, i) => {
+    if (!containers.has(p.containerTypeId))
+      issue(['parts', i, 'containerTypeId'], `unbekannter Ladungsträger ${p.containerTypeId}`);
+  });
+  s.bom.forEach((b, i) => {
+    if (b.productVariantId !== '*' && !variants.has(b.productVariantId))
+      issue(['bom', i, 'productVariantId'], `unbekannte Variante ${b.productVariantId}`);
+    if (!stations.has(b.stationId))
+      issue(['bom', i, 'stationId'], `unbekannte Station ${b.stationId}`);
+    if (!parts.has(b.partNo)) issue(['bom', i, 'partNo'], `unbekannte Sachnummer ${b.partNo}`);
+  });
+  s.layout.objects.forEach((o, i) => {
+    if (o.rect.x + o.rect.w > s.layout.widthM || o.rect.y + o.rect.h > s.layout.depthM) {
+      issue(['layout', 'objects', i, 'rect'], `Objekt ${o.id} liegt außerhalb der Halle`);
+    }
+    if (o.type === 'station' && !lineIds.has(o.lineId))
+      issue(['layout', 'objects', i, 'lineId'], `unbekannte Linie ${o.lineId}`);
+    if (o.type === 'lineRack') {
+      if (!stations.has(o.stationId))
+        issue(['layout', 'objects', i, 'stationId'], `unbekannte Station ${o.stationId}`);
+      o.slots.forEach((sl, j) => {
+        if (!parts.has(sl.partNo))
+          issue(
+            ['layout', 'objects', i, 'slots', j, 'partNo'],
+            `unbekannte Sachnummer ${sl.partNo}`,
+          );
+        if (sl.initialFullLT > sl.maxFullLT)
+          issue(
+            ['layout', 'objects', i, 'slots', j, 'initialFullLT'],
+            'Anfangsbestand übersteigt Kapazität',
+          );
+      });
+    }
+  });
+  s.supply.forEach((p, i) => {
+    if (!parts.has(p.partNo)) issue(['supply', i, 'partNo'], `unbekannte Sachnummer ${p.partNo}`);
+    const pou = objects.get(p.pointOfUseId);
+    if (pou?.type !== 'lineRack')
+      issue(['supply', i, 'pointOfUseId'], `Verbauort ${p.pointOfUseId} ist kein Linienregal`);
+    if (p.kind === 'kanban') {
+      if (objects.get(p.sourceId)?.type !== 'supermarket')
+        issue(['supply', i, 'sourceId'], `Quelle ${p.sourceId} ist kein Supermarkt`);
+      if (!routes.has(p.tuggerRouteId))
+        issue(['supply', i, 'tuggerRouteId'], `unbekannte Route ${p.tuggerRouteId}`);
+      const slot =
+        pou?.type === 'lineRack' ? pou.slots.find((sl) => sl.partNo === p.partNo) : undefined;
+      if (!slot)
+        issue(['supply', i], `Linienregal ${p.pointOfUseId} hat keinen Platz für ${p.partNo}`);
+      else if (slot.maxFullLT < p.cards)
+        issue(
+          ['supply', i, 'cards'],
+          `Kartenanzahl ${p.cards} übersteigt Regalkapazität ${slot.maxFullLT}`,
+        );
+    }
+  });
+  s.fleet.forEach((v, i) => {
+    if (!vehicleTypes.has(v.typeId))
+      issue(['fleet', i, 'typeId'], `unbekannter Fahrzeugtyp ${v.typeId}`);
+    if (!aps.has(v.homeAccessPointId))
+      issue(['fleet', i, 'homeAccessPointId'], `unbekannter Andienpunkt ${v.homeAccessPointId}`);
+  });
+  s.tuggerRoutes.forEach((r, i) => {
+    if (!vehicles.has(r.vehicleId))
+      issue(['tuggerRoutes', i, 'vehicleId'], `unbekanntes Fahrzeug ${r.vehicleId}`);
+    if (!aps.has(r.startAccessPointId))
+      issue(
+        ['tuggerRoutes', i, 'startAccessPointId'],
+        `unbekannter Andienpunkt ${r.startAccessPointId}`,
+      );
+    r.stops.forEach((st, j) => {
+      if (!aps.has(st.accessPointId))
+        issue(['tuggerRoutes', i, 'stops', j], `unbekannter Andienpunkt ${st.accessPointId}`);
+    });
+  });
+});

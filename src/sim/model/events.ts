@@ -15,6 +15,8 @@ export type ModelEvent =
   | { readonly k: 'replacementDue'; readonly vehicle: number }
   | { readonly k: 'repaired'; readonly res: string }
   | { readonly k: 'calendarTick' }
+  | { readonly k: 'disruption'; readonly index: number }
+  | { readonly k: 'resolveDeadlock'; readonly index: number }
   | { readonly k: 'jisArrival'; readonly supply: number; readonly rack: number }
   | { readonly k: 'jisEmergency'; readonly line: number; readonly station: number }
   | { readonly k: 'warmUpEnd' }

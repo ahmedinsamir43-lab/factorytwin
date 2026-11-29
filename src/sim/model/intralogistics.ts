@@ -121,7 +121,7 @@ interface StorageRt {
 interface Order {
   readonly id: number;
   /** replenish: Nachschub; unload: Einlagerung aus der WE-Zone; truckUnload: Entladung am Tor. */
-  readonly kind: 'replenish' | 'unload' | 'truckUnload' | 'jisRack';
+  readonly kind: 'replenish' | 'unload' | 'truckUnload' | 'jisRack' | 'jisEmpty';
   /** JIS-Gestell (US-208): Versorgung und Gestell-ID. */
   readonly jis?: { readonly supply: number; readonly rack: number };
   readonly fromAp: string;
@@ -214,6 +214,8 @@ export class Intralogistics {
   private trucksSkipped = 0;
   private replacements = 0;
   private jisArrived = 0;
+  /** Offene Zustellungen und Abholungen je JIS-Versorgung, die ein Leergestell mitnehmen. */
+  private readonly jisOpenPickups = new Map<number, number>();
   /** Ausgelagerte Ladungsträger je Lagerplatz seit dem letzten Abruf. */
   private readonly consumedSinceCallOff = new Map<string, number>();
   /** LE in der WE-Bereitstellzone (alle Tore). */
@@ -452,7 +454,15 @@ export class Intralogistics {
     const k = this.windowCount[wi];
     if (!w || !rng || k === undefined) return;
     const delay = w.delayS ? sample(w.delayS, rng) : 0;
-    const at = Math.max(this.host.sim.now, w.startS + k * w.periodS + delay);
+    // Geplanter Lieferverzug für diese Wiederholung (US-209)
+    const extra = (this.host.scenario.disruptions ?? []).reduce(
+      (a, d) =>
+        d.kind === 'supplierDelay' && d.inboundWindowId === w.id && d.occurrence === k + 1
+          ? a + d.extraDelayS
+          : a,
+      0,
+    );
+    const at = Math.max(this.host.sim.now, w.startS + k * w.periodS + delay + extra);
     this.windowCount[wi] = k + 1;
     this.host.sim.scheduleAt(at, { k: 'truckArrival', window: wi });
   }
@@ -676,7 +686,7 @@ export class Intralogistics {
   private dispatch(): void {
     if (this.forklifts.length === 0) return;
     for (;;) {
-      const idle = this.forklifts.filter((f) => !f.order && f.staffed);
+      const idle = this.forklifts.filter((f) => !f.order && f.staffed && !f.bd.down);
       if (idle.length === 0) return;
       const candidates = this.queue
         .map((o, i) => ({ o, i, p: this.priority(o) }))
@@ -721,6 +731,15 @@ export class Intralogistics {
     drive(f.atAp, order.fromAp);
     if (order.kind === 'truckUnload') {
       plan.push({ kind: 'unloadLE' });
+      f.plan = plan;
+      this.next(f.index);
+      return;
+    }
+    if (order.kind === 'jisEmpty') {
+      // Leergestell-Abholung (V-20): zum Verbauort, Leergestell aufnehmen, zum Dock.
+      plan.length = 0;
+      drive(f.atAp, order.toAp);
+      plan.push({ kind: 'pickEmpty' });
       f.plan = plan;
       this.next(f.index);
       return;
@@ -777,12 +796,14 @@ export class Intralogistics {
         const a = e ? this.host.graph.nodes[e.from] : undefined;
         const b = e ? this.host.graph.nodes[e.to] : undefined;
         if (!e || !a || !b) break;
+        // Der Schritt bleibt während der Anfrage im Plan, damit eine Umplanung ihn ersetzen kann (V-22).
+        f.plan.unshift(step);
         if (!this.host.traffic.request(f.id, step.edge)) {
-          f.plan.unshift(step);
           this.setState(f, 'blocked');
           f.bd.setOperating(false);
           return;
         }
+        f.plan.shift();
         const loaded = f.carrying + f.carryingEmpty > 0;
         const v = Math.min(
           loaded ? f.type.speedLoadedMps : f.type.speedEmptyMps,
@@ -907,6 +928,10 @@ export class Intralogistics {
       }
       case 'pickEmpty': {
         const slot = this.host.slot(order.targetKey);
+        if (order.jis) {
+          const open = this.jisOpenPickups.get(order.jis.supply) ?? 0;
+          this.jisOpenPickups.set(order.jis.supply, Math.max(0, open - 1));
+        }
         const n = order.jis
           ? this.host.jisTakeEmpty(order.jis.supply)
           : slot
@@ -1031,6 +1056,8 @@ export class Intralogistics {
   onJisArrival(supply: number, rack: number, policy: JisPolicy | undefined): void {
     if (!policy) return;
     this.jisArrived++;
+    // Diese Zustellung nimmt im Doppelspiel ein Leergestell mit.
+    this.jisOpenPickups.set(supply, (this.jisOpenPickups.get(supply) ?? 0) + 1);
     const dockAp = this.forkliftAp(policy.dockId);
     this.enqueue({
       id: this.nextOrderId++,
@@ -1042,6 +1069,29 @@ export class Intralogistics {
       created: this.host.sim.now,
       emptiesAp: dockAp,
       jis: { supply, rack },
+    });
+  }
+
+  /**
+   * Ein JIS-Gestell ist leer geworden (V-20): Ist keine Zustellung oder Abholung offen, die es
+   * mitnimmt, wird ein eigener Abholauftrag zum Dock angelegt.
+   */
+  onJisRackEmptied(supply: number, emptyRacks: number, policy: JisPolicy): void {
+    const open = this.jisOpenPickups.get(supply) ?? 0;
+    if (emptyRacks <= open) return;
+    this.jisOpenPickups.set(supply, open + 1);
+    const dockAp = this.forkliftAp(policy.dockId);
+    const jisAp = this.forkliftAp(policy.pointOfUseId);
+    this.enqueue({
+      id: this.nextOrderId++,
+      kind: 'jisEmpty',
+      fromAp: jisAp,
+      toAp: jisAp,
+      targetKey: '',
+      qtyLT: 0,
+      created: this.host.sim.now,
+      emptiesAp: dockAp,
+      jis: { supply, rack: -1 },
     });
   }
 

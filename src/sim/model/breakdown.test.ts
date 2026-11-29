@@ -138,4 +138,18 @@ describe('Breakdown – Störungen nach MTBF/MTTR (US-205)', () => {
     expect(w.position).toEqual({ x: 1, y: 2 });
     expect(w.motion).toBeUndefined();
   });
+
+  it('geplanter Ausfall (US-209): hält die Aufgabe an, verlängert sich, zieht keine neue Ausfallzeit', () => {
+    // TTF 1000 s Betriebszeit; Aufgabe 300 s; geplanter Ausfall bei t = 100 für 50 s, verlängert auf 120 s
+    const { sim, bd, done } = harness({ mtbfS: c(1000), mttrS: c(10) }, 300, 10_000);
+    sim.run(100);
+    bd.forceDown(50);
+    sim.run(130);
+    bd.forceDown(90); // bis t = 220
+    sim.run(1000);
+    expect(done[0]).toBe(300 + 120);
+    expect(bd.forced).toBe(2);
+    expect(bd.failures).toBe(0);
+    expect(bd.downS).toBe(120);
+  });
 });

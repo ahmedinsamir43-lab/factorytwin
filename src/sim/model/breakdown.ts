@@ -45,6 +45,11 @@ export class Breakdown {
   private taskDue = 0;
   private suspendedS: number | undefined;
   private downSince = 0;
+  /** Ende des laufenden Ausfalls; frühere Reparaturereignisse werden ignoriert (US-209). */
+  private downUntil = 0;
+  private downByFailure = false;
+  /** Geplante Ausfälle (Störereignisse, US-209). */
+  forced = 0;
   down = false;
   pause: PauseKind | undefined;
   failures = 0;
@@ -138,22 +143,49 @@ export class Breakdown {
     this.failHandle = undefined;
     const wasHeld = this.held;
     this.down = true;
+    this.downByFailure = true;
     this.downSince = now;
     this.failures++;
     if (!wasHeld) this.suspendTask();
     this.hooks.onStatus();
-    this.sim.schedule(Math.max(0, sample(this.spec.mttrS, this.rng)), {
-      k: 'repaired',
-      res: this.resource,
-    });
+    const mttr = Math.max(0, sample(this.spec.mttrS, this.rng));
+    this.downUntil = now + mttr;
+    this.sim.schedule(mttr, { k: 'repaired', res: this.resource });
+  }
+
+  /**
+   * Geplanter Ausfall für `durationS` (Störereignis, US-209). Die Ausfalluhr der Betriebszeit wird
+   * angehalten, nicht neu gezogen; ein bereits laufender Ausfall wird bei Bedarf verlängert.
+   */
+  forceDown(durationS: number): void {
+    const now = this.sim.now;
+    const until = now + Math.max(0, durationS);
+    this.forced++;
+    if (this.down) {
+      if (until > this.downUntil) {
+        this.downUntil = until;
+        this.sim.scheduleAt(until, { k: 'repaired', res: this.resource });
+      }
+      return;
+    }
+    const wasHeld = this.held;
+    this.down = true;
+    this.downByFailure = false;
+    this.downSince = now;
+    if (!wasHeld) this.suspendTask();
+    this.hooks.onStatus();
+    this.sync();
+    this.downUntil = until;
+    this.sim.scheduleAt(until, { k: 'repaired', res: this.resource });
   }
 
   /** Ereignis `repaired`: Reparatur beendet, Aufgabe mit Restdauer fortsetzen (sofern keine Pause). */
   onRepaired(): void {
-    if (!this.down) return;
+    if (!this.down || this.sim.now < this.downUntil - 1e-9) return;
     this.down = false;
     this.downS += this.sim.now - this.downSince;
-    this.remainingS = this.drawTtf();
+    if (this.downByFailure) this.remainingS = this.drawTtf();
+    this.downByFailure = false;
     this.hooks.onStatus();
     if (!this.held) this.resumeTask();
     this.sync();

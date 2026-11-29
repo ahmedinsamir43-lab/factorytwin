@@ -35,6 +35,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-212: FTS als Fördermittel im gemeinsamen Transportpool mit den Staplern, ohne Fahrerpflicht, nur auf
   freigegebenen Wegen, mit reduzierter Geschwindigkeit; Katalogtyp `VT-FTS`; Darstellung in Petrol (A-51).
 
+- US-209: geplante Störereignisse (Lieferverzug, Fahrzeug- und Stationsausfall) mit Marken auf der Zeitleiste und
+  Kennzahl `disruptions.applied` (A-52).
+
 ### Geändert
 
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone
@@ -44,6 +47,8 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   `control.forkliftDispatch`.
 - Fahrzeugstörungen nach `logistik-reviewer`: Vorbeifahren auf begegnungstauglichen Wegen, sonst Bergezeit;
   Ersatzauftrag für beladene Linienaufträge; MTBF/MTTR 150 h / 45 min (A-40).
+- Befunde `sim-validator` Prüflauf 8: Deadlock-Auflösung nach Rückkehr der Wegeanfrage, Fahrschritt bleibt während
+  der Anfrage im Plan (V-22); Leergestell-Abholauftrag, wenn keine Zustellung es mitnimmt (V-20).
 - Befunde `sim-validator` Prüflauf 7: Standort des Staplers nach der Entladung (V-16), Deadlock-Markierung der ganzen
   Komponente (V-17), Routenzug-Fahrplan in Betriebszeit (V-18, A-48).
 - Befunde `ui-reviewer`: Stillstandsursache aus der Simulation (K1), Fahrzeuglegende (H1), Hervorhebung gestörter und

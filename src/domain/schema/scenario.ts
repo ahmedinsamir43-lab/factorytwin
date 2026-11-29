@@ -266,6 +266,29 @@ export const supplyPolicySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unlimited'), partNo: z.string().min(1), pointOfUseId: id }),
 ]);
 
+/** Geplante Störereignisse (US-209, Datenmodell Abschn. 1.8). */
+export const disruptionSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('supplierDelay'),
+    inboundWindowId: id,
+    /** Betroffene Wiederholung des Zeitfensters (1 = erste Anlieferung). */
+    occurrence: posInt,
+    extraDelayS: positive,
+  }),
+  z.object({
+    kind: z.literal('vehicleDown'),
+    vehicleId: id,
+    atS: nonNegative,
+    durationS: positive,
+  }),
+  z.object({
+    kind: z.literal('stationDown'),
+    stationId: id,
+    atS: nonNegative,
+    durationS: positive,
+  }),
+]);
+
 export const vehicleSchema = z.object({
   id,
   typeId: id,
@@ -425,6 +448,7 @@ const scenarioObject = z.object({
     })
     .optional(),
   calendar: calendarSchema.optional(),
+  disruptions: z.array(disruptionSchema).optional(),
   personnel: personnelSchema.optional(),
   economics: economicsSchema.optional(),
   /** Steuerungsregeln der Intralogistik; Standard: Linienversorgung vor Supermarkt vor Einlagerung (A-32). */
@@ -447,6 +471,7 @@ export type LayoutObject = z.infer<typeof layoutObjectSchema>;
 export type TrafficWay = z.infer<typeof trafficWaySchema>;
 export type AssemblyLine = z.infer<typeof assemblyLineSchema>;
 export type SupplyPolicy = z.infer<typeof supplyPolicySchema>;
+export type Disruption = z.infer<typeof disruptionSchema>;
 export type JisPolicy = z.infer<typeof jisPolicySchema>;
 export type ReorderPointPolicy = z.infer<typeof reorderPointPolicySchema>;
 export type InboundWindow = z.infer<typeof inboundWindowSchema>;
@@ -516,6 +541,20 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
       }
     }
   }
+  (s.disruptions ?? []).forEach((d, i) => {
+    if (
+      d.kind === 'supplierDelay' &&
+      !(s.inbound?.windows ?? []).some((w) => w.id === d.inboundWindowId)
+    )
+      issue(['disruptions', i, 'inboundWindowId'], `unbekanntes Zeitfenster ${d.inboundWindowId}`);
+    if (d.kind === 'vehicleDown' && !s.fleet.some((v) => v.id === d.vehicleId))
+      issue(['disruptions', i, 'vehicleId'], `unbekanntes Fahrzeug ${d.vehicleId}`);
+    if (
+      d.kind === 'stationDown' &&
+      !s.lines.some((l) => l.stations.some((st) => st.id === d.stationId))
+    )
+      issue(['disruptions', i, 'stationId'], `unbekannte Station ${d.stationId}`);
+  });
   if (s.personnel) {
     for (const d of duplicates(s.personnel.roles.map((r) => r.id)))
       issue(['personnel', 'roles'], `Rolle mehrfach: ${d}`);

@@ -306,6 +306,7 @@ export class FactoryModel {
   /** Störungsmodelle aller Ressourcen nach Ressourcen-ID (US-205). */
   private readonly breakdowns = new Map<string, Breakdown>();
   private smShortages = 0;
+  private disruptionsApplied = 0;
   /** JIS-Versorgungen und Zuordnung Sachnummer → Versorgung (US-208). */
   private readonly jis: JisSupply[] = [];
   private readonly jisByPart = new Map<string, JisSupply>();
@@ -339,8 +340,10 @@ export class FactoryModel {
       (agent) => {
         this.sim.schedule(0, { k: 'trafficGrant', agent });
       },
-      (record) => {
-        this.resolveDeadlock(record);
+      () => {
+        // Auflösung als eigenes Ereignis zum selben Zeitpunkt, nachdem der Anfragende seinen Plan
+        // wiederhergestellt hat (V-22).
+        this.sim.schedule(0, { k: 'resolveDeadlock', index: this.traffic.deadlocks.length - 1 });
       },
     );
     this.evalStart = scenario.experiment.warmUpS;
@@ -456,6 +459,10 @@ export class FactoryModel {
     if (this.evalStart > 0) this.sim.scheduleAt(this.evalStart, { k: 'warmUpEnd' }, -10);
     // Auswertungszeitraum halboffen [warmUp, Ende): Das Ende-Ereignis hat Vorrang vor gleichzeitigen Ereignissen.
     this.sim.scheduleAt(this.endTime, { k: 'endOfRun' }, -20);
+    // Geplante Störereignisse einplanen (US-209); Lieferverzüge wirken in der Anlieferplanung.
+    (scenario.disruptions ?? []).forEach((d, index) => {
+      if (d.kind !== 'supplierDelay') this.sim.scheduleAt(d.atS, { k: 'disruption', index });
+    });
     // Kalenderzustand und Besetzung zu t = 0 vor dem ersten Takt anwenden (US-206, US-211).
     this.shifts.start();
     this.seedSequences();
@@ -795,6 +802,14 @@ export class FactoryModel {
       case 'calendarTick':
         this.shifts.onTick();
         break;
+      case 'disruption':
+        this.onDisruption(ev.index);
+        break;
+      case 'resolveDeadlock': {
+        const rec = this.traffic.deadlocks[ev.index];
+        if (rec) this.resolveDeadlock(rec);
+        break;
+      }
       case 'jisArrival':
         this.logistics.onJisArrival(ev.supply, ev.rack, this.jis[ev.supply]?.policy);
         break;
@@ -973,7 +988,10 @@ export class FactoryModel {
       st.missingInCycle = true;
       this.setStation(st, 'missingPart');
     };
+    const emptyBefore = jis.emptyRacks;
     const r = jis.take(unit.id, need);
+    if (jis.emptyRacks > emptyBefore)
+      this.logistics.onJisRackEmptied(jis.index, jis.emptyRacks, jis.policy);
     if (r.kind === 'ok') return r.extraS;
     if (r.kind === 'missingPosition') {
       if (st.state !== 'missingPart') jis.missingPositionEvents++;
@@ -1374,12 +1392,14 @@ export class FactoryModel {
         const a = e ? this.graph.nodes[e.from] : undefined;
         const b = e ? this.graph.nodes[e.to] : undefined;
         if (!e || !a || !b) break;
+        // Der Schritt bleibt während der Anfrage im Plan, damit eine Umplanung ihn ersetzen kann (V-22).
+        t.plan.unshift(step);
         if (!this.traffic.request(t.vehicleId, step.edge)) {
-          t.plan.unshift(step);
           this.setTugger(t, 'blocked');
           t.bd.setOperating(false);
           return;
         }
+        t.plan.shift();
         const loaded = t.onBoardFull.length + t.onBoardEmpty > 0;
         const v = Math.min(
           loaded ? t.type.speedLoadedMps : t.type.speedEmptyMps,
@@ -1516,6 +1536,15 @@ export class FactoryModel {
     this.startPicking();
   }
 
+  /** Geplantes Störereignis (US-209): Ausfall eines Fahrzeugs bzw. einer Station für die Dauer. */
+  private onDisruption(index: number): void {
+    const d = this.scenario.disruptions?.[index];
+    if (!d || d.kind === 'supplierDelay') return;
+    const id = d.kind === 'vehicleDown' ? d.vehicleId : d.stationId;
+    this.breakdowns.get(id)?.forceDown(d.durationS);
+    if (this.warmUpDone) this.disruptionsApplied++;
+  }
+
   /**
    * Deadlock auflösen (US-213): Das Fahrzeug mit dem geringsten Vorrang (bei Gleichstand das zuletzt
    * im Fuhrpark aufgeführte) plant per A* ohne die blockierte Kante um. Gelingt das für kein
@@ -1525,7 +1554,8 @@ export class FactoryModel {
     const order = this.scenario.fleet.map((v) => v.id);
     const candidates = record.agents
       .map((id, i) => ({ id, edge: record.edges[i] ?? -1, r: this.reroutes.get(id) }))
-      .filter((c) => c.r && c.edge >= 0)
+      // nur Fahrzeuge, die noch auf die protokollierte Kante warten
+      .filter((c) => c.r && c.edge >= 0 && this.traffic.waitingFor(c.id) === c.edge)
       .sort(
         (a, b) =>
           (a.r?.priority() ?? 0) - (b.r?.priority() ?? 0) ||
@@ -1727,6 +1757,7 @@ export class FactoryModel {
     });
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
     out['supermarket.shortageEvents'] = this.smShortages;
+    out['disruptions.applied'] = this.disruptionsApplied;
     Object.assign(out, this.logistics.kpis(now, hours));
     Object.assign(out, this.traffic.kpis());
     Object.assign(out, this.shifts.kpis());

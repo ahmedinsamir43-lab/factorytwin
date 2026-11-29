@@ -453,7 +453,7 @@
         "type": "stagingArea",
         "stationId": "ST-010",
         "rect": {
-          "x": 20,
+          "x": 14,
           "y": 42,
           "w": 6,
           "h": 4
@@ -623,7 +623,7 @@
         "type": "stagingArea",
         "stationId": "ST-010",
         "rect": {
-          "x": 14,
+          "x": 20,
           "y": 42,
           "w": 6,
           "h": 4
@@ -928,11 +928,11 @@
         "id": "G-OST",
         "from": {
           "x": 79.5,
-          "y": 44
+          "y": 36
         },
         "to": {
           "x": 62.5,
-          "y": 44
+          "y": 36
         },
         "widthM": 1,
         "usage": "pedestrian",
@@ -943,7 +943,7 @@
         "id": "G-VERB",
         "from": {
           "x": 62.5,
-          "y": 44
+          "y": 36
         },
         "to": {
           "x": 62.5,
@@ -2233,7 +2233,7 @@
   "rules": {
     "sideClearanceM": 0.5,
     "passingClearanceM": 0.4,
-    "pedestrianMinWidthM": 0.875,
+    "pedestrianMinWidthM": 1.0,
     "enforce": "warn",
     "sideClearanceMixedM": 0.75
   },

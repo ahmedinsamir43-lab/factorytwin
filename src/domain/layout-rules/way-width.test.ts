@@ -48,7 +48,7 @@ describe('Wegbreiten nach ASR A1.8 (US-207)', () => {
     s.rules.sideClearanceMixedM = 1;
     expect(requiredWidth(s, mixed).requiredM).toBe(3.2);
     const walk = { ...way('W-N'), usage: 'pedestrian' as const, allowedVehicleKinds: [] };
-    expect(requiredWidth(demo, walk)).toMatchObject({ pedestrian: true, requiredM: 0.875 });
+    expect(requiredWidth(demo, walk)).toMatchObject({ pedestrian: true, requiredM: 1 });
   });
 });
 

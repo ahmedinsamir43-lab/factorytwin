@@ -21,8 +21,7 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 **Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M2-Abschluss ≈ 2–4 h,
 M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
 
-**Nächster Schritt:** M2 abschließen (Abschnitt 2), beginnend mit der Auswertung von Prüflauf 9 des
-`sim-validator` und der UI-Nachprüfung.
+**Nächster Schritt:** M2 abschließen (Abschnitt 2), beginnend mit Befund V-23 aus Prüflauf 9 und der Auswertung der UI-Nachprüfung.
 
 ## 2 M2 – Abschluss (≈ 93 %)
 
@@ -44,7 +43,9 @@ Umgesetzt und gepusht (alle Tests grün):
 
 Offen:
 
-- [ ] Prüflauf 9 `sim-validator` auswerten (FTS, Störereignisse, Leergut, Auftragsarten) und Befunde beheben, bis „bestanden“
+- [x] Prüflauf 9 `sim-validator` ausgewertet: alle Punkte bestanden außer V-23
+- [ ] **V-23 beheben (nächste Aufgabe):** Tor wird bei der Leergut-Rückverladung 20 s zu früh frei (`intralogistics.ts`, Abgabeschritt `emptiesOut`); danach `tests/validation/wip/empties-return.test.ts.wip` aktivieren und `sim-validator` erneut prüfen lassen, bis „bestanden“
+- [ ] Hinweise aus Prüflauf 9: Fehlermeldung bei unzulässiger Auftragsart präzisieren, Schemaregel für reinen FTS-Pool mit Lagernachschub
 - [ ] UI-Nachprüfung `ui-reviewer` auswerten (K1, H1–H5 bestätigt? Zeitleiste) und Befunde „Kritisch“/„Hoch“ beheben
 - [ ] `docs/validierung.md` um Prüfläufe 6–9 ergänzen
 - [ ] `docs/datenmodell.md` mit dem Schema abgleichen (Hinweis `logistik-reviewer`: InboundSchedule, reorderPoint, FailureSpec veraltet)
@@ -117,6 +118,7 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 
 ## 7 Änderungsprotokoll
 
-| Datum      | Änderung                                                            |
-| ---------- | ------------------------------------------------------------------- |
-| 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen |
+| Datum      | Änderung                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen                        |
+| 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert |

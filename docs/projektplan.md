@@ -1,0 +1,122 @@
+# FactoryTwin – Projektplan und Projektstand
+
+Stand: 2026-11-29 · Branch `claude/m2-foerdermittel` · letzter Commit vor dieser Datei: `4a8f885`
+
+Dieses Dokument führt alle noch offenen Aufgaben bis zum Projektende. Es wird bei jedem abgeschlossenen
+Arbeitsschritt aktualisiert. Erledigte Punkte bleiben abgehakt stehen, damit der Verlauf nachvollziehbar
+ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsregeln in `CLAUDE.md`.
+
+## 1 Gesamtstand
+
+| Meilenstein | Inhalt                                                                           | Stand         | Fortschritt |
+| ----------- | -------------------------------------------------------------------------------- | ------------- | ----------- |
+| M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
+| M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
+| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | Abschluss     | ≈ 93 %      |
+| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | offen         | 0 %         |
+| M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
+| M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
+| **Gesamt**  |                                                                                  |               | **≈ 57 %**  |
+
+**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M2-Abschluss ≈ 2–4 h,
+M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
+
+**Nächster Schritt:** M2 abschließen (Abschnitt 2), beginnend mit der Auswertung von Prüflauf 9 des
+`sim-validator` und der UI-Nachprüfung.
+
+## 2 M2 – Abschluss (≈ 93 %)
+
+Umgesetzt und gepusht (alle Tests grün):
+
+- [x] US-201 Wareneingang, Lager, Tore · US-202 Stapler · US-203 Bestellpunktverfahren
+- [x] US-204 Segmentreservierung, Deadlock-Erkennung
+- [x] US-205 Störungen nach MTBF/MTTR
+- [x] US-206 Schichtmodell · US-211 Personal je Schicht und Rolle
+- [x] US-207 Wegbreitenprüfung nach ASR A1.8, Erreichbarkeit je Fahrzeugart
+- [x] US-208 JIS Kabelsatz (Should, Rang 1)
+- [x] US-213 A\*-Umplanung bei Deadlock (Should, Rang 2)
+- [x] US-212 FTS als Fördermittel (Should, Rang 3)
+- [x] US-209 Geplante Störereignisse (Should, Rang 4)
+- [x] US-210 Leergut bis Warenausgang (Should, Rang 11)
+- [x] Logistik-Review Durchläufe 1–5 eingearbeitet (Gesamturteil Demo v1: „mit Einschränkungen realitätsnah“)
+- [x] Validator-Prüfläufe 6–8 eingearbeitet (Befunde V-10 bis V-22 behoben)
+- [x] UI-Review: Befunde K1, H1–H5 behoben
+
+Offen:
+
+- [ ] Prüflauf 9 `sim-validator` auswerten (FTS, Störereignisse, Leergut, Auftragsarten) und Befunde beheben, bis „bestanden“
+- [ ] UI-Nachprüfung `ui-reviewer` auswerten (K1, H1–H5 bestätigt? Zeitleiste) und Befunde „Kritisch“/„Hoch“ beheben
+- [ ] `docs/validierung.md` um Prüfläufe 6–9 ergänzen
+- [ ] `docs/datenmodell.md` mit dem Schema abgleichen (Hinweis `logistik-reviewer`: InboundSchedule, reorderPoint, FailureSpec veraltet)
+- [ ] `docs-writer` für M2 aufrufen (README, Annahmen, Validierungsbericht, ADR)
+- [ ] `npm run check` vollständig grün
+- [ ] Pull Request M2 erstellen (Umfang, Validierung, Logistische Plausibilität, UI-Review, Annahmen, Offene Punkte) – nicht selbst mergen
+
+Für den PR vorgemerkte grenzwertige Punkte (Auswahl, vollständige Liste im Logistik-Review Durchlauf 5):
+gemeinsame Logistikpause (A-09/A-42), LKW-Fenster auf Pausen (A-49), Zuschläge nach Starttag (A-43),
+Personalkennzahlen nicht übertragbar (A-12), Staplerauslastung ≈ 81 % ohne Batteriewechsel, Standzeit am Tor
+≈ 73 min durch Einzelhandling des Leerguts, Leergutplatz in Spitzen über Kapazität (A-36), KLT-Leergut ohne
+Rückverladung (A-24), JIS ohne Losbildung und Notfallbestand (A-47), Gehweg G-LINIE im Arbeitsbereich (A-50),
+Abruf ohne Vorlauf (A-31), Meldeverzug Linie, Lagergangkapazität, Leistungsreserve der Vormontage (A-25).
+
+## 3 M3 – Dashboard, Szenariovergleich, Heatmap, Von-Nach-Matrix, isometrische Ansicht
+
+Neuer Branch auf Basis des M2-Stands. Reihenfolge nach Backlog.
+
+| Story  | Inhalt                                                            | Prio            | h   | Stand |
+| ------ | ----------------------------------------------------------------- | --------------- | --- | ----- |
+| US-301 | Kennzahlen-Dashboard (ECharts): Verläufe, Zustandsanteile, Pareto | Must            | 4   | offen |
+| US-302 | Replikationen mit Einschwingphase, Worker-Pool, KI je Kennzahl    | Must            | 3   | offen |
+| US-303 | Szenariovergleich zweier Varianten mit CRN, Differenz-KI          | Must            | 4   | offen |
+| US-304 | Heatmap Verkehrsdichte, Spaghetti-Diagramm, Wartezeiten           | Must            | 3   | offen |
+| US-305 | Von-Nach-Matrix in LT und LT·m                                    | Must            | 2   | offen |
+| US-306 | CSV-Export der Kennzahlen                                         | Must            | 1   | offen |
+| US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)            | Must            | 5   | offen |
+| US-307 | Einschwingphase grafisch bestimmen (Welch)                        | Should (Rang 5) | 1   | offen |
+| US-308 | Sankey-Diagramm der Mengenströme                                  | Should (Rang 6) | 1   | offen |
+
+Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer` bei Änderungen unter
+`src/ui/`; am Ende `docs-writer` und Pull Request. Aus M2 übernommen: offene UI-Punkte mittlerer Stufe
+(Etiketten-Layer, Farbkollisionen, Gruppierung der Kennzahlen, Kennzeichnung der Personalkosten im Dashboard).
+
+## 4 M4 – Gamification, Missionen, Datenimport
+
+| Story  | Inhalt                                                              | Prio            | h   | Stand |
+| ------ | ------------------------------------------------------------------- | --------------- | --- | ----- |
+| US-402 | Missionen mit Zielen, Restriktionen, Budget und Score (3 Missionen) | Must            | 5   | offen |
+| US-404 | Import von Teilestamm und Bedarfen (CSV/JSON)                       | Should (Rang 7) | 3   | offen |
+| US-406 | Geführte Einführung in 5 Schritten                                  | Should (Rang 8) | 2   | offen |
+| US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | offen |
+| US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | offen |
+
+Voraussetzung: Kostensätze für Investition und Betrieb (bisher 0 im Demo) mit Größenordnung und Status
+„Annahme“ hinterlegen und vom `logistik-reviewer` prüfen lassen.
+
+## 5 M5 – Dokumentation, Demo, Portfolio
+
+| Story  | Inhalt                                                 | Prio               | h   | Stand |
+| ------ | ------------------------------------------------------ | ------------------ | --- | ----- |
+| US-501 | Zweisprachiges README                                  | Must               | 3   | offen |
+| US-502 | Validierungsbericht mit Datum und Commit-Hash          | Must               | 1   | offen |
+| US-503 | Finales Demo-Szenario mit GIF (5-Minuten-Drehbuch)     | Must               | 3   | offen |
+| US-504 | Englische Oberfläche mit konsistenter Fachterminologie | Should (Rang 10)   | 2   | offen |
+| US-505 | Playwright-Smoke-Test                                  | Should ✂ (Rang 12) | 1   | offen |
+
+Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. `[Quelle erforderlich]` in
+`docs/` am Original verifizieren; GitHub Pages aktivieren; FPS auf realer Hardware messen.
+
+## 6 Entscheidungen und Mitwirkung des Auftraggebers
+
+| Punkt                                                                                                     | benötigt bis | Stand                              |
+| --------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------- |
+| Text zur Person im README (Standardtext, eigener Text, Platzhalter)                                       | M5           | offen, derzeit Platzhalter         |
+| Review und Merge des Pull Requests M1 ([PR #2](https://github.com/ahmedinsamir43-lab/factorytwin/pull/2)) | vor M2-PR    | offen                              |
+| Review und Merge des Pull Requests M2                                                                     | vor M3       | folgt                              |
+| GitHub Pages im Repository aktivieren                                                                     | M5           | offen                              |
+| Kürzung von Should-Stories bei Zeitknappheit                                                              | laufend      | keine Vorgabe, Backlog-Reihenfolge |
+
+## 7 Änderungsprotokoll
+
+| Datum      | Änderung                                                            |
+| ---------- | ------------------------------------------------------------------- |
+| 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen |

@@ -14,7 +14,8 @@ import { loadDemoV1, referenceBase } from './support/logistics-reference';
  * - Vertauschungen werden am Verbauort korrigiert (kein Fehlteil); Fehlteile Kabelsatz =
  *   Falschteile + fehlende Sequenzpositionen.
  * - FIFO: Gestelle treffen in Sequenzreihenfolge am Dock ein.
- * - Gestelle am Verbauort (voll und leer) bleiben beschränkt (A-47: bis ≈ 6–8).
+ * - Gestelle am Verbauort (voll und leer) bleiben beschränkt (A-47: im Mittel ≈ 3, bei längerem
+ *   Bandstillstand bis ≈ 10 volle Gestelle; Leergestelle werden abgeholt).
  * - Abrufvorlauf: Schlupf = (L − n + 1) · Takt − Transfer − Zustellung; L = ⌈Vorlauf / Takt⌉.
  */
 

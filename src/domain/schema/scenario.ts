@@ -95,6 +95,8 @@ export const layoutObjectSchema = z.discriminatedUnion('type', [
     forkliftsPerDoor: posInt.optional(),
     /** Torzuschlag je LKW vor Entladebeginn (Andocken, Papiere, Öffnen); Standard 600 s. */
     truckOverheadS: distSchema.optional(),
+    /** Leergut-Rückverladung aus diesem Leergutplatz auf die Shuttles (US-210). */
+    emptiesFromId: id.optional(),
   }),
   z.object({ ...objectBase, type: z.literal('buffer'), capacityUnits: posInt }),
   z.object({ ...objectBase, type: z.literal('emptiesArea'), capacityLT: posInt }),
@@ -541,6 +543,12 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
       }
     }
   }
+  s.layout.objects.forEach((o, i) => {
+    if (o.type !== 'dock' || !o.emptiesFromId) return;
+    const target = s.layout.objects.find((x) => x.id === o.emptiesFromId);
+    if (target?.type !== 'emptiesArea')
+      issue(['layout', 'objects', i, 'emptiesFromId'], `${o.emptiesFromId} ist kein Leergutplatz`);
+  });
   (s.disruptions ?? []).forEach((d, i) => {
     if (
       d.kind === 'supplierDelay' &&

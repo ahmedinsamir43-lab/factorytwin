@@ -69,6 +69,7 @@ interface PolicyRt {
   readonly fromAp: string;
   readonly toAp: string;
   readonly emptiesAp: string | undefined;
+  readonly emptiesId: string | undefined;
   readonly sourceHandling: Dist;
   readonly perTransport: number;
   onOrder: number;
@@ -88,6 +89,9 @@ interface Truck {
   }[];
   /** Torzuschlag dieses LKW (beim Andocken gezogen). */
   overheadS: number;
+  /** Rückverladung (US-210): noch freizugebende und laufende Leergutaufträge. */
+  emptiesToRelease: number;
+  emptiesInFlight: number;
   /** Noch nicht entladene Ladeeinheiten. */
   readonly pending: { readonly partNo: string; readonly containers: number }[];
 }
@@ -121,7 +125,9 @@ interface StorageRt {
 interface Order {
   readonly id: number;
   /** replenish: Nachschub; unload: Einlagerung aus der WE-Zone; truckUnload: Entladung am Tor. */
-  readonly kind: 'replenish' | 'unload' | 'truckUnload' | 'jisRack' | 'jisEmpty';
+  readonly kind: 'replenish' | 'unload' | 'truckUnload' | 'jisRack' | 'jisEmpty' | 'emptiesOut';
+  /** Leergutplatz, an dem das Leergut abgegeben wird bzw. für die Rückverladung abgeholt wird. */
+  readonly emptiesId?: string;
   /** JIS-Gestell (US-208): Versorgung und Gestell-ID. */
   readonly jis?: { readonly supply: number; readonly rack: number };
   readonly fromAp: string;
@@ -214,6 +220,13 @@ export class Intralogistics {
   private trucksSkipped = 0;
   private replacements = 0;
   private jisArrived = 0;
+  /** Leergutplätze mit Bestand (US-210). */
+  private readonly empties = new Map<
+    string,
+    { stock: number; reserved: number; readonly capacity: number; readonly fill: TimeWeighted }
+  >();
+  private emptiesLoaded = 0;
+  private emptiesToArea = 0;
   /** Offene Zustellungen und Abholungen je JIS-Versorgung, die ein Leergestell mitnehmen. */
   private readonly jisOpenPickups = new Map<number, number>();
   /** Ausgelagerte Ladungsträger je Lagerplatz seit dem letzten Abruf. */
@@ -345,6 +358,7 @@ export class Intralogistics {
         fromAp: ap(p.sourceId),
         toAp: this.forkliftAp(p.pointOfUseId),
         emptiesAp: p.emptiesToId ? ap(p.emptiesToId) : undefined,
+        emptiesId: p.emptiesToId,
         sourceHandling: src?.type === 'storage' ? src.handlingTimeS : { kind: 'const', value: 0 },
         // GLT einzeln je Fahrt (Kapazität des Staplers), KLT als eine Palette je Auftrag (Annahme A-29)
         perTransport: partClass(p.partNo) === 'GLT' ? fork.type.capacity.amount : p.orderQtyLT,
@@ -381,6 +395,15 @@ export class Intralogistics {
       }
     }
     for (const id of this.storages.keys()) this.updateFill(id);
+    for (const o of s.layout.objects) {
+      if (o.type === 'emptiesArea')
+        this.empties.set(o.id, {
+          stock: 0,
+          reserved: 0,
+          capacity: o.capacityLT,
+          fill: host.stats.register(new TimeWeighted(0)),
+        });
+    }
     const doors = [...this.docks.values()].reduce((a, d) => a + d.doors, 0);
     this.ensureReceivers(doors);
     (s.inbound?.windows ?? []).forEach((w, i) => {
@@ -436,6 +459,7 @@ export class Intralogistics {
           sourceHandling: pol.sourceHandling,
           policy: pol,
           ...(pol.emptiesAp ? { emptiesAp: pol.emptiesAp } : {}),
+          ...(pol.emptiesId ? { emptiesId: pol.emptiesId } : {}),
         });
       }
     }
@@ -508,6 +532,8 @@ export class Intralogistics {
       unitsLeft: units,
       load,
       overheadS: 0,
+      emptiesToRelease: 0,
+      emptiesInFlight: 0,
       pending: [],
     };
     this.trucks.set(truck.id, truck);
@@ -562,7 +588,7 @@ export class Intralogistics {
     const dock = w ? this.docks.get(w.dockId) : undefined;
     if (!truck || !dock) return;
     if (truck.unitsLeft === 0) {
-      this.releaseTruck(truck);
+      this.finishUnloading(truck);
       return;
     }
     // Je Tor entladen höchstens `forkliftsPerDoor` Stapler gleichzeitig (A-35).
@@ -589,7 +615,7 @@ export class Intralogistics {
     const handling = storage?.type === 'storage' ? storage.handlingTimeS : undefined;
     this.staging.add(this.host.sim.now, 1);
     le.truck.unitsLeft--;
-    if (le.truck.unitsLeft === 0) this.releaseTruck(le.truck);
+    if (le.truck.unitsLeft === 0) this.finishUnloading(le.truck);
     this.enqueue({
       id: this.nextOrderId++,
       kind: 'unload',
@@ -600,6 +626,47 @@ export class Intralogistics {
       created: this.host.sim.now,
       storageId: w.storageId,
       ...(handling ? { targetHandling: handling } : {}),
+    });
+  }
+
+  /**
+   * Entladung abgeschlossen (US-210): Ist am Dock ein Leergutplatz zugeordnet, wird Leergut bis zur
+   * entladenen Menge zurückverladen (je Tor höchstens `forkliftsPerDoor` Stapler gleichzeitig);
+   * danach wird das Tor frei.
+   */
+  private finishUnloading(truck: Truck): void {
+    const w = this.host.scenario.inbound?.windows[truck.window];
+    const dockObj = this.host.scenario.layout.objects.find((o) => o.id === w?.dockId);
+    const empId = dockObj?.type === 'dock' ? dockObj.emptiesFromId : undefined;
+    const emp = empId ? this.empties.get(empId) : undefined;
+    const unloaded = truck.load.reduce((a, l) => a + l.units, 0);
+    const n = emp ? Math.min(unloaded, emp.stock - emp.reserved) : 0;
+    if (!emp || !empId || n <= 0) {
+      this.releaseTruck(truck);
+      return;
+    }
+    emp.reserved += n;
+    truck.emptiesToRelease = n;
+    const dock = w ? this.docks.get(w.dockId) : undefined;
+    for (let i = 0; i < Math.min(dock?.perDoor ?? 1, n); i++)
+      this.releaseEmptiesOrder(truck, empId);
+  }
+
+  private releaseEmptiesOrder(truck: Truck, empId: string): void {
+    const w = this.host.scenario.inbound?.windows[truck.window];
+    if (!w || truck.emptiesToRelease <= 0) return;
+    truck.emptiesToRelease--;
+    truck.emptiesInFlight++;
+    this.enqueue({
+      id: this.nextOrderId++,
+      kind: 'emptiesOut',
+      fromAp: this.forkliftAp(empId),
+      toAp: this.forkliftAp(w.dockId),
+      targetKey: '',
+      qtyLT: 1,
+      created: this.host.sim.now,
+      truck,
+      emptiesId: empId,
     });
   }
 
@@ -827,6 +894,19 @@ export class Intralogistics {
       }
       case 'load': {
         f.atAp = order.fromAp;
+        if (order.kind === 'emptiesOut') {
+          // Leer-GLT am Leergutplatz aufnehmen (US-210)
+          const emp = order.emptiesId ? this.empties.get(order.emptiesId) : undefined;
+          if (emp) {
+            emp.reserved = Math.max(0, emp.reserved - 1);
+            emp.stock = Math.max(0, emp.stock - 1);
+            emp.fill.update(now, emp.stock);
+          }
+          f.carryingEmpty = 1;
+          duration = this.dur(f, f.type.loadTimePerLtS);
+          this.setState(f, 'handling');
+          break;
+        }
         duration = this.dur(f, f.type.loadTimePerLtS) + this.dur(f, order.sourceHandling);
         if (order.sourceKey) {
           const slot = this.host.slot(order.sourceKey);
@@ -860,6 +940,18 @@ export class Intralogistics {
       }
       case 'unload': {
         f.atAp = order.toAp;
+        if (order.kind === 'emptiesOut' && order.truck) {
+          // Leer-GLT auf den Shuttle verladen; nach der letzten Verladung wird das Tor frei.
+          duration = this.dur(f, f.type.unloadTimePerLtS);
+          f.carryingEmpty = 0;
+          this.emptiesLoaded++;
+          const truck = order.truck;
+          truck.emptiesInFlight--;
+          if (order.emptiesId) this.releaseEmptiesOrder(truck, order.emptiesId);
+          if (truck.emptiesInFlight === 0 && truck.emptiesToRelease === 0) this.releaseTruck(truck);
+          this.setState(f, 'handling');
+          break;
+        }
         if (order.superseded && order.sourceKey) {
           // Ersatzauftrag hat geliefert: Ladung zurück ins Lager (A-40).
           f.plan = [
@@ -952,6 +1044,12 @@ export class Intralogistics {
         if (order.emptiesAp) f.atAp = order.emptiesAp;
         duration = this.dur(f, f.type.unloadTimePerLtS);
         this.emptiesDelivered += f.carryingEmpty;
+        const emp = order.emptiesId ? this.empties.get(order.emptiesId) : undefined;
+        if (emp) {
+          emp.stock += f.carryingEmpty;
+          emp.fill.update(now, emp.stock);
+          this.emptiesToArea += f.carryingEmpty;
+        }
         f.carryingEmpty = 0;
         this.setState(f, 'handling');
         break;
@@ -1115,6 +1213,8 @@ export class Intralogistics {
     this.jisArrived = 0;
     this.trucksArrived = 0;
     this.emptiesDelivered = 0;
+    this.emptiesLoaded = 0;
+    this.emptiesToArea = 0;
     this.edgePasses.clear();
     for (const f of this.forklifts) {
       f.distanceLoadedM = 0;
@@ -1155,9 +1255,25 @@ export class Intralogistics {
       'inbound.dockWaitMeanMin': this.dockWait.mean / 60,
       'inbound.dwellMeanMin': this.truckDwell.mean / 60,
       'empties.deliveredLT': this.emptiesDelivered,
+      'empties.loadedOutLT': this.emptiesLoaded,
+      'empties.toAreaLT': this.emptiesToArea,
+      ...this.emptiesKpis(now),
       'forklift.backorders': this.backorders,
       ...this.storageKpis(now),
     };
+  }
+
+  private emptiesKpis(now: number): Record<string, number> {
+    let mean = 0;
+    let max = 0;
+    let stock = 0;
+    for (const e of this.empties.values()) {
+      mean += e.fill.mean(now);
+      max = Math.max(max, e.fill.max);
+      stock += e.stock;
+    }
+    if (this.empties.size === 0) return {};
+    return { 'empties.stockMeanLT': mean, 'empties.stockMaxLT': max, 'empties.stockLT': stock };
   }
 
   private storageKpis(now: number): Record<string, number> {

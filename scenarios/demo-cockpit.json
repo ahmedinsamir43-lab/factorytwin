@@ -800,7 +800,8 @@
           "min": 420,
           "mode": 600,
           "max": 900
-        }
+        },
+        "emptiesFromId": "EMP-1"
       }
     ],
     "ways": [

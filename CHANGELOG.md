@@ -38,6 +38,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-209: geplante Störereignisse (Lieferverzug, Fahrzeug- und Stationsausfall) mit Marken auf der Zeitleiste und
   Kennzahl `disruptions.applied` (A-52).
 
+- US-210: Leergut bis zum Warenausgang: Bestand am Leergutsammelplatz, Rückverladung auf die Shuttles nach der
+  Entladung, Erhaltung der Ladungsträger; Kennzahlen `empties.loadedOutLT`, `empties.stockMeanLT` (A-36).
+
 ### Geändert
 
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone

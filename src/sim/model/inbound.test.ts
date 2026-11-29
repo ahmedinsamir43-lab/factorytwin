@@ -14,6 +14,8 @@ const run = (s: Scenario, rep = 0) => new FactoryModel(s, new RngStreams(7, rep)
 /** Sollfall: Airbag LL mit 14 Karten, die Linie läuft mit ≈ 50 Einheiten/h. */
 function soll(): Scenario {
   const s = structuredClone(demo);
+  // Torablauf nach A-35 isoliert prüfen: ohne Leergut-Rückverladung (US-210)
+  for (const o of s.layout.objects) if (o.type === 'dock') delete o.emptiesFromId;
   for (const k of s.supply) {
     if (k.kind !== 'kanban' || k.partNo !== '81-5001-L') continue;
     k.cards = 14;

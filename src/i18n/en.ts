@@ -169,7 +169,7 @@ export const en: Record<MessageKey, string> = {
   'legend.tuggerShape':
     'Tugger train: tractor with three trailers; label full / empty small load carriers (KLT) on board',
   'legend.forkliftShape':
-    'Forklift: yellow body with forks; label “1 LU” (full) or “1 empty” (empties)',
+    'Forklift (yellow) or AGV (teal, driverless): body with forks; label “1 LU” (full) or “1 empty” (empties)',
   'legend.vehicle.travelLoaded': 'driving loaded',
   'legend.vehicle.travelEmpty': 'driving empty',
   'legend.vehicle.handling': 'load handling or stop',

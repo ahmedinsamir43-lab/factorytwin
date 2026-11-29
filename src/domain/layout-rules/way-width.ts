@@ -37,7 +37,7 @@ export function designWidth(s: WidthScenario, kinds: readonly VehicleKind[]): nu
     if (!kinds.includes(t.kind)) continue;
     b = Math.max(b, t.widthM);
     // Stapler tragen GLT; Lastaufnahme an der Schmalseite, die Last ragt mit ihrer Breite über (A-46).
-    if (t.kind === 'forklift') {
+    if (t.kind === 'forklift' || t.kind === 'agv') {
       for (const c of s.catalog.containerTypes) {
         if (c.class === 'GLT') b = Math.max(b, Math.min(c.outerMm.l, c.outerMm.w) / 1000);
       }
@@ -152,15 +152,25 @@ export function checkReachability(s: ReachScenario): ReachabilityIssue[] {
       }
     }
   }
-  const hasForklift = s.catalog.vehicleTypes.some(
-    (t) => t.kind === 'forklift' && s.fleet.some((v) => v.typeId === t.id),
-  );
-  if (hasForklift) {
+  // Transportpool aus Staplern und FTS (US-212): eine Fahrt ist möglich, wenn eine Fahrzeugart sie kann.
+  const poolKinds = [
+    ...new Set(
+      s.catalog.vehicleTypes
+        .filter(
+          (t) =>
+            (t.kind === 'forklift' || t.kind === 'agv') && s.fleet.some((v) => v.typeId === t.id),
+        )
+        .map((t) => t.kind),
+    ),
+  ];
+  const poolKind = poolKinds.includes('forklift') ? 'forklift' : (poolKinds[0] ?? 'forklift');
+  const poolConnected = (a: string[], b: string[]) => poolKinds.some((k) => connected(a, b, k));
+  if (poolKinds.length > 0) {
     for (const p of s.supply) {
       if (p.kind !== 'reorderPoint') continue;
-      if (!connected(apsOf(p.sourceId), apsOf(p.pointOfUseId), 'forklift'))
+      if (!poolConnected(apsOf(p.sourceId), apsOf(p.pointOfUseId)))
         out.push({
-          kind: 'forklift',
+          kind: poolKind,
           fromId: p.sourceId,
           toId: p.pointOfUseId,
           purpose: 'reorderPoint',
@@ -171,8 +181,8 @@ export function checkReachability(s: ReachScenario): ReachabilityIssue[] {
       const key = `${w.dockId}>${w.storageId}`;
       if (pairs.has(key)) continue;
       pairs.add(key);
-      if (!connected(apsOf(w.dockId), apsOf(w.storageId), 'forklift'))
-        out.push({ kind: 'forklift', fromId: w.dockId, toId: w.storageId, purpose: 'inbound' });
+      if (!poolConnected(apsOf(w.dockId), apsOf(w.storageId)))
+        out.push({ kind: poolKind, fromId: w.dockId, toId: w.storageId, purpose: 'inbound' });
     }
   }
   return out;

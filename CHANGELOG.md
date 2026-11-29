@@ -31,6 +31,10 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-208: JIS-Anlieferung des Kabelsatzes vom Lieferanten mit Perlenkette, Sequenzgestellen, Vertauschungsfehlern,
   Notversorgung, Staplertransport mit Linienvorrang und Leergestell im Doppelspiel (A-47).
 
+- US-213: Deadlock-Auflösung durch A*-Umplanung des Fahrzeugs mit dem geringsten Vorrang; Protokoll ohne Ausweichweg.
+- US-212: FTS als Fördermittel im gemeinsamen Transportpool mit den Staplern, ohne Fahrerpflicht, nur auf
+  freigegebenen Wegen, mit reduzierter Geschwindigkeit; Katalogtyp `VT-FTS`; Darstellung in Petrol (A-51).
+
 ### Geändert
 
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone

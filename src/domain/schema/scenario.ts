@@ -531,7 +531,10 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
   const aps = new Set(apIds);
   const stations = new Set(stationIds);
   const forkliftTypes = new Set(
-    s.catalog.vehicleTypes.filter((t) => t.kind === 'forklift').map((t) => t.id),
+    // Transportpool: Stapler und FTS (US-212)
+    s.catalog.vehicleTypes
+      .filter((t) => t.kind === 'forklift' || t.kind === 'agv')
+      .map((t) => t.id),
   );
   const hasForklift = s.fleet.some((v) => forkliftTypes.has(v.typeId));
   const lineIds = new Set(s.lines.map((l) => l.id));
@@ -593,12 +596,7 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
         );
       if (objects.get(p.dockId)?.type !== 'dock')
         issue(['supply', i, 'dockId'], `${p.dockId} ist kein Dock`);
-      if (
-        !s.catalog.vehicleTypes.some(
-          (t) => t.kind === 'forklift' && s.fleet.some((v) => v.typeId === t.id),
-        )
-      )
-        issue(['supply', i], 'JIS-Anlieferung benötigt einen Stapler');
+      if (!hasForklift) issue(['supply', i], 'JIS-Anlieferung benötigt einen Stapler oder ein FTS');
       return;
     }
     if (!parts.has(p.partNo)) issue(['supply', i, 'partNo'], `unbekannte Sachnummer ${p.partNo}`);
@@ -634,7 +632,7 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
       if (!hasForklift)
         issue(
           ['supply', i],
-          'Bestellpunktverfahren erfordert mindestens einen Stapler in der Flotte',
+          'Bestellpunktverfahren erfordert mindestens einen Stapler oder ein FTS in der Flotte',
         );
     }
     if (p.kind === 'kanban') {
@@ -688,7 +686,7 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
     if (!hasForklift)
       issue(
         ['inbound', 'windows', i],
-        'Anlieferung erfordert mindestens einen Stapler in der Flotte',
+        'Anlieferung erfordert mindestens einen Stapler oder ein FTS in der Flotte',
       );
   });
   s.fleet.forEach((v, i) => {

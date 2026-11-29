@@ -170,7 +170,7 @@ export const de = {
   'legend.tuggerShape':
     'Routenzug: Zugmaschine mit drei Anhängern; Etikett volle / leere KLT an Bord',
   'legend.forkliftShape':
-    'Stapler: gelber Körper mit Gabel; Etikett „1 LE“ (Vollgut) bzw. „1 leer“ (Leergut)',
+    'Stapler (gelb) bzw. FTS (petrol, ohne Fahrer:in): Körper mit Gabel; Etikett „1 LE“ (Vollgut) bzw. „1 leer“ (Leergut)',
   'legend.vehicle.travelLoaded': 'fährt beladen',
   'legend.vehicle.travelEmpty': 'fährt leer',
   'legend.vehicle.handling': 'Lastwechsel bzw. Halt',

@@ -222,7 +222,7 @@ export interface ConservationRecord {
 
 export interface VehicleSnapshot {
   readonly id: string;
-  readonly kind: 'tugger' | 'forklift';
+  readonly kind: 'tugger' | 'forklift' | 'agv';
   readonly state: TuggerState;
   readonly x: number;
   readonly y: number;
@@ -1857,7 +1857,7 @@ export class FactoryModel {
         })),
         ...this.logistics.snapshots().map((f: ForkliftSnapshot) => ({
           id: f.id,
-          kind: 'forklift' as const,
+          kind: f.kind,
           state: f.state,
           x: f.x,
           y: f.y,

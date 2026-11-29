@@ -1,4 +1,4 @@
-import type { WayGraph } from '../../domain/layout/way-graph';
+import type { VehicleKind, WayGraph } from '../../domain/layout/way-graph';
 import type { Dist } from '../../domain/schema/dist';
 import type {
   InboundWindow,
@@ -177,6 +177,8 @@ interface ForkliftRt {
 
 export interface ForkliftSnapshot {
   readonly id: string;
+  /** Stapler oder FTS (US-212). */
+  readonly kind: 'forklift' | 'agv';
   readonly state: VehicleState;
   readonly x: number;
   readonly y: number;
@@ -220,7 +222,8 @@ export class Intralogistics {
   private readonly lineLeadTime: Tally;
   private readonly windowRng: Xoshiro128ss[] = [];
   private readonly windowCount: number[] = [];
-  private readonly routes: RouteTable | undefined;
+  /** Routentabellen je Fahrzeugart des Transportpools. */
+  private readonly routeTables = new Map<VehicleKind, RouteTable>();
   private nextOrderId = 0;
   private nextTruckId = 0;
   // Kennzahlen im Auswertungszeitraum
@@ -249,7 +252,8 @@ export class Intralogistics {
     const types = new Map(s.catalog.vehicleTypes.map((t) => [t.id, t]));
     s.fleet.forEach((v) => {
       const type = types.get(v.typeId);
-      if (type?.kind !== 'forklift') return;
+      // Transportpool aus Staplern und FTS (US-212)
+      if (type?.kind !== 'forklift' && type?.kind !== 'agv') return;
       const home = host.graph.accessPoints.get(v.homeAccessPointId);
       const index = this.forklifts.length;
       const bd = new Breakdown(
@@ -320,7 +324,10 @@ export class Intralogistics {
           ),
       );
     }
-    this.routes = this.forklifts.length > 0 ? new RouteTable(host.graph, 'forklift') : undefined;
+    for (const f of this.forklifts) {
+      if (!this.routeTables.has(f.type.kind))
+        this.routeTables.set(f.type.kind, new RouteTable(host.graph, f.type.kind));
+    }
     const containerClass = new Map(s.catalog.containerTypes.map((c) => [c.id, c.class]));
     const partClass = (partNo: string) =>
       containerClass.get(s.parts.find((p) => p.partNo === partNo)?.containerTypeId ?? '');
@@ -392,7 +399,7 @@ export class Intralogistics {
         return (
           node !== undefined &&
           (this.host.graph.outgoing[node] ?? []).some((e) =>
-            this.host.graph.edges[e]?.allowed.includes('forklift'),
+            this.host.graph.edges[e]?.allowed.some((k) => k === 'forklift' || k === 'agv'),
           )
         );
       }) ?? reachable[0];
@@ -648,49 +655,62 @@ export class Intralogistics {
     return slot.fullLT - (this.reserved.get(order.sourceKey) ?? 0) >= 1;
   }
 
-  /** FCFS: ältester ausführbarer Auftrag an das nächstgelegene freie Fahrzeug. */
+  private routesFor(f: ForkliftRt): RouteTable {
+    const rt = this.routeTables.get(f.type.kind);
+    if (!rt) throw new Error(`Keine Routentabelle für ${f.type.kind}`);
+    return rt;
+  }
+
+  /** Strecke des Fahrzeugs bis zur Lastaufnahme, sofern es den ganzen Auftrag fahren kann. */
+  private reach(f: ForkliftRt, order: Order): number {
+    const rt = this.routesFor(f);
+    const toLoad = rt.distance(f.atAp, order.fromAp);
+    const loaded = rt.distance(order.fromAp, order.toAp);
+    return Number.isFinite(loaded) ? toLoad : Number.POSITIVE_INFINITY;
+  }
+
+  /**
+   * Disposition nach Vorrangklassen und FCFS an das nächstgelegene freie Fahrzeug, das den Auftrag
+   * auf freigegebenen Wegen fahren kann (Stapler oder FTS, US-212).
+   */
   private dispatch(): void {
-    const routes = this.routes;
-    if (!routes) return;
+    if (this.forklifts.length === 0) return;
     for (;;) {
       const idle = this.forklifts.filter((f) => !f.order && f.staffed);
       if (idle.length === 0) return;
-      let oi = -1;
-      let bestPrio = Number.POSITIVE_INFINITY;
-      this.queue.forEach((o, i) => {
-        const p = this.priority(o);
-        if (p < bestPrio && this.available(o)) {
-          bestPrio = p;
-          oi = i;
+      const candidates = this.queue
+        .map((o, i) => ({ o, i, p: this.priority(o) }))
+        .filter((c) => this.available(c.o))
+        .sort((a, b) => a.p - b.p || a.i - b.i);
+      let chosen: { f: ForkliftRt; i: number } | undefined;
+      for (const c of candidates) {
+        let bestD = Number.POSITIVE_INFINITY;
+        for (const f of idle) {
+          const d = this.reach(f, c.o);
+          if (d < bestD) {
+            bestD = d;
+            chosen = { f, i: c.i };
+          }
         }
-      });
-      if (oi < 0) return;
-      const order = this.queue[oi];
-      if (!order) return;
-      let best: ForkliftRt | undefined;
-      let bestD = Number.POSITIVE_INFINITY;
-      for (const f of idle) {
-        const d = routes.distance(f.atAp, order.fromAp);
-        if (d < bestD) {
-          bestD = d;
-          best = f;
-        }
+        if (chosen) break;
+        if (!this.forklifts.some((f) => Number.isFinite(this.reach(f, c.o))))
+          throw new Error(`Kein Stapler bzw. FTS erreicht ${c.o.fromAp} und ${c.o.toAp}`);
       }
-      if (!best || !Number.isFinite(bestD))
-        throw new Error(`Kein Stapler erreicht ${order.fromAp}`);
-      this.queue.splice(oi, 1);
+      if (!chosen) return;
+      const order = this.queue[chosen.i];
+      if (!order) return;
+      this.queue.splice(chosen.i, 1);
       if (order.sourceKey) {
         this.reserved.set(order.sourceKey, (this.reserved.get(order.sourceKey) ?? 0) + order.qtyLT);
       }
       const st = order.storageId ? this.storages.get(order.storageId) : undefined;
       if (st) st.inbound++;
-      this.start(best, order);
+      this.start(chosen.f, order);
     }
   }
 
   private start(f: ForkliftRt, order: Order): void {
-    const routes = this.routes;
-    if (!routes) return;
+    const routes = this.routesFor(f);
     f.order = order;
     const plan: Step[] = [];
     const drive = (from: string, to: string) => {
@@ -728,8 +748,8 @@ export class Intralogistics {
 
   private next(vi: number): void {
     const f = this.forklifts[vi];
-    const routes = this.routes;
-    if (!f || !routes) return;
+    if (!f) return;
+    const routes = this.routesFor(f);
     const order = f.order;
     if (f.unloaded) {
       const le = f.unloaded;
@@ -1064,8 +1084,14 @@ export class Intralogistics {
       for (const [k, v] of f.timer.durations(now)) all.set(k, (all.get(k) ?? 0) + v);
       dist += f.distanceLoadedM + f.distanceEmptyM;
     }
+    const agv = new Map<string, number>();
+    for (const f of this.forklifts) {
+      if (f.type.kind !== 'agv') continue;
+      for (const [k, v] of f.timer.durations(now)) agv.set(k, (agv.get(k) ?? 0) + v);
+    }
     return {
       'forklift.utilization': vehicleUtilization(all),
+      ...(agv.size > 0 ? { 'agv.utilization': vehicleUtilization(agv) } : {}),
       'inbound.trucksSkipped': this.trucksSkipped,
       'forklift.replacementOrders': this.replacements,
       'jis.racksArrived': this.jisArrived,
@@ -1114,6 +1140,7 @@ export class Intralogistics {
       x: f.position.x,
       y: f.position.y,
       motion: f.motion,
+      kind: f.type.kind === 'agv' ? ('agv' as const) : ('forklift' as const),
       carrying: f.carrying,
       carryingEmpty: f.carryingEmpty,
     }));

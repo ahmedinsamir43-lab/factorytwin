@@ -595,10 +595,10 @@ export class FactoryScene {
       if (!view) {
         const body = new Container();
         const g = new Graphics();
-        if (veh.kind === 'forklift') {
-          // Stapler: Fahrzeugkörper mit Gabel in Fahrtrichtung, schematisch
+        if (veh.kind === 'forklift' || veh.kind === 'agv') {
+          // Stapler (gelb) bzw. FTS (petrol, US-212): Fahrzeugkörper mit Gabel in Fahrtrichtung
           g.rect(-1.4, -0.6, 2.2, 1.2)
-            .fill({ color: 0xf9a825 })
+            .fill({ color: veh.kind === 'agv' ? 0x00838f : 0xf9a825 })
             .stroke({ width: 0.08, color: TUGGER_BODY });
           g.rect(0.8, -0.45, 1.0, 0.15).fill({ color: TUGGER_BODY });
           g.rect(0.8, 0.3, 1.0, 0.15).fill({ color: TUGGER_BODY });
@@ -633,7 +633,7 @@ export class FactoryScene {
       view.body.position.set(p.x, p.y);
       view.body.rotation = p.angle;
       const text =
-        veh.kind === 'forklift'
+        veh.kind !== 'tugger'
           ? `${veh.id} ${tuggerStateStyle[veh.state].symbol}${veh.fullOnBoard > 0 ? ' · 1 LE' : veh.emptyOnBoard > 0 ? ' · 1 leer' : ''}`
           : `${veh.id} ${tuggerStateStyle[veh.state].symbol}  ${String(veh.fullOnBoard)} voll · ${String(veh.emptyOnBoard)} leer`;
       if (text !== view.labelValue) {

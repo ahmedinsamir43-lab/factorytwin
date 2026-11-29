@@ -1152,6 +1152,46 @@
             "mean": 2700
           }
         }
+      },
+      {
+        "id": "VT-FTS",
+        "kind": "agv",
+        "name": "FTS (Gabelhub, GLT)",
+        "speedEmptyMps": 1.0,
+        "speedLoadedMps": 1.0,
+        "capacity": {
+          "unit": "GLT",
+          "amount": 1
+        },
+        "lengthM": 2.5,
+        "widthM": 1.2,
+        "loadTimePerLtS": {
+          "kind": "const",
+          "value": 30
+        },
+        "unloadTimePerLtS": {
+          "kind": "const",
+          "value": 30
+        },
+        "stopOverheadS": {
+          "kind": "const",
+          "value": 0
+        },
+        "failure": {
+          "mtbfS": {
+            "kind": "exponential",
+            "mean": 1080000
+          },
+          "mttrS": {
+            "kind": "exponential",
+            "mean": 1800
+          }
+        },
+        "costs": {
+          "investEur": 0,
+          "operatingEurPerH": 0
+        },
+        "requiresDriver": false
       }
     ]
   },

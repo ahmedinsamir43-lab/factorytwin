@@ -46,7 +46,12 @@ Offen:
 - [x] Prüflauf 9 `sim-validator` ausgewertet: alle Punkte bestanden außer V-23
 - [ ] **V-23 beheben (nächste Aufgabe):** Tor wird bei der Leergut-Rückverladung 20 s zu früh frei (`intralogistics.ts`, Abgabeschritt `emptiesOut`); danach `tests/validation/wip/empties-return.test.ts.wip` aktivieren und `sim-validator` erneut prüfen lassen, bis „bestanden“
 - [ ] Hinweise aus Prüflauf 9: Fehlermeldung bei unzulässiger Auftragsart präzisieren, Schemaregel für reinen FTS-Pool mit Lagernachschub
-- [ ] UI-Nachprüfung `ui-reviewer` auswerten (K1, H1–H5 bestätigt? Zeitleiste) und Befunde „Kritisch“/„Hoch“ beheben
+- [x] UI-Nachprüfung `ui-reviewer` ausgewertet: K1, H3, H5 behoben; H1, H2 weitgehend; neue Befunde:
+- [ ] **K-neu-1 (kritisch):** Durchlaufzeit misst seit US-208 den JIS-Vorlauf mit (Demo 172,7 min statt ≈ 10 min, Little-Abweichung −1 558 %); Einsteuerzeitpunkt als Bezug einführen, Little-Kachel bei > 5 % Abweichung als Warnung; danach `sim-validator`
+- [ ] **H-neu-1 (hoch):** Verklemmungs-Banner nur für ungelöste Verklemmungen, aufgelöste als Info; Zeit im Kalenderformat
+- [ ] **H-neu-2 (hoch):** Zeitleiste verbreitern, Marken als fokussierbare Schaltflächen mit Liste der Ereignisse, Symbol mit ausreichendem Kontrast, vergangene Marken abgedimmt
+- [ ] **H-neu-3 (hoch):** „Auslastung Stapler“ enthält die FTS; getrennte Kennzahlen Stapler und FTS anzeigen
+- Mittel/Niedrig für den PR: FTS nur über Farbe unterscheidbar, Halos bei Pause zu dominant, zwei Zeitformate, EN-Legende „1 LU“ vs. Zeichenfläche „1 LE“, doppelte Legendenzeile, Restarbeit-Hinweis nach Reparatur, Banner verdeckt DOCK-1; aus Durchlauf 1 offen: M1–M8, N2–N4
 - [ ] `docs/validierung.md` um Prüfläufe 6–9 ergänzen
 - [ ] `docs/datenmodell.md` mit dem Schema abgleichen (Hinweis `logistik-reviewer`: InboundSchedule, reorderPoint, FailureSpec veraltet)
 - [ ] `docs-writer` für M2 aufrufen (README, Annahmen, Validierungsbericht, ADR)
@@ -122,3 +127,4 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | ---------- | ------------------------------------------------------------------------------------------ |
 | 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen                        |
 | 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert |
+| 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen           |

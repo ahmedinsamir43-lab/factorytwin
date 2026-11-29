@@ -36,7 +36,8 @@ function withAgvs(release = true): Scenario {
 describe('FTS als Fördermittel (US-212)', () => {
   it('FTS fahren Aufträge ohne Fahrer:in; Versorgung und Mengenbilanz bleiben erhalten', () => {
     const r = run(withAgvs());
-    expect(r.kpis['agv.utilization'] ?? 0).toBeGreaterThan(0.2);
+    // Standard: FTS nur Übergabe am Boden (JIS- und Leergestelle), keine Tor- und Regalaufträge (A-51)
+    expect(r.kpis['agv.utilization'] ?? 0).toBeGreaterThan(0.05);
     const fts = r.tuggerStates['FTS-1'] ?? {};
     expect(fts['unstaffed'] ?? 0).toBe(0);
     expect(fts['travelLoaded'] ?? 0).toBeGreaterThan(0);
@@ -67,5 +68,22 @@ describe('FTS als Fördermittel (US-212)', () => {
     const sta = s.catalog.vehicleTypes.find((t) => t.id === 'VT-STA');
     expect(fts?.speedLoadedMps ?? 9).toBeLessThan(sta?.speedLoadedMps ?? 0);
     expect(fts?.requiresDriver).toBe(false);
+  });
+
+  it('Auftragsarten (A-51): ohne Stapler kann das FTS weder entladen noch einlagern', () => {
+    const s = withAgvs();
+    s.fleet = s.fleet.filter((v) => !v.id.startsWith('STA-'));
+    expect(() => run(s)).toThrow(/Kein Stapler bzw. FTS/);
+  });
+
+  it('Auftragsarten (A-51): mit Freigabe aller Auftragsarten übernimmt das FTS auch Tor und Regal', () => {
+    const s = withAgvs();
+    const t = s.catalog.vehicleTypes.find((x) => x.id === 'VT-FTS');
+    if (t) t.jobKinds = ['truck', 'storageRack', 'floor'];
+    const all = run(s);
+    const floorOnly = run(withAgvs());
+    expect(all.kpis['agv.utilization'] ?? 0).toBeGreaterThan(
+      floorOnly.kpis['agv.utilization'] ?? 1,
+    );
   });
 });

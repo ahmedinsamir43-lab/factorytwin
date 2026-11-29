@@ -172,7 +172,8 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
 | Einlagerung WE-Zone → Lager                                                                       | ≈ 30 LE/h        | ≈ 175 s             | ≈ 1,5               |
 | Supermarkt-Nachschub (KLT-Paletten)                                                               | ≈ 1,6 LE/h       | ≈ 151 s             | ≈ 0,07              |
 | JIS-Gestelle Kabelsatz Dock → JIS-010, Leergestell zurück (Doppelspiel)                           | ≈ 4,5 Gestelle/h | ≈ 200 s             | ≈ 0,25              |
-| **Summe**                                                                                         |                  |                     | **≈ 4,35**          |
+| Leergut-Rückverladung EMP-1 → Shuttle (US-210)                                                    | ≈ 28 GLT/h       | ≈ 80 s              | ≈ 0,6               |
+| **Summe**                                                                                         |                  |                     | **≈ 4,95**          |
 
 **Spielzeiten (Annahmen, Nachrechnung des `logistik-reviewer`, zweiter Durchlauf):**
 
@@ -182,7 +183,7 @@ Die Kartenzahl folgt aus K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit T_WBZ =
 
 **Fuhrpark:**
 
-- **6 Stapler** werden in einem gemeinsamen Pool mit Linienvorrang disponiert (A-32). Mit ≈ 4,35 Äquivalenten ergibt sich eine mittlere Auslastung von ≈ 72 %. Der Zielbereich des `logistik-reviewer` für einen Pool mit Torspitzen liegt bei 65–85 %; mit 5 Staplern lag die Auslastung im Probelauf bei ≈ 86 %. Nicht enthalten sind die Rückverladung des GLT-Leerguts (≈ 0,4–0,6 Äquivalente, US-210), Batteriewechsel und Verteilzeiten.
+- **6 Stapler** werden in einem gemeinsamen Pool mit Linienvorrang disponiert (A-32). Mit ≈ 4,95 Äquivalenten ergibt sich eine mittlere Auslastung von ≈ 81 % (Probelauf: 81 ± 2 %). Der Zielbereich des `logistik-reviewer` für einen Pool mit Torspitzen liegt bei 65–85 %; mit 5 Staplern lag die Auslastung im Probelauf bei ≈ 86 %. Nicht enthalten sind Batteriewechsel und Verteilzeiten (zusammen ≈ 5–10 %, Erfahrungswert `logistik-reviewer`); damit liegt der Pool nahe an seiner Kapazitätsgrenze.
 - **Zweibehälterprinzip für GLT:** Bestellung bei Unterschreiten von s, also beim Anbruch des letzten Vollbehälters (s = 1). Bei Reichweiten je GLT unter 15 min (Querträger LL, Klimagerät, Instrumententafel LL) gilt s = 2. Im Probelauf beträgt die mittlere Nachschubzeit an die Linie ≈ 2,8 min; Fehlteile an GLT treten im Sollfall nicht auf (Abschnitt 11). Der Meldeverzug beim Leerwerden ist darin nicht enthalten (Hinweis des `logistik-reviewer`).
 
 **Wirkung von JIS beim Kabelsatz:**
@@ -296,22 +297,26 @@ Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen 
 | Personal (US-211)      | je Schicht 7 Werker:innen, 1 Routenzugfahrer:in, 6 Staplerfahrer:innen, 1 Kommissionierkraft, 1 Person Wareneingang; Kostensätze 60 / 48 / 45 €/h, Zuschläge Nacht 25 %, Sa 25 %, So 50 % (A-42, A-43)                                                                                                                                                                                       | Annahme                                   |
 | Kabelsatz (US-208)     | JIS vom Lieferanten: Abruf 130 min vor Verbau, Gestell mit 10 je Einheit gekennzeichneten Positionen, Transfer Dreieck(80; 90; 110) min Betriebszeit bis zum Dock in Abrufreihenfolge, Stapler mit Linienvorrang zu `JIS-010` (direkt südlich von ST-010); Vertauschung 0,5 ‰ mit Sequenzkorrektur am Verbauort (≈ 1 min), Falschteil 0,1 ‰ mit Notversorgung Dreieck(10; 20; 40) min (A-47) | Annahme                                   |
 
-**Probelauf** (10 Replikationen, Seed 2026; Kalenderbeginn Montag 06:00, 3,5 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen, Pausen und JIS; Mittelwert ± Halbbreite des 95-%-Konfidenzintervalls):
+**Probelauf** (10 Replikationen, Seed 2026; Kalenderbeginn Montag 06:00, 3,5 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen, Pausen, JIS und Leergut-Rückverladung; Mittelwert ± Halbbreite des 95-%-Konfidenzintervalls):
 
 | Kennzahl                                                  | Sollfall                  | Basisfall S-1              |
 | --------------------------------------------------------- | ------------------------- | -------------------------- |
-| Ausbringung je Betriebsstunde                             | 46,0 ± 1,0                | 42,2 ± 0,6                 |
-| Ausbringung je Kalenderstunde                             | 43,1 ± 0,9                | 39,6 ± 0,6                 |
-| Bandstillstand (Anteil Betriebszeit)                      | 7,5 ± 1,8 %               | 14,6 ± 1,2 %               |
-| davon Störung / Fehlteile je Tag                          | 83 ± 12 min / 21 ± 26 min | 78 ± 11 min / 130 ± 20 min |
+| Ausbringung je Betriebsstunde                             | 46,3 ± 0,6                | 42,5 ± 0,4                 |
+| Ausbringung je Kalenderstunde                             | 43,4 ± 0,6                | 39,9 ± 0,4                 |
+| Bandstillstand (Anteil Betriebszeit)                      | 7,3 ± 1,3 %               | 15,0 ± 0,9 %               |
+| davon Störung / Fehlteile je Tag                          | 86 ± 14 min / 10 ± 13 min | 79 ± 10 min / 120 ± 16 min |
 | Fehlteile außer Airbag LL und Kabelsatz                   | 0                         | 0                          |
-| JIS: Gestelle je Tag / Vertauschungen / am Verbauort      | 104 ± 3 / 0,5 ± 0,6 / ≈ 3 | 95 ± 2 / 0,5 ± 0,6 / ≈ 4   |
-| Staplerauslastung (6 Stapler, verfügbare Zeit)            | 71 ± 2 %                  | 65 ± 1 %                   |
-| Nachschubzeit GLT an die Linie, Mittel / Maximum          | 2,8 / 18,4 min            | 2,7 / 18,6 min             |
-| LKW je Tag / Standzeit am Tor                             | 23,8 / 44,0 ± 1,2 min     | 23,8 / 41,3 ± 1,1 min      |
-| Lagerfüllgrad, Mittel                                     | 74 %                      | 75 %                       |
-| Wartezeit vor belegten Segmenten, Summe je Tag            | 3,3 ± 0,3 min             | 3,1 ± 0,4 min              |
-| Auslastung Werker:innen / Kommissionierung / WE           | 84 % / 18 % / 21 %        | 77 % / 17 % / 21 %         |
-| Ausbringung je Personalstunde / Personalkosten je Einheit | 2,87 / 19,9 €             | 2,64 / 21,7 €              |
+| JIS: Gestelle je Tag / Sequenzkorrekturen / Falschteile   | 104 ± 2 / 0,7 / 0,1       | 95 ± 1 / 0,7 / 0,1         |
+| JIS: Gestelle am Verbauort (voll und leer, Laufende)      | 3,5 ± 0,6                 | 4,1 ± 0,5                  |
+| Staplerauslastung (6 Stapler, verfügbare Zeit)            | 81 ± 2 %                  | 74 ± 1 %                   |
+| Nachschubzeit GLT an die Linie, Mittel / Maximum          | 2,9 / 18,7 min            | 2,9 / 18,5 min             |
+| LKW je Tag / Standzeit am Tor (Entladung + Rückverladung) | 23,8 / 73 ± 3 min         | 23,8 / 65 ± 2 min          |
+| Leer-GLT auf Shuttles zurückverladen je Tag               | 647 ± 14                  | 587 ± 11                   |
+| Bestand Leergutplatz EMP-1, Mittel / Maximum              | 29 / 60 ± 4 LT            | 24 / 52 ± 4 LT             |
+| Lagerfüllgrad, Mittel                                     | 73 %                      | 75 %                       |
+| Wartezeit vor belegten Segmenten, Summe je Tag            | 2,2 ± 0,2 min             | 2,3 ± 0,3 min              |
+| Auslastung Werker:innen / Kommissionierung / WE           | 85 % / 19 % / 21 %        | 78 % / 17 % / 21 %         |
+| Ausbringung je Personalstunde                             | 2,90                      | 2,66                       |
+| Personalkosten je Einheit, gesamt / davon Logistik        | 19,8 / 10,0 €             | 21,6 / 10,9 €              |
 
-Die Ausbringung je Betriebsstunde entspricht im Sollfall der in Abschnitt 4 erwarteten störungsbedingten Grenze von ≈ 46,0 Einheiten/h. Die Pausen (6 × 15 min je Tag) senken die Ausbringung je Kalenderstunde um 6,25 %; je Betriebsstunde sind sie neutral, weil Linie, Routenzug-Fahrplan und JIS-Lieferant in Betriebszeit takten (A-48, A-47). Der Rückgang von S-1 gegenüber v0 (44,1 Einheiten/h) folgt aus den Störungen seit US-205. Die Kabelsatz-Fehlteile stammen aus Vertauschungen (≈ 0,5 je Tag) mit 10–40 min Notversorgung. Die Maxima der Nachschubzeit entstehen, wenn eine Bestellung kurz vor einer Pause ausgelöst wird. **Hinweis zu den Personalkennzahlen:** Wegen der verdichteten Linie mit 7 Stationen (A-17) und der vollen Zurechnung von Wareneingang und Lager zu einer Linie stehen 9 Logistikkräfte 7 Werker:innen gegenüber; die Personalkosten je Einheit sind daher nicht auf reale Werke übertragbar (A-12). Die formale Prüfung übernimmt der `sim-validator`.
+Die Ausbringung je Betriebsstunde entspricht im Sollfall der in Abschnitt 4 erwarteten störungsbedingten Grenze von ≈ 46,0 Einheiten/h. Die Pausen (6 × 15 min je Tag) senken die Ausbringung je Kalenderstunde um 6,25 %; je Betriebsstunde sind sie neutral, weil Linie, Routenzug-Fahrplan und JIS-Lieferant in Betriebszeit takten (A-48, A-47). Der Rückgang von S-1 gegenüber v0 (44,1 Einheiten/h) folgt aus den Störungen seit US-205. Vertauschungen im JIS-Gestell werden am Verbauort korrigiert; Kabelsatz-Fehlteile entstehen nur durch Falschteile (≈ 0,1 je Tag) mit 10–40 min Notversorgung. Die Leergut-Rückverladung (US-210) verlängert die Standzeit am Tor um ≈ 25–30 min und hebt die Staplerauslastung im Sollfall auf ≈ 81 %; zusammen mit fehlenden Batteriewechseln und Verteilzeiten liegt der Pool damit nahe an seiner Kapazitätsgrenze. Der Leergutplatz überschreitet in Spitzen seine nominale Kapazität von 50 LT (A-36). Die Maxima der Nachschubzeit entstehen, wenn eine Bestellung kurz vor einer Pause ausgelöst wird. **Hinweis zu den Personalkennzahlen:** Wegen der verdichteten Linie mit 7 Stationen (A-17) und der vollen Zurechnung von Wareneingang und Lager zu einer Linie stehen 9 Logistikkräfte 7 Werker:innen gegenüber; die Personalkosten je Einheit sind daher nicht auf reale Werke übertragbar (A-12). Die formale Prüfung übernimmt der `sim-validator`.

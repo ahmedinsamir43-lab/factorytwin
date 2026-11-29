@@ -158,6 +158,12 @@ export const vehicleTypeSchema = z.object({
   failure: z.object({ mtbfS: distSchema, mttrS: distSchema }).optional(),
   costs: z.object({ investEur: nonNegative, operatingEurPerH: nonNegative }),
   requiresDriver: z.boolean(),
+  /**
+   * Zulässige Auftragsarten (A-51): truck = Be- und Entladung im Auflieger, storageRack = Ein- und
+   * Auslagerung im Regal, floor = Übergabe am Boden (Bereitstellfläche, Leergut, JIS-Gestell).
+   * Standard: Stapler alle, FTS nur floor.
+   */
+  jobKinds: z.array(z.enum(['truck', 'storageRack', 'floor'])).optional(),
 });
 
 export const partSchema = z.object({

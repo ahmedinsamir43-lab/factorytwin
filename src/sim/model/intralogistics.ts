@@ -738,8 +738,26 @@ export class Intralogistics {
     return rt;
   }
 
-  /** Strecke des Fahrzeugs bis zur Lastaufnahme, sofern es den ganzen Auftrag fahren kann. */
+  /** Benötigte Auftragsart (A-51): Auflieger, Regal oder Übergabe am Boden. */
+  private jobKind(order: Order): 'truck' | 'storageRack' | 'floor' {
+    if (order.kind === 'truckUnload' || order.kind === 'emptiesOut') return 'truck';
+    if (order.kind === 'unload') return 'storageRack';
+    if (order.kind === 'replenish') {
+      const src = order.sourceKey?.slice(0, order.sourceKey.indexOf('/'));
+      if (src !== undefined && this.storages.has(src)) return 'storageRack';
+    }
+    return 'floor';
+  }
+
+  private canDo(f: ForkliftRt, order: Order): boolean {
+    const allowed =
+      f.type.jobKinds ?? (f.type.kind === 'agv' ? ['floor'] : ['truck', 'storageRack', 'floor']);
+    return allowed.includes(this.jobKind(order));
+  }
+
+  /** Strecke des Fahrzeugs bis zur Lastaufnahme, sofern es den ganzen Auftrag fahren darf und kann. */
   private reach(f: ForkliftRt, order: Order): number {
+    if (!this.canDo(f, order)) return Number.POSITIVE_INFINITY;
     const rt = this.routesFor(f);
     const toLoad = rt.distance(f.atAp, order.fromAp);
     const loaded = rt.distance(order.fromAp, order.toAp);

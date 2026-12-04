@@ -943,6 +943,15 @@ export class FactoryModel {
     return line.sequence.shift() ?? u;
   }
 
+  /**
+   * Einsteuern der nächsten Einheit in die Linie: Die Durchlaufzeit zählt ab hier, nicht ab dem
+   * Sequenzabruf der Perlenkette (Befund K-neu-1 des ui-reviewer).
+   */
+  private enterLine(line: LineRt): WorkUnit {
+    const u = this.nextInSequence(line);
+    return line.lookahead > 0 ? { ...u, released: this.sim.now } : u;
+  }
+
   /** Perlenkette zu Laufbeginn füllen; die zugehörigen Gestelle stehen bereit bzw. sind unterwegs. */
   private seedSequences(): void {
     this.lines.forEach((line) => {
@@ -1144,8 +1153,7 @@ export class FactoryModel {
     }
     const first = line.stations[0];
     if (first) {
-      first.unit =
-        line.spec.release.kind === 'takt' ? this.nextInSequence(line) : line.queue.shift();
+      first.unit = line.spec.release.kind === 'takt' ? this.enterLine(line) : line.queue.shift();
       if (first.unit) line.wip.add(now, 1);
     }
     line.stations.forEach((st, si) => {

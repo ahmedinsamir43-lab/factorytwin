@@ -590,6 +590,28 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
       .map((t) => t.id),
   );
   const hasForklift = s.fleet.some((v) => forkliftTypes.has(v.typeId));
+  // Auftragsarten (A-51): Wareneingang und Lager brauchen ein Fahrzeug, das Auflieger bzw. Regal bedienen darf.
+  const poolJobs = new Set(
+    s.fleet.flatMap((v) => {
+      const t = s.catalog.vehicleTypes.find((x) => x.id === v.typeId);
+      if (!t || (t.kind !== 'forklift' && t.kind !== 'agv')) return [];
+      return t.jobKinds ?? (t.kind === 'agv' ? ['floor'] : ['truck', 'storageRack', 'floor']);
+    }),
+  );
+  if (hasForklift && (s.inbound?.windows.length ?? 0) > 0 && !poolJobs.has('truck'))
+    issue(
+      ['fleet'],
+      'Kein Fahrzeug im Transportpool darf Auflieger be- und entladen (jobKinds truck)',
+    );
+  if (
+    hasForklift &&
+    s.supply.some((p) => p.kind === 'reorderPoint') &&
+    !poolJobs.has('storageRack')
+  )
+    issue(
+      ['fleet'],
+      'Kein Fahrzeug im Transportpool darf im Regal ein- und auslagern (jobKinds storageRack)',
+    );
   const lineIds = new Set(s.lines.map((l) => l.id));
 
   const mixSum = s.products.reduce((a, p) => a + p.mixShare, 0);

@@ -19,7 +19,10 @@ function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
         ? fmt(value * 100, def.digits)
         : fmt(value, def.digits);
   const unit = def.unit === '' || def.unit === '%' ? def.unit : t(def.unit);
-  const warn = def.warnAbove !== undefined && value !== undefined && value > def.warnAbove;
+  const warn =
+    value !== undefined &&
+    ((def.warnAbove !== undefined && value > def.warnAbove) ||
+      (def.warnAbsAbove !== undefined && Math.abs(value) > def.warnAbsAbove));
   return (
     <div className={warn ? 'kpi warn' : 'kpi'}>
       <dt>

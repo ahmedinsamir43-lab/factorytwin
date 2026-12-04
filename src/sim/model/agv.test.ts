@@ -73,7 +73,14 @@ describe('FTS als Fördermittel (US-212)', () => {
   it('Auftragsarten (A-51): ohne Stapler kann das FTS weder entladen noch einlagern', () => {
     const s = withAgvs();
     s.fleet = s.fleet.filter((v) => !v.id.startsWith('STA-'));
-    expect(() => run(s)).toThrow(/Kein Stapler bzw. FTS/);
+    // Schemaregel: ohne Fahrzeug für Auflieger und Regal ist das Szenario ungültig
+    const res = scenarioSchema.safeParse(s);
+    expect(res.success).toBe(false);
+    const msgs = res.success ? '' : res.error.issues.map((i) => i.message).join('\n');
+    expect(msgs).toMatch(/Auflieger/);
+    expect(msgs).toMatch(/Regal/);
+    // Laufzeit (ohne Schema): Fehlermeldung nennt die Auftragsart
+    expect(() => run(s)).toThrow(/darf die Auftragsart/);
   });
 
   it('Auftragsarten (A-51): mit Freigabe aller Auftragsarten übernimmt das FTS auch Tor und Regal', () => {

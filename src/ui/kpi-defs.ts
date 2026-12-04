@@ -9,6 +9,8 @@ export interface KpiDef {
   readonly digits: number;
   /** Kachel als Warnung hervorheben, wenn der Wert darüber liegt (z. B. Deadlocks > 0). */
   readonly warnAbove?: number;
+  /** Warnung, wenn der Betrag darüber liegt (z. B. Little-Abweichung > 5 %, Befund K-neu-1). */
+  readonly warnAbsAbove?: number;
 }
 
 /** Kernkennzahlen (US-113), jeweils mit Einheit, Bezugszeitraum und Definition. */
@@ -35,5 +37,5 @@ export const KPI_DEFS: readonly KpiDef[] = [
 
 /** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */
 export const VALIDATION_DEFS: readonly KpiDef[] = [
-  { key: 'littleDeviation', unit: '%', format: 'pct', digits: 2 },
+  { key: 'littleDeviation', unit: '%', format: 'pct', digits: 2, warnAbsAbove: 0.05 },
 ];

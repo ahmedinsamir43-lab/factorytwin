@@ -170,4 +170,11 @@ describe('JIS im Fabrikmodell (US-208)', () => {
   it('Reproduzierbarkeit', () => {
     expect(run(demo).eventLogHash).toBe(run(demo).eventLogHash);
   });
+
+  it('Durchlaufzeit ab Einsteuern in die Linie, nicht ab Sequenzabruf (Little, Befund K-neu-1)', () => {
+    const r = run(demo);
+    expect(Math.abs(r.kpis['littleDeviation'] ?? 1)).toBeLessThan(0.05);
+    // 7 Stationen à 72 s Takt ⇒ ≈ 8,4 min ohne Stillstände; mit Stillständen deutlich unter 30 min
+    expect(r.kpis['leadTimeMeanMin'] ?? 999).toBeLessThan(30);
+  });
 });

@@ -174,6 +174,8 @@ interface ForkliftRt {
   distanceEmptyM: number;
   /** Am Tor entladene LE, die nach Abschluss des Schritts in die WE-Zone übergeht. */
   unloaded: UnloadedLE | undefined;
+  /** Leer-GLT, das nach Abschluss des Schritts auf dem Shuttle verladen ist (US-210, V-23). */
+  loadedOnto: { readonly truck: Truck; readonly emptiesId: string | undefined } | undefined;
   readonly bd: Breakdown;
   /** Fahrer:in zugeordnet (US-211). */
   staffed: boolean;
@@ -312,6 +314,7 @@ export class Intralogistics {
         distanceLoadedM: 0,
         distanceEmptyM: 0,
         unloaded: undefined,
+        loadedOnto: undefined,
         bd,
         staffed: true,
         wasDown: false,
@@ -789,7 +792,11 @@ export class Intralogistics {
         }
         if (chosen) break;
         if (!this.forklifts.some((f) => Number.isFinite(this.reach(f, c.o))))
-          throw new Error(`Kein Stapler bzw. FTS erreicht ${c.o.fromAp} und ${c.o.toAp}`);
+          throw new Error(
+            this.forklifts.some((f) => this.canDo(f, c.o))
+              ? `Kein Stapler bzw. FTS erreicht ${c.o.fromAp} und ${c.o.toAp}`
+              : `Kein Stapler bzw. FTS darf die Auftragsart „${this.jobKind(c.o)}“ ausführen (${c.o.fromAp} → ${c.o.toAp})`,
+          );
       }
       if (!chosen) return;
       const order = this.queue[chosen.i];
@@ -855,6 +862,15 @@ export class Intralogistics {
     if (!f) return;
     const routes = this.routesFor(f);
     const order = f.order;
+    if (f.loadedOnto) {
+      const { truck, emptiesId } = f.loadedOnto;
+      f.loadedOnto = undefined;
+      f.carryingEmpty = 0;
+      this.emptiesLoaded++;
+      truck.emptiesInFlight--;
+      if (emptiesId) this.releaseEmptiesOrder(truck, emptiesId);
+      if (truck.emptiesInFlight === 0 && truck.emptiesToRelease === 0) this.releaseTruck(truck);
+    }
     if (f.unloaded) {
       const le = f.unloaded;
       f.unloaded = undefined;
@@ -960,13 +976,9 @@ export class Intralogistics {
         f.atAp = order.toAp;
         if (order.kind === 'emptiesOut' && order.truck) {
           // Leer-GLT auf den Shuttle verladen; nach der letzten Verladung wird das Tor frei.
+          // Abschluss erst nach der Abgabezeit, dann ggf. Tor frei (V-23, analog V-10).
           duration = this.dur(f, f.type.unloadTimePerLtS);
-          f.carryingEmpty = 0;
-          this.emptiesLoaded++;
-          const truck = order.truck;
-          truck.emptiesInFlight--;
-          if (order.emptiesId) this.releaseEmptiesOrder(truck, order.emptiesId);
-          if (truck.emptiesInFlight === 0 && truck.emptiesToRelease === 0) this.releaseTruck(truck);
+          f.loadedOnto = { truck: order.truck, emptiesId: order.emptiesId };
           this.setState(f, 'handling');
           break;
         }

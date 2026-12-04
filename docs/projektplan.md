@@ -1,6 +1,6 @@
 # FactoryTwin – Projektplan und Projektstand
 
-Stand: 2026-12-04 · Branch `claude/m2-foerdermittel` · letzter Commit: siehe Pull Request M2
+Stand: 2026-12-04 · Branch `claude/m3-dashboard` (auf Basis von M2) · PRs: [M1 #2](https://github.com/ahmedinsamir43-lab/factorytwin/pull/2), [M2 #3](https://github.com/ahmedinsamir43-lab/factorytwin/pull/3)
 
 Dieses Dokument führt alle noch offenen Aufgaben bis zum Projektende. Es wird bei jedem abgeschlossenen
 Arbeitsschritt aktualisiert. Erledigte Punkte bleiben abgehakt stehen, damit der Verlauf nachvollziehbar
@@ -12,14 +12,13 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | ----------- | -------------------------------------------------------------------------------- | ------------- | ----------- |
 | M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
-| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR offen      | 100 %       |
-| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | offen         | 0 %         |
+| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR #3 offen   | 100 %       |
+| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | in Arbeit     | 0 %         |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
 | **Gesamt**  |                                                                                  |               | **≈ 60 %**  |
 
-**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M2-Abschluss ≈ 2–4 h,
-M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
+**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
 
 **Nächster Schritt:** Review und Merge des Pull Requests M2 durch den Autor; parallel M3 auf neuem Branch, beginnend mit US-310 (Farbschema hell/dunkel).
 
@@ -60,7 +59,7 @@ Offen:
 - [x] `docs/datenmodell.md` mit dem Schema abgeglichen
 - [x] `docs-writer` für M2: README, Annahmen A-53 bis A-58, Validierungsbericht, ADR 0011–0014, CHANGELOG
 - [x] `npm run check` vollständig grün (75 Dateien, 602 Tests)
-- [ ] Pull Request M2 erstellen (Umfang, Validierung, Logistische Plausibilität, UI-Review, Annahmen, Offene Punkte) – nicht selbst mergen
+- [x] Pull Request M2 erstellt: [PR #3](https://github.com/ahmedinsamir43-lab/factorytwin/pull/3) (gestapelt auf PR #2) – Merge durch den Autor
 
 Für den PR vorgemerkte grenzwertige Punkte (Logistik-Review Durchläufe 5 und 6): LKW-Standzeit ≈ 73 min über
 30–60 min (A-57, Auflieger-Pendel als Hebel), Staplerauslastung ≈ 79 % ohne Batteriewechsel und Verteilzeiten
@@ -124,7 +123,7 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | --------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------- |
 | Text zur Person im README (Standardtext, eigener Text, Platzhalter)                                       | M5           | offen, derzeit Platzhalter         |
 | Review und Merge des Pull Requests M1 ([PR #2](https://github.com/ahmedinsamir43-lab/factorytwin/pull/2)) | vor M2-PR    | offen                              |
-| Review und Merge des Pull Requests M2                                                                     | vor M3       | folgt                              |
+| Review und Merge des Pull Requests M2 ([PR #3](https://github.com/ahmedinsamir43-lab/factorytwin/pull/3)) | vor M3-PR    | offen                              |
 | GitHub Pages im Repository aktivieren                                                                     | M5           | offen                              |
 | Kürzung von Should-Stories bei Zeitknappheit                                                              | laufend      | keine Vorgabe, Backlog-Reihenfolge |
 
@@ -138,4 +137,5 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet        |
 | 2026-12-04 | Prüflauf 12 bestanden; Pull Request M2 erstellt                                            |
 | 2026-12-04 | Wunsch Dark Mode als US-310 an den Anfang von M3 aufgenommen                               |
+| 2026-12-04 | PR #3 (M2) erstellt; M3 auf Branch `claude/m3-dashboard` begonnen                          |
 | 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün           |

@@ -13,14 +13,14 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
 | M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR #3 offen   | 100 %       |
-| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | PR offen      | 100 %       |
+| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | PR #4 offen   | 100 %       |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
 | **Gesamt**  |                                                                                  |               | **≈ 83 %**  |
 
 **Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 2–2,5 Arbeitstage.
 
-**Nächster Schritt:** M4 auf Branch `claude/m4-missionen` beginnen, zuerst US-402 (Must). Review und Merge der PRs #2, #3 und des M3-PR durch den Autor stehen aus.
+**Nächster Schritt:** M4 auf Branch `claude/m4-missionen` beginnen, zuerst US-402 (Must). Review und Merge der PRs #2, #3 und #4 durch den Autor stehen aus.
 
 ## 2 M2 – Abschluss (100 %, Pull Request offen)
 

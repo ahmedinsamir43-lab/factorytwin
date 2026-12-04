@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Scenario } from '../../src/domain/schema/scenario';
 import { Xoshiro128ss } from '../../src/sim/core/rng';
-import { runReplication, type ReplicationResult } from '../../src/sim/experiment/batch';
+import { runReplication, traceOf, type ReplicationResult } from '../../src/sim/experiment/batch';
 import { runPool, type BatchWorkerLike } from '../../src/sim/experiment/pool';
 import type { FactoryModel, RunResult } from '../../src/sim/model/factory-model';
 import { seriesInterval } from '../../src/sim/model/series';
@@ -24,7 +24,12 @@ import {
   newModel,
   relErr,
 } from './support/factory-reference';
-import { loadDemoV1, referenceBase, withoutFailures } from './support/logistics-reference';
+import {
+  internals,
+  loadDemoV1,
+  referenceBase,
+  withoutFailures,
+} from './support/logistics-reference';
 
 /**
  * Prüflauf 20 (US-307, A-59, A-69): Reihe `done:` und Welch-Verfahren, unabhängig von
@@ -43,6 +48,9 @@ import { loadDemoV1, referenceBase, withoutFailures } from './support/logistics-
  * (d) Welch-Formeln (Law 2015, Abschn. 9.5.1) gegen eine eigene Umsetzung; Beobachtungen aus der
  *     unabhängigen Zählung.
  * (e) Reproduzierbarkeit des Trace über Batch-Worker und Pool: gleiche (seed, r) → gleicher Trace.
+ * (f) Prüflauf 20a: Bestandssummen `stocks` (Supermarkt, Linienregal, Leergut) je Rasterpunkt gegen
+ *     eigene Zählung über die Plätze nach Objektart und gegen die Summe der Einzelreihen; Erhaltung
+ *     je Platz, Abgleich mit den Bestandskennzahlen, Reproduzierbarkeit über Worker und Pool.
  *
  * Interne Felder werden nur lesend verwendet (wie V-9).
  */
@@ -342,20 +350,71 @@ describe('Prüflauf 20 (c): deterministische getaktete Linie', () => {
         relErr(must(res.smooth[i - 1], 'smooth'), full - (1.5 * full) / (2 * i - 1)),
       ).toBeLessThanOrEqual(DET_TOL);
     // Lesehilfe mit Toleranzband μ ± max(2s; 5 % μ) (UI-Review US-307 H1): μ = 24/h, s = 0, also
-    // Band [22,8; 25,2]. Analytisch erster Index i mit Ȳ_i(w) ≥ 0,95 · 24 aus den Formeln für den
-    // Randbereich (24 − 36/(2i − 1)) bzw. das volle Fenster ((2w + 1) · 24 − 36)/(2w + 1).
-    const analytic = (i: number) =>
-      i <= res.window ? full - 36 / (2 * i - 1) : full - 36 / (2 * res.window + 1);
-    let iRef = 1;
-    while (analytic(iRef) < 0.95 * full - 1e-12) iRef++;
+    // Band [22,8; 25,2]. Analytisch Ȳ_i(w) mit h = min(i − 1, w) und Fenster [i − h, i + h]:
+    // (24 · (2h + 1) − 24 · [i − h ≤ 1] − 12 · [i − h ≤ 2 ≤ i + h]) / (2h + 1), d. h. Ȳ_1 = 0, Randbereich
+    // 24 − 36/(2i − 1) (i ≥ 2), i = w + 1: 24 − 36/(2w + 1), i = w + 2: 24 − 12/(2w + 1), danach 24
+    // (Prüflauf 20a: Referenz für alle i statt nur bis i = w + 1).
+    const analytic = (i: number) => {
+      const h = Math.min(i - 1, res.window);
+      const lo = i - h;
+      return (
+        (full * (2 * h + 1) - (lo <= 1 ? full : 0) - (lo <= 2 && i + h >= 2 ? full / 2 : 0)) /
+        (2 * h + 1)
+      );
+    };
+    res.smooth.forEach((v, k) => {
+      expect(relErr(v, analytic(k + 1)), `Ȳ_${String(k + 1)}(w)`).toBeLessThanOrEqual(DET_TOL);
+    });
+    const band = { lo: full - 0.05 * full, hi: full + 0.05 * full };
+    const iRef =
+      1 +
+      res.smooth.findIndex((_v, k) => {
+        const a = analytic(k + 1);
+        return a >= band.lo && a <= band.hi;
+      });
+    expect(iRef).toBeGreaterThan(0);
     const reading = settleTime(res);
     expect(reading.kind).toBe('settled');
     if (reading.kind !== 'settled') throw new Error('Lesehilfe fehlt');
     const settle = reading;
     expect(settle.t).toBe(iRef * 4 * T);
+    expect(relErr(settle.lo, band.lo)).toBeLessThanOrEqual(DET_TOL);
+    expect(relErr(settle.hi, band.hi)).toBeLessThanOrEqual(DET_TOL);
     console.info(
       `[P20 c] Welch: w = ${String(res.window)}, m = ${String(res.mean.length)}, Lesehilfe ${String(settle.t)} s, Bereich [${String(settle.lo)}; ${String(settle.hi)}]`,
     );
+  });
+  it('Prüflauf 20a: Lesehilfe für Fensterbreiten 1 … 100 = analytischer erster Index im Band', () => {
+    const s = taktLine(356_400 - 77);
+    const traces = Array.from({ length: 10 }, (_x, r) => runReplication(s, 2026, r).trace);
+    const full = 3600 / T;
+    // Y_1 = 0, Y_2 = 12, sonst 24 (Abschnitt (c)); Ȳ_i(w) über das Fenster [i − h, i + h]
+    const smoothRef = (i: number, w: number) => {
+      const h = Math.min(i - 1, w);
+      const lo = i - h;
+      return (
+        (full * (2 * h + 1) - (lo <= 1 ? full : 0) - (lo <= 2 && i + h >= 2 ? full / 2 : 0)) /
+        (2 * h + 1)
+      );
+    };
+    const report: string[] = [];
+    for (const w of [1, 2, 3, 5, 8, 14, 15, 16, 30, 100]) {
+      const res = must(welch(traces, 'throughput', w), 'Welch');
+      expect(res.window).toBe(w);
+      expect(res.mean.slice(0, 3)).toEqual([0, full / 2, full]);
+      res.smooth.forEach((v, k) => {
+        expect(relErr(v, smoothRef(k + 1, w))).toBeLessThanOrEqual(DET_TOL);
+      });
+      const reading = settleTime(res);
+      if (reading.kind !== 'settled') throw new Error(`Lesehilfe fehlt für w = ${String(w)}`);
+      let iRef = 1;
+      while (iRef <= res.smooth.length && smoothRef(iRef, w) < 0.95 * full) iRef++;
+      expect(reading.t, `w = ${String(w)}`).toBe(iRef * 4 * T);
+      expect(relErr(reading.lo, 0.95 * full)).toBeLessThanOrEqual(DET_TOL);
+      expect(relErr(reading.hi, 1.05 * full)).toBeLessThanOrEqual(DET_TOL);
+      report.push(`w=${String(w)}: i=${String(iRef)}`);
+    }
+    console.info(`[P20a c] Lesehilfe ${report.join(', ')}`);
   });
 });
 
@@ -473,12 +532,37 @@ describe('Prüflauf 20 (d): Welch-Formeln und Beobachtungen', () => {
       for (const w of [undefined, 1, 5, 50, 1000]) {
         const res = must(welch([tr(n)], 'throughput', w), 'Welch');
         const m = res.mean.length;
-        expect(m).toBeGreaterThanOrEqual(n - 1);
+        // genau n − 1: das Intervall bis zum letzten Rasterpunkt entfällt (V-29)
+        expect(m).toBe(n - 1);
         expect(res.window).toBeLessThanOrEqual(m / 4);
         expect(res.window).toBeGreaterThanOrEqual(1);
         expect(res.smooth.length).toBe(m - res.window);
       }
     }
+  });
+
+  it('Prüflauf 20a (H-32): m < 4 liefert kein Ergebnis, m = 4 genau w = 1', () => {
+    const tr = (n: number) => ({
+      intervalS: 60,
+      t: Array.from({ length: n + 1 }, (_x, i) => i * 60),
+      done: Array.from({ length: n + 1 }, (_x, i) => 2 * i),
+      wip: Array.from({ length: n + 1 }, () => 1),
+      stocks: { supermarket: Array.from({ length: n + 1 }, (_x, i) => 100 - i) },
+    });
+    for (const measure of ['throughput', 'wip', 'supermarket'] as const) {
+      // n Rasterintervalle → m = n − 1 Beobachtungen (V-29)
+      for (const n of [0, 1, 2, 3, 4])
+        for (const w of [undefined, 1, 5])
+          expect(welch([tr(n), tr(n)], measure, w), `${measure}, n = ${String(n)}`).toBeUndefined();
+      for (const w of [undefined, 1, 5]) {
+        const res = must(welch([tr(5), tr(5)], measure, w), measure);
+        expect(res.mean.length).toBe(4);
+        expect(res.window).toBe(1);
+        expect(res.smooth.length).toBe(3);
+      }
+    }
+    expect(must(welch([tr(5)], 'supermarket'), 'Bestand').mean).toEqual([99, 98, 97, 96]);
+    expect(must(welch([tr(5)], 'throughput'), 'Ausbringung').mean).toEqual([120, 120, 120, 120]);
   });
 });
 
@@ -572,5 +656,336 @@ describe('Prüflauf 20 (e): Trace reproduzierbar über Worker und Pool', () => {
     const single = newModel(tl, 1, 0).run();
     expect(r.trace?.done).toEqual(single.series.values['done:L-CP']);
     expect(r.trace?.done).not.toEqual(single.series.values['done:L-2']);
+  });
+});
+
+// ---------------------------------------------------------------- (f) Bestände (Prüflauf 20a)
+
+interface StockPoint {
+  readonly t: number;
+  readonly supermarket: number;
+  readonly lineRack: number;
+  readonly empties: number;
+}
+
+interface EmptiesView {
+  readonly logistics: { readonly empties: ReadonlyMap<string, { readonly stock: number }> };
+}
+
+/**
+ * Einzelschrittlauf mit eigener Zählung: nach jedem Ereignis Summe der vollen LT über die Plätze
+ * (ohne unbegrenzte) der Objekte vom Typ `supermarket` bzw. `lineRack` laut Szenario und Summe des
+ * Leerguts an den Leergutplätzen. Zusätzlich Erhaltung je Platz:
+ * fullLT · qty + openPcs = initialPcs + receivedPcs − consumedPcs.
+ */
+function traceStocks(s: Scenario, seed: number, rep: number) {
+  const types = new Map(s.layout.objects.map((o) => [o.id, o.type] as const));
+  const m = newModel(s, seed, rep);
+  const v = internals(m);
+  const empties = (m as unknown as EmptiesView).logistics.empties;
+  let balanceErrors = 0;
+  let openAtSupermarket = 0;
+  const look = (): StockPoint => {
+    let sm = 0;
+    let lr = 0;
+    let em = 0;
+    for (const [key, sl] of v.slots) {
+      if (sl.unlimited) continue;
+      if (
+        sl.fullLT * sl.qtyPerContainer + sl.openPcs !==
+        sl.initialPcs + sl.receivedPcs - sl.consumedPcs
+      )
+        balanceErrors++;
+      const type = types.get(key.slice(0, key.indexOf('/')));
+      if (type === 'supermarket') {
+        sm += sl.fullLT;
+        if (sl.openPcs !== 0) openAtSupermarket++;
+      } else if (type === 'lineRack') lr += sl.fullLT;
+    }
+    for (const e of empties.values()) em += e.stock;
+    return { t: m.sim.now, supermarket: sm, lineRack: lr, empties: em };
+  };
+  const pts: StockPoint[] = [look()];
+  while (!m.finished) {
+    m.advance(Number.POSITIVE_INFINITY, 1);
+    pts.push(look());
+  }
+  // Zugang und Abgang der Supermarktplätze seit Simulationsbeginn in LT
+  const flow = { supermarket: { init: 0, inLT: 0, outLT: 0 } };
+  for (const [key, sl] of v.slots) {
+    if (sl.unlimited || types.get(key.slice(0, key.indexOf('/'))) !== 'supermarket') continue;
+    flow.supermarket.init += sl.initialPcs / sl.qtyPerContainer;
+    flow.supermarket.inLT += sl.receivedPcs / sl.qtyPerContainer;
+    flow.supermarket.outLT += sl.consumedPcs / sl.qtyPerContainer;
+  }
+  return { pts, r: m.results(), balanceErrors, openAtSupermarket, types, flow };
+}
+
+/** Zustand nach dem letzten Ereignis mit t ≤ g bzw. t < g. */
+function stockAt(pts: readonly StockPoint[], g: number, strict = false): StockPoint {
+  let lo = 0;
+  let hi = pts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    const t = must(pts[mid], 'Spur').t;
+    if (strict ? t < g : t <= g) lo = mid;
+    else hi = mid - 1;
+  }
+  return must(pts[lo], 'Spur');
+}
+
+/** Zeitgewichtetes Mittel der rechtsstetigen Treppenfunktion über [W, E). */
+function timeMean(pts: readonly StockPoint[], W: number, E: number, k: keyof StockPoint): number {
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = must(pts[i], 'Spur');
+    const t0 = Math.max(W, p.t);
+    const t1 = Math.min(E, pts[i + 1]?.t ?? E);
+    if (t1 > t0) area += p[k] * (t1 - t0);
+  }
+  return area / (E - W);
+}
+
+const STOCKS = ['supermarket', 'lineRack', 'empties'] as const;
+const PRESENT_V0: readonly (typeof STOCKS)[number][] = ['lineRack', 'empties'];
+
+describe('Prüflauf 20a (f): Bestandssummen im Trace', () => {
+  const all = STOCKS;
+  const stockCases: readonly {
+    name: string;
+    s: () => Scenario;
+    seed: number;
+    rep: number;
+    present: readonly (typeof STOCKS)[number][];
+  }[] = [
+    {
+      name: 'Demo v1 vollständig (W = 3,5 h, R = 24 h)',
+      s: loadDemoV1,
+      seed: 2026,
+      rep: 0,
+      present: all,
+    },
+    {
+      name: 'Demo v1 vollständig, andere Replikation',
+      s: loadDemoV1,
+      seed: 7,
+      rep: 1,
+      present: all,
+    },
+    {
+      name: 'Demo v1 ohne Störungen und Kalender',
+      s: referenceBase,
+      seed: 2026,
+      rep: 3,
+      present: all,
+    },
+    {
+      name: 'Demo v0 deterministisch',
+      s: () => deterministicScenario({ runLengthS: 6 * H }),
+      seed: 1,
+      rep: 0,
+      present: PRESENT_V0,
+    },
+  ];
+
+  it.each(stockCases)('$name: jeder Rasterwert = eigene Zählung = Summe der Einzelreihen', (c0) => {
+    const s = c0.s();
+    const W = s.experiment.warmUpS;
+    const E = W + s.experiment.runLengthS;
+    const { pts, r, balanceErrors, openAtSupermarket, types, flow } = traceStocks(
+      s,
+      c0.seed,
+      c0.rep,
+    );
+    const tr = must(runReplication(s, c0.seed, c0.rep).trace, 'Trace');
+    expect(tr.t).toEqual(r.series.t);
+    const stocks = must(tr.stocks, 'stocks');
+    expect(balanceErrors, 'Erhaltung je Platz').toBe(0);
+    expect(openAtSupermarket, 'Anbruch im Supermarkt').toBe(0);
+    // (1) Summe der Einzelreihen `slots:<obj>` bzw. `empties:<obj>` nach Objektart laut Szenario
+    const byType = new Map<string, number[]>();
+    const add = (type: string, v: readonly number[]) => {
+      const sum = byType.get(type) ?? tr.t.map(() => 0);
+      v.forEach((x, i) => (sum[i] = must(sum[i], 'sum') + x));
+      byType.set(type, sum);
+    };
+    for (const [key, v] of Object.entries(r.series.values)) {
+      const [kind, id] = key.split(':') as [string, string];
+      if (kind !== 'slots' && kind !== 'empties') continue;
+      add(`${kind}/${must(types.get(id), `Objektart von ${id}`)}`, v);
+    }
+    expect([...byType.keys()].filter((k) => k.startsWith('empties/'))).toEqual(
+      byType.has('empties/emptiesArea') ? ['empties/emptiesArea'] : [],
+    );
+    // vorhandene Bestandsmerkmale je Szenario
+    expect(Object.keys(stocks).sort()).toEqual([...c0.present].sort());
+    expect(stocks.supermarket).toEqual(byType.get('slots/supermarket'));
+    expect(stocks.lineRack).toEqual(byType.get('slots/lineRack'));
+    expect(stocks.empties).toEqual(byType.get('empties/emptiesArea'));
+    // Objektarten, die nicht eingehen dürfen, sind vorhanden und nicht leer (Filter wirksam)
+    const excluded = ['slots/stagingArea', 'slots/storage'].filter((k) =>
+      (byType.get(k) ?? []).some((x) => x > 0),
+    );
+    if (c0.present.includes('supermarket'))
+      expect(excluded).toEqual(['slots/stagingArea', 'slots/storage']);
+    // (2) eigene Zählung je Rasterpunkt; Endwert = Zustand E− (endOfRun hat Vorrang)
+    tr.t.forEach((g, i) => {
+      const ref = stockAt(pts, g, g === E);
+      for (const k of c0.present) expect(stocks[k]?.[i], `${k} bei t=${String(g)}`).toBe(ref[k]);
+      // fehlender Bereich: auch in der eigenen Zählung kein Bestand
+      for (const k of STOCKS) if (!c0.present.includes(k)) expect(ref[k], k).toBe(0);
+    });
+    // (3) Plausibilität mit Kennzahlen: Endbestand Leergut, zeitgewichtete Mittel über [W, E)
+    const last = tr.t.length - 1;
+    const has = (k: string) => r.kpis[k] !== undefined;
+    if (has('empties.stockLT')) expect(stocks.empties?.[last]).toBe(kpi(r, 'empties.stockLT'));
+    if (has('empties.stockMeanLT'))
+      expect(
+        relErr(kpi(r, 'empties.stockMeanLT'), timeMean(pts, W, E, 'empties')),
+      ).toBeLessThanOrEqual(DET_TOL);
+    // stock.supermarketLtMean: Bestand in LT-Äquivalenten; im Supermarkt kein Anbruch (s. o.)
+    expect(
+      relErr(kpi(r, 'stock.supermarketLtMean'), timeMean(pts, W, E, 'supermarket')),
+    ).toBeLessThanOrEqual(DET_TOL);
+    // (4) Erhaltung im Supermarkt über den ganzen Lauf: Endwert = Anfang + Zugang − Abgang
+    const fin = flow.supermarket;
+    expect(fin.init + fin.inLT - fin.outLT).toBe(stocks.supermarket?.[last] ?? 0);
+    expect(stockAt(pts, 0, true).supermarket).toBe(fin.init);
+    const rasterMean = (k: (typeof STOCKS)[number]) => {
+      const xs = (stocks[k] ?? []).filter((_x, i) => {
+        const g = must(tr.t[i], 't');
+        return g >= W && g < E;
+      });
+      return xs.length === 0 ? Number.NaN : xs.reduce((a, b) => a + b, 0) / xs.length;
+    };
+    console.info(
+      `[P20a f] ${c0.name}: ${String(tr.t.length)} Rasterpunkte, Merkmale ${Object.keys(stocks).join('/')}; ` +
+        `Supermarkt Anfang ${String(fin.init)} + Zugang ${String(fin.inLT)} − Abgang ${String(fin.outLT)} = Ende ${String(stocks.supermarket?.[last])} LT, ` +
+        `Mittel [W,E) KPI ${kpi(r, 'stock.supermarketLtMean').toFixed(3)} / Raster ${rasterMean('supermarket').toFixed(3)}; ` +
+        `Linienregal Ende ${String(stocks.lineRack?.[last])} LT; Leergut Ende ${String(stocks.empties?.[last])} LT ` +
+        `(KPI ${String(r.kpis['empties.stockLT'])}), Mittel KPI ${String(r.kpis['empties.stockMeanLT']?.toFixed(3))} / Raster ${rasterMean('empties').toFixed(3)}; ` +
+        `nicht eingerechnet: ${excluded.join(', ') || '–'}`,
+    );
+  });
+
+  it('Szenario ohne Supermarkt, Linienregal und Leergutplatz: kein Eintrag', () => {
+    const s = lineOnly([60, 60], 'synchronous');
+    s.layout.objects = s.layout.objects.filter(
+      (o) => !['supermarket', 'emptiesArea', 'lineRack', 'stagingArea', 'storage'].includes(o.type),
+    );
+    s.supply = [];
+    s.tuggerRoutes = [];
+    const r = runReplication(s, 1, 0);
+    expect(r.trace?.stocks).toEqual({});
+    expect(r.trace?.done.length).toBeGreaterThan(0);
+  });
+
+  it('traceOf: Filter nach Objektart, Präfixe exakt, ohne typeOf nur Leergut', () => {
+    const series = {
+      intervalS: 60,
+      t: [0, 60, 120],
+      values: {
+        'slots:SM-A': [10, 9, 8],
+        'slots:SM-B': [5, 5, 6],
+        'slots:LR-1': [2, 1, 2],
+        'slots:BF-1': [100, 100, 100],
+        'slots:STO-1': [1000, 1000, 1000],
+        'slots:UNBEKANNT': [7, 7, 7],
+        'slot:LR-1/P1': [2.5, 1.5, 2],
+        'storage:STO-1': [300, 300, 300],
+        'empties:EMP-1': [0, 3, 4],
+        'empties:EMP-2': [1, 1, 0],
+        'wip:L': [1, 2, 3],
+        'done:L': [0, 1, 2],
+      },
+    };
+    const types: Record<string, string> = {
+      'SM-A': 'supermarket',
+      'SM-B': 'supermarket',
+      'LR-1': 'lineRack',
+      'BF-1': 'stagingArea',
+      'STO-1': 'storage',
+      'EMP-1': 'emptiesArea',
+      'EMP-2': 'emptiesArea',
+    };
+    const tr = traceOf(series, 'L', (id) => types[id]);
+    expect(tr.stocks).toEqual({
+      supermarket: [15, 14, 14],
+      lineRack: [2, 1, 2],
+      empties: [1, 4, 4],
+    });
+    expect(tr.done).toEqual([0, 1, 2]);
+    expect(tr.wip).toEqual([1, 2, 3]);
+    expect(traceOf(series, 'L').stocks).toEqual({ empties: [1, 4, 4] });
+    const none = {
+      intervalS: 60,
+      t: [0, 60],
+      values: { 'slots:BF-1': [1, 1], 'storage:STO-1': [2, 2] },
+    };
+    expect(traceOf(none, undefined, (id) => types[id]).stocks).toEqual({});
+  });
+
+  it('Reproduzierbarkeit der Bestände über Batch-Worker und Pool (structuredClone)', async () => {
+    const s = shortV1(2 * H, 6 * H);
+    const n = 6;
+    const seq = Array.from({ length: n }, (_x, r) => runReplication(s, 2026, r));
+    for (const x of seq)
+      for (const k of STOCKS)
+        expect(
+          must(x.trace?.stocks?.[k], k).some((v) => v > 0),
+          `${k} nicht leer`,
+        ).toBe(true);
+    // unterschiedliche r → unterschiedliche Bestandsverläufe
+    expect(seq[0]?.trace?.stocks?.supermarket).not.toEqual(seq[1]?.trace?.stocks?.supermarket);
+    const msgs: FromBatchWorker[] = [];
+    const batch = new BatchRunner((m) => msgs.push(structuredClone(m)));
+    batch.handle({ type: 'init', scenario: structuredClone(s) });
+    const order = [4, 0, 2, 4];
+    for (const r of order) batch.handle({ type: 'rep', seed: 2026, replication: r });
+    order.forEach((r, k) => {
+      const m = must(msgs[k], 'Antwort');
+      if (m.type !== 'rep') throw new Error(m.message);
+      expect(m.result.trace?.stocks).toEqual(must(seq[r], 'seq').trace?.stocks);
+    });
+    for (const [size, delaySeed] of [
+      [1, 4],
+      [3, 5],
+      [8, 6],
+    ] as const) {
+      const rng = Xoshiro128ss.fromSeed(delaySeed);
+      const res = await runPool({
+        scenario: s,
+        seed: 2026,
+        replications: n,
+        size,
+        createWorker: () => asyncWorker(() => rng.nextUint32() % 20),
+      }).done;
+      expect(res.map((x) => x.trace?.stocks)).toEqual(seq.map((x) => x.trace?.stocks));
+      for (const k of STOCKS)
+        expect(
+          welch(
+            res.map((x) => x.trace),
+            k,
+          ),
+        ).toEqual(
+          welch(
+            seq.map((x) => x.trace),
+            k,
+          ),
+        );
+    }
+    // Welch-Mittel eines Bestands = Mittel der Rasterwerte am Intervallende über die Replikationen
+    const sm = must(
+      welch(
+        seq.map((x) => x.trace),
+        'supermarket',
+      ),
+      'Welch Supermarkt',
+    );
+    sm.mean.forEach((v, i) => {
+      const ref =
+        seq.reduce((a, x) => a + must(x.trace?.stocks?.supermarket?.[i + 1], 'sm'), 0) / n;
+      expect(relErr(v, ref)).toBeLessThanOrEqual(DET_TOL);
+    });
   });
 });

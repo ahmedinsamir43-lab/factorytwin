@@ -14,13 +14,13 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
 | M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR #3 offen   | 100 %       |
 | M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | PR #4 offen   | 100 %       |
-| M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | Abschluss     | 95 %        |
-| M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
-| **Gesamt**  |                                                                                  |               | **≈ 90 %**  |
+| M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | PR #5 offen   | 100 %       |
+| M5          | README, Validierungsbericht, finales Demo, Deployment                            | Abschluss     | 90 %        |
+| **Gesamt**  |                                                                                  |               | **≈ 98 %**  |
 
-**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M4-Abschluss (Reviews, docs-writer, PR) ≈ 0,5 h, M5 ≈ 1,5 h.
+**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M5-Abschluss (Validierungsbericht, englisches README, docs-writer, PR) ≈ 0,5 h. Danach verbleiben nur Entscheidungen des Autors (Abschnitt 6).
 
-**Nächster Schritt:** Reviews zu US-403/US-406 einarbeiten, `docs-writer`, Pull Request M4; danach M5 auf Branch `claude/m5-portfolio`. Review und Merge der PRs #2, #3 und #4 durch den Autor stehen aus.
+**Nächster Schritt:** Prüflauf 21 (US-502) auswerten, `docs-writer`, Pull Request M5 von `claude/m5-portfolio`. Review und Merge der PRs #2 bis #5 durch den Autor stehen aus.
 
 ## 2 M2 – Abschluss (100 %, Pull Request offen)
 
@@ -110,13 +110,17 @@ das über den Wareneingang hinaus bisher fehlt; der Aufwand steht in keinem Verh
 
 ## 5 M5 – Dokumentation, Demo, Portfolio
 
-| Story  | Inhalt                                                 | Prio               | h   | Stand |
-| ------ | ------------------------------------------------------ | ------------------ | --- | ----- |
-| US-501 | Zweisprachiges README                                  | Must               | 3   | offen |
-| US-502 | Validierungsbericht mit Datum und Commit-Hash          | Must               | 1   | offen |
-| US-503 | Finales Demo-Szenario mit GIF (5-Minuten-Drehbuch)     | Must               | 3   | offen |
-| US-504 | Englische Oberfläche mit konsistenter Fachterminologie | Should (Rang 10)   | 2   | offen |
-| US-505 | Playwright-Smoke-Test                                  | Should ✂ (Rang 12) | 1   | offen |
+| Story  | Inhalt                                                 | Prio               | h   | Stand                             |
+| ------ | ------------------------------------------------------ | ------------------ | --- | --------------------------------- |
+| US-501 | Zweisprachiges README                                  | Must               | 3   | erledigt (Autorenabschnitt offen) |
+| US-502 | Validierungsbericht mit Datum und Commit-Hash          | Must               | 1   | in Prüfung                        |
+| US-503 | Finales Demo-Szenario mit GIF (5-Minuten-Drehbuch)     | Must               | 3   | erledigt                          |
+| US-504 | Englische Oberfläche mit konsistenter Fachterminologie | Should (Rang 10)   | 2   | erledigt                          |
+| US-505 | Playwright-Smoke-Test                                  | Should ✂ (Rang 12) | 1   | erledigt                          |
+
+Das Demo-Szenario bleibt unverändert das finale Szenario (keine Neukalibrierung der Einschwingphase),
+weil die Missionen an seine Kennzahlen kalibriert sind (A-75). Das GIF entsteht reproduzierbar aus
+`e2e/demo-recording.spec.ts`.
 
 Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. `[Quelle erforderlich]` in
 `docs/` am Original verifizieren; GitHub Pages aktivieren; FPS auf realer Hardware messen.

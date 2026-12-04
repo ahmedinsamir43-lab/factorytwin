@@ -110,7 +110,6 @@ export const en: Record<MessageKey, string> = {
   'legend.done': 'done, waiting for takt',
   'legend.missingPart': 'missing part',
   'legend.empty': 'empty',
-  'legend.tugger': 'Tugger train: full / empty small load carriers (KLT) on board',
   'legend.rack': 'Bar: line rack fill level',
   'menu.confirmDemo': 'Unsaved layout changes will be lost. Load the demo anyway?',
   'menu.restored': 'Your last editing state has been restored.',

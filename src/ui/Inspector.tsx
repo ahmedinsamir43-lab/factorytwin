@@ -1,5 +1,12 @@
 import { stationStateStyle, tuggerStateStyle, vehicleAlert } from '../render/palette';
 
+import { useScenarioStore } from '../store/scenario-store';
+import { useUiStore } from '../store/ui-store';
+import { useEditable } from './editing';
+import { useT } from './useT';
+import { violationTarget, violationText } from './violation-text';
+
+/** Fahrzeugzustände der Legende (Routenzug, Stapler, FTS). */
 const VEHICLE_STATES = [
   'travelLoaded',
   'travelEmpty',
@@ -11,11 +18,6 @@ const VEHICLE_STATES = [
   'break',
   'offShift',
 ] as const;
-import { useScenarioStore } from '../store/scenario-store';
-import { useUiStore } from '../store/ui-store';
-import { useEditable } from './editing';
-import { useT } from './useT';
-import { violationTarget, violationText } from './violation-text';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -217,7 +219,6 @@ export function Inspector() {
               </li>
             );
           })}
-          <li>{t('legend.tugger')}</li>
           <li>
             {t('legend.rack')} · {t('legend.rackLow')}
           </li>

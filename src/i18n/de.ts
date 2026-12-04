@@ -109,7 +109,6 @@ export const de = {
   'legend.done': 'fertig, wartet auf Takt',
   'legend.missingPart': 'Fehlteil',
   'legend.empty': 'leer',
-  'legend.tugger': 'Routenzug: volle / leere KLT an Bord',
   'legend.rack': 'Balken: Füllstand Linienregal',
   'menu.confirmDemo': 'Ungespeicherte Änderungen am Layout gehen verloren. Demo trotzdem laden?',
   'menu.restored': 'Letzter Bearbeitungsstand wurde wiederhergestellt.',

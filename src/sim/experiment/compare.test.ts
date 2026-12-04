@@ -55,9 +55,19 @@ describe('Variantenvergleich mit gepaartem KI (US-303)', () => {
     const ra = [0, 1, 2, 3, 4, 5].map((r) => runReplication(short, 2026, r));
     const rb = [0, 1, 2, 3, 4, 5].map((r) => runReplication(b, 2026, r));
     const c = comparePaired(ra, rb);
+    // Nur Rauchtest: im Demo berührt die Disposition die Linie kaum. Der Nachweis mit Engpass und
+    // F-Test steht in tests/validation/variant-comparison.test.ts (Prüflauf 16, H-18).
     for (const key of ['throughputPerH', 'leadTimeMeanMin']) {
       const ratio = c[key]?.varianceRatio;
-      if (ratio !== undefined) expect(ratio).toBeLessThan(1);
+      expect(ratio).toBeDefined();
+      expect(ratio ?? 1).toBeLessThan(1);
     }
+  });
+
+  it('lehnt doppelte Replikationsnummern in A ab (H-15)', () => {
+    const r0 = runReplication(short, 2026, 0);
+    const r1 = runReplication(short, 2026, 1);
+    const r2 = runReplication(short, 2026, 2);
+    expect(() => comparePaired([r0, r0, r1], [r0, r1, r2])).toThrow(RangeError);
   });
 });

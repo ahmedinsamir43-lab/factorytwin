@@ -31,6 +31,11 @@ export function comparePaired(
   b: readonly ReplicationResult[],
   level = 0.95,
 ): Record<string, PairedKpi> {
+  // Doppelte Nummern in A oder B würden stillschweigend falsch paaren (Prüflauf 16, H-15)
+  const unique = (rs: readonly ReplicationResult[]) =>
+    new Set(rs.map((r) => r.replication)).size === rs.length;
+  if (!unique(a) || !unique(b))
+    throw new RangeError('Gepaarter Vergleich erfordert eindeutige Replikationsnummern.');
   const byRep = new Map(b.map((r) => [r.replication, r]));
   const pairs = a.flatMap((ra) => {
     const rb = byRep.get(ra.replication);

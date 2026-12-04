@@ -3,6 +3,13 @@ import { wayFootprint, type Violation } from '../domain/layout-rules/collisions'
 import { accessPointPosition } from '../domain/layout/geometry';
 import type { LayoutObject, Scenario } from '../domain/schema/scenario';
 import type { Snapshot } from '../sim/model/factory-model';
+import {
+  VEHICLE_KINDS,
+  heatClass,
+  overlayValue,
+  type TrafficOverlay,
+  type TrafficSegment,
+} from './traffic';
 import { estimateSimTime, positionAt } from './interpolation';
 import {
   canvasTheme,
@@ -68,11 +75,21 @@ interface VehicleView {
   labelValue: string;
 }
 
+/** Verkehrsauswertung eines abgeschlossenen Laufs für die Überlagerung (US-304). */
+export interface TrafficDrawing {
+  readonly overlay: Exclude<TrafficOverlay, 'off'>;
+  readonly segments: readonly TrafficSegment[];
+  /** Klassengrenzen der Heatmap (aufsteigend). */
+  readonly breaks: readonly number[];
+}
+
 export class FactoryScene {
   private readonly app = new Application();
   private readonly world = new Container();
   private readonly gridLayer = new Graphics();
   private readonly wayLayer = new Container();
+  private readonly trafficLayer = new Graphics();
+  private traffic: TrafficDrawing | undefined;
   private readonly objectLayer = new Container();
   private readonly violationLayer = new Container();
   private readonly liveLayer = new Container();
@@ -135,6 +152,7 @@ export class FactoryScene {
     this.world.addChild(
       this.gridLayer,
       this.wayLayer,
+      this.trafficLayer,
       this.objectLayer,
       this.violationLayer,
       this.liveLayer,
@@ -200,6 +218,53 @@ export class FactoryScene {
       this.vehicleViews.delete(id);
     }
     this.redrawStatic();
+  }
+
+  /** Blendet die Verkehrs-Heatmap bzw. das Spaghetti-Diagramm ein oder aus (US-304). */
+  setTraffic(traffic: TrafficDrawing | undefined): void {
+    this.traffic = traffic;
+    if (this.ready) this.drawTraffic();
+  }
+
+  /**
+   * Heatmap: Linienbreite und Farbstufe wachsen gemeinsam mit der Klasse, damit die Stufe nicht
+   * allein über Farbe ablesbar ist. Spaghetti: je Fahrzeugart eine parallel versetzte Linie, Breite
+   * proportional zur Wurzel der Durchfahrten (Fläche statt Länge wirkt sonst übertrieben).
+   */
+  private drawTraffic(): void {
+    const g = this.trafficLayer.clear();
+    const tr = this.traffic;
+    if (!tr) return;
+    const t = this.theme;
+    if (tr.overlay === 'spaghetti') {
+      const max = Math.max(0, ...tr.segments.flatMap((s) => VEHICLE_KINDS.map((k) => s.byKind[k])));
+      if (!(max > 0)) return;
+      VEHICLE_KINDS.forEach((kind, i) => {
+        const off = (i - 1) * 0.45;
+        for (const seg of tr.segments) {
+          const v = seg.byKind[kind];
+          if (!(v > 0)) continue;
+          const horizontal = seg.from.y === seg.to.y;
+          const dx = horizontal ? 0 : off;
+          const dy = horizontal ? off : 0;
+          g.moveTo(seg.from.x + dx, seg.from.y + dy)
+            .lineTo(seg.to.x + dx, seg.to.y + dy)
+            .stroke({
+              width: 0.1 + 0.35 * Math.sqrt(v / max),
+              color: t.spaghetti[kind],
+              cap: 'round',
+            });
+        }
+      });
+      return;
+    }
+    for (const seg of tr.segments) {
+      const c = heatClass(overlayValue(seg, tr.overlay), tr.breaks);
+      if (c < 0) continue;
+      g.moveTo(seg.from.x, seg.from.y)
+        .lineTo(seg.to.x, seg.to.y)
+        .stroke({ width: 0.3 + 0.2 * c, color: t.heat[c] ?? t.selection, cap: 'round' });
+    }
   }
 
   setLiveSource(source: () => LiveState): void {
@@ -371,6 +436,7 @@ export class FactoryScene {
     }
     this.wayLayer.addChild(obstacles);
 
+    this.drawTraffic();
     for (const obj of s.layout.objects) this.objectLayer.addChild(this.drawObject(obj));
     this.drawViolations();
     this.buildLiveViews();

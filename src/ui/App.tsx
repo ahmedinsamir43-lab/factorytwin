@@ -13,6 +13,7 @@ import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
 import { RunControls } from './RunControls';
 import { StopBanner } from './StopBanner';
+import { TrafficPanel } from './TrafficPanel';
 import { applyTheme, useResolvedTheme } from './theme';
 import { Toolbar } from './Toolbar';
 import { useT } from './useT';
@@ -237,6 +238,7 @@ export function App() {
         <div className="stage">
           <CanvasView />
           <StopBanner />
+          <TrafficPanel />
           <div className="view-tabs" role="tablist" aria-label={t('app.view')}>
             {VIEWS.map((v) => (
               <button

@@ -43,6 +43,10 @@ export interface CanvasTheme {
   readonly agv: number;
   readonly vehiclePlate: number;
   readonly vehicleText: number;
+  /** Fünfstufige Ein-Ton-Skala der Verkehrs-Heatmap, gering → hoch (US-304). */
+  readonly heat: readonly number[];
+  /** Linienfarbe je Fahrzeugart im Spaghetti-Diagramm (validierte kategoriale Folge). */
+  readonly spaghetti: Readonly<Record<'tugger' | 'forklift' | 'agv', number>>;
 }
 
 export const lightTheme: CanvasTheme = {
@@ -86,6 +90,8 @@ export const lightTheme: CanvasTheme = {
   agv: 0x00838f,
   vehiclePlate: 0xffffff,
   vehicleText: 0x1c2430,
+  heat: [0x9dc8f7, 0x6aabf1, 0x257de0, 0x1b64be, 0x0e3d7e],
+  spaghetti: { tugger: 0x257de0, forklift: 0xf47230, agv: 0x00b894 },
 };
 
 /**
@@ -134,6 +140,8 @@ export const darkTheme: CanvasTheme = {
   agv: 0x26a6b3,
   vehiclePlate: 0x1b2129,
   vehicleText: 0xe6eaf0,
+  heat: [0x1b64be, 0x257de0, 0x519ced, 0x84b9f3, 0xcce3fd],
+  spaghetti: { tugger: 0x338ced, forklift: 0xe76624, agv: 0x00a888 },
 };
 
 export function canvasTheme(dark: boolean): CanvasTheme {

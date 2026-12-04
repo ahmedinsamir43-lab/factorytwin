@@ -1,3 +1,4 @@
+import type { TrafficOverlay } from '../render/traffic';
 import { create } from 'zustand';
 import type { Locale } from '../i18n';
 import type { Selection, Tool } from '../render/scene';
@@ -42,6 +43,8 @@ export interface UiState {
   locale: Locale;
   themePref: ThemePref;
   view: MainView;
+  /** Überlagerung der Verkehrsauswertung im Layout nach einem Lauf (US-304). */
+  trafficOverlay: TrafficOverlay;
   /** Hinweis, dass ein automatisch gespeicherter Stand wiederhergestellt wurde (Befund K3). */
   restoredNotice: boolean;
   select(sel: Selection | undefined): void;
@@ -49,6 +52,7 @@ export interface UiState {
   setLocale(locale: Locale): void;
   setThemePref(pref: ThemePref): void;
   setView(view: MainView): void;
+  setTrafficOverlay(overlay: TrafficOverlay): void;
   setRestoredNotice(v: boolean): void;
 }
 
@@ -58,7 +62,11 @@ export const useUiStore = create<UiState>()((set) => ({
   locale: initialLocale(),
   themePref: initialThemePref(),
   view: 'layout',
+  trafficOverlay: 'off',
   restoredNotice: false,
+  setTrafficOverlay: (trafficOverlay) => {
+    set({ trafficOverlay });
+  },
   select: (selection) => {
     set({ selection });
   },

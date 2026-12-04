@@ -370,6 +370,23 @@ export const de = {
   'exp.rare.note':
     'Kennzahlen seltener Ereignisse (Fehlteile, Störungen, Verklemmungen) sind schief verteilt; das t-Intervall ist dort nur eingeschränkt aussagekräftig. Aussagekräftiger ist, in wie vielen Replikationen das Ereignis auftrat. * Untergrenze rechnerisch negativ, auf 0 begrenzt.',
   'exp.notShown': 'Nicht aufgeführt, weil in mindestens einer Replikation nicht definiert: {keys}.',
+  'traffic.title': 'Verkehrsauswertung des Laufs',
+  'traffic.overlay.off': 'aus',
+  'traffic.overlay.passes': 'Durchfahrten',
+  'traffic.overlay.wait': 'Wartezeiten',
+  'traffic.overlay.spaghetti': 'Spaghetti-Diagramm',
+  'traffic.legend': 'Legende',
+  'traffic.spaghetti.width': 'Linienbreite wächst mit der Wurzel der Durchfahrten je h',
+  'traffic.range.first': 'bis {hi}',
+  'traffic.range': 'über {lo} bis {hi}',
+  'traffic.unit.passes': 'Durchfahrten/h',
+  'traffic.unit.wait': 'min Wartezeit/h',
+  'traffic.noWait': 'Im Auswertungszeitraum gab es keine Wartezeit vor belegten Abschnitten.',
+  'traffic.noPasses': 'Im Auswertungszeitraum gab es keine Durchfahrten.',
+  'traffic.top': 'Die {n} am stärksten belasteten Abschnitte',
+  'traffic.segment': '{way} ({x1}/{y1} → {x2}/{y2} m)',
+  'traffic.note':
+    'Mittel über {h} h Auswertungszeitraum (Kalenderzeit einschließlich Pausen) eines Laufs; beide Fahrtrichtungen zusammengefasst. Wartezeit: Warten vor belegten Abschnitten.',
   'cmp.title': 'Variantenvergleich',
   'cmp.actions': 'Aktionen Variantenvergleich',
   'cmp.blocked':

@@ -368,6 +368,24 @@ export const en: Record<MessageKey, string> = {
   'exp.rare.note':
     'Indicators of rare events (missing parts, failures, deadlocks) are skewed; the t interval is of limited validity there. More informative is in how many replications the event occurred. * Lower limit negative by calculation, limited to 0.',
   'exp.notShown': 'Not listed because undefined in at least one replication: {keys}.',
+  'traffic.title': 'Traffic analysis of the run',
+  'traffic.overlay.off': 'off',
+  'traffic.overlay.passes': 'Passes',
+  'traffic.overlay.wait': 'Waiting times',
+  'traffic.overlay.spaghetti': 'Spaghetti diagram',
+  'traffic.legend': 'Legend',
+  'traffic.spaghetti.width': 'Line width grows with the square root of passes per h',
+  'traffic.range.first': 'up to {hi}',
+  'traffic.range': 'over {lo} up to {hi}',
+  'traffic.unit.passes': 'passes/h',
+  'traffic.unit.wait': 'min waiting/h',
+  'traffic.noWait':
+    'There was no waiting in front of occupied sections during the evaluation period.',
+  'traffic.noPasses': 'There were no passes during the evaluation period.',
+  'traffic.top': 'The {n} most heavily used sections',
+  'traffic.segment': '{way} ({x1}/{y1} → {x2}/{y2} m)',
+  'traffic.note':
+    'Mean over {h} h evaluation period (calendar time including breaks) of one run; both directions combined. Waiting: waiting in front of occupied sections.',
   'cmp.title': 'Variant comparison',
   'cmp.actions': 'Variant comparison actions',
   'cmp.blocked':

@@ -216,6 +216,11 @@ export interface RunResult {
    */
   readonly stockEmptyS: Readonly<Record<string, number>>;
   readonly edgePasses: Readonly<Record<string, number>>;
+  /**
+   * Durchfahrten im Auswertungszeitraum je Fahrzeugart (tugger, forklift, agv) und Kante; Summe über
+   * die Arten ergibt `edgePasses` (US-304).
+   */
+  readonly edgePassesByKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** Abgeschlossene Wartezeit vor belegten Kanten im Auswertungszeitraum, s je Kante (US-204). */
   readonly edgeWaitS: Readonly<Record<string, number>>;
   readonly deadlocks: readonly DeadlockRecord[];
@@ -1938,14 +1943,20 @@ export class FactoryModel {
       for (const st of l.stations) stationStates[st.id] = states(st.timer);
     const tuggerStates: Record<string, Record<string, number>> = {};
     const edgePasses: Record<string, number> = {};
+    const edgePassesByKind: Record<string, Record<string, number>> = {};
+    const addPass = (kind: string, e: number, n: number) => {
+      const k = String(e);
+      edgePasses[k] = (edgePasses[k] ?? 0) + n;
+      const m = (edgePassesByKind[kind] ??= {});
+      m[k] = (m[k] ?? 0) + n;
+    };
     for (const t of this.tuggers) {
       tuggerStates[t.vehicleId] = states(t.timer);
-      for (const [e, n] of t.edgePasses) edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
+      for (const [e, n] of t.edgePasses) addPass('tugger', e, n);
     }
     Object.assign(tuggerStates, this.logistics.states(now));
-    for (const [e, n] of this.logistics.edgePasses) {
-      edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
-    }
+    for (const [kind, m] of this.logistics.edgePassesByKind)
+      for (const [e, n] of m) addPass(kind, e, n);
     const edgeWaitS: Record<string, number> = {};
     for (const [e, w] of this.traffic.edgeWaits()) edgeWaitS[String(e)] = w.sumS;
     const stockMean: Record<string, number> = {};
@@ -1980,6 +1991,7 @@ export class FactoryModel {
       stockMin,
       stockEmptyS,
       edgePasses,
+      edgePassesByKind,
       edgeWaitS,
       deadlocks: [...this.traffic.deadlocks],
       conservation,

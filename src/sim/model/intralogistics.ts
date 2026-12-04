@@ -255,6 +255,8 @@ export class Intralogistics {
   private trucksArrived = 0;
   private emptiesDelivered = 0;
   readonly edgePasses = new Map<number, number>();
+  /** Durchfahrten je Fahrzeugart und Kante für das Spaghetti-Diagramm (US-304). */
+  readonly edgePassesByKind = new Map<string, Map<number, number>>();
 
   constructor(private readonly host: LogisticsHost) {
     const s = host.scenario;
@@ -924,6 +926,12 @@ export class Intralogistics {
         if (loaded) f.distanceLoadedM += e.lengthM;
         else f.distanceEmptyM += e.lengthM;
         this.edgePasses.set(step.edge, (this.edgePasses.get(step.edge) ?? 0) + 1);
+        let byKind = this.edgePassesByKind.get(f.type.kind);
+        if (!byKind) {
+          byKind = new Map();
+          this.edgePassesByKind.set(f.type.kind, byKind);
+        }
+        byKind.set(step.edge, (byKind.get(step.edge) ?? 0) + 1);
         f.motion = {
           x0: a.pos.x,
           y0: a.pos.y,
@@ -1267,6 +1275,7 @@ export class Intralogistics {
     this.emptiesLoaded = 0;
     this.emptiesToArea = 0;
     this.edgePasses.clear();
+    this.edgePassesByKind.clear();
     for (const f of this.forklifts) {
       f.distanceLoadedM = 0;
       f.distanceEmptyM = 0;

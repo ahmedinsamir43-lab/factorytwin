@@ -115,9 +115,13 @@ export default function Dashboard() {
       minPcs,
       minReach: pl && minPcs !== undefined ? reachMin(minPcs, pl) : undefined,
       emptyMin: (result.stockEmptyS[slot] ?? 0) / 60,
-      missing: result.missingPartEvents[slot.slice(slot.indexOf('/') + 1)] ?? 0,
+      partNo: slot.slice(slot.indexOf('/') + 1),
     };
   });
+  // Fehlteilereignisse zählen je Sachnummer: nur in der ersten Zeile der Sachnummer zeigen
+  const firstRowOfPart = new Set(
+    partStats.filter((p, i) => partStats.findIndex((q) => q.partNo === p.partNo) === i),
+  );
   const states = kind === 'station' ? result.stationStates : result.tuggerStates;
   const stateOpt = stateShareOption(theme, {
     kind,
@@ -249,7 +253,9 @@ export default function Dashboard() {
                     <td>{p.minPcs === undefined ? '–' : num(p.minPcs, 0)}</td>
                     <td>{p.minReach === undefined ? '–' : num(p.minReach, 0)}</td>
                     <td>{num(p.emptyMin, 1)}</td>
-                    <td>{p.missing}</td>
+                    <td>
+                      {firstRowOfPart.has(p) ? (result.missingPartEvents[p.partNo] ?? 0) : '↑'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

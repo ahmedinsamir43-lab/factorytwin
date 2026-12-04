@@ -18,6 +18,12 @@ import { loadDemoV1 } from './support/logistics-reference';
  * Fälle: Demo v1 mit Kapazität 1 je Kante (Pausen, Kalender, Störungen, Stapelfaktor 2) und
  * geplante Fahrzeugausfälle (US-209) mitten in einer Wartephase – vor der ersten Kante
  * (Fahrzeug noch ohne Kante) und auf einer Kante (Befund V-24).
+ *
+ * Prüflauf 12 (nach Behebung V-24): Ausfall während des Wartens auf einer Kante mit Zuteilung
+ * während der Störung bzw. erst nach der Reparatur. Erwartet: Das Fahrzeug behält seinen Platz
+ * (FIFO), fährt nach der Reparatur weiter (der Auftrag zum Ausfallzeitpunkt wird nach Reparaturende
+ * abgeschlossen, danach übernimmt es neue Aufträge), keine Wartephase hängt (längste Wartephase
+ * ohne Halt < 1800 s = 3 × Ausfalldauer), am Laufende kein Fahrzeug gestört, Erhaltung je Platz.
  */
 
 interface BdView {
@@ -79,7 +85,9 @@ function waitsOf(s: Scenario, rep: number, untilS: number): Wait[] {
   return out;
 }
 
-function balance(s: Scenario, rep: number) {
+type StepHook = (m: FactoryModel, v: HeldView, bd: ReadonlyMap<string, BdView>) => void;
+
+function balance(s: Scenario, rep: number, onStep?: StepHook) {
   const ids = s.fleet.map((x) => x.id);
   const m = newModel(s, 2026, rep);
   const { v, bd } = heldView(m);
@@ -98,6 +106,7 @@ function balance(s: Scenario, rep: number) {
   }));
   while (!m.finished) {
     m.advance(Number.POSITIVE_INFINITY, 1);
+    onStep?.(m, v, bd);
     step++;
     const now = m.sim.now;
     const dt = Math.max(0, now - Math.max(prev, warm));
@@ -208,5 +217,84 @@ describe('Wartezeitbilanz mit Pausen und Störungen (A-58)', () => {
     const b = balance(s, 0);
     expect(b.heldWhileWaiting).toBeGreaterThan(0);
     expectBalanced(b);
+  });
+
+  describe('Ausfall während des Wartens auf einer Kante: Zuteilung und Wiederanlauf (V-24)', () => {
+    interface OrderedView {
+      readonly logistics: {
+        readonly forklifts: readonly { readonly id: string; readonly order: unknown }[];
+      };
+    }
+
+    it.each([
+      { name: 'Zuteilung während der Störung', down: 600, grantWhileDown: true },
+      { name: 'Zuteilung erst nach der Reparatur', down: undefined, grantWhileDown: false },
+    ])('$name', ({ down, grantWhileDown }) => {
+      const s0 = cap1();
+      const w = must(
+        waitsOf(s0, 0, 40_000).find(
+          (x) =>
+            x.onEdge && x.id.startsWith('STA') && x.t1 - x.t0 > 2 && x.t0 > s0.experiment.warmUpS,
+        ),
+        'Wartephase eines Staplers auf einer Kante',
+      );
+      const atS = (w.t0 + w.t1) / 2;
+      // ohne Vorgabe: Reparatur nach einem Viertel der Restwartezeit, also vor der Zuteilung
+      const durationS = down ?? (w.t1 - atS) / 4;
+      const s = cap1();
+      s.disruptions = [
+        ...(s.disruptions ?? []),
+        { kind: 'vehicleDown', vehicleId: w.id, atS, durationS },
+      ];
+      const repaired = atS + durationS;
+      let orderAtFailure: unknown;
+      let orderDoneAt: number | undefined;
+      let ordersAfter = 0;
+      let lastOrder: unknown;
+      let grantedDown: boolean | undefined;
+      let wasWaiting = false;
+      let longest = 0;
+      const since = new Map<string, number>();
+      const b = balance(s, 0, (m, v, bd) => {
+        const now = m.sim.now;
+        const f = must(
+          (m as unknown as OrderedView).logistics.forklifts.find((x) => x.id === w.id),
+          w.id,
+        );
+        if (orderAtFailure === undefined && now >= atS) orderAtFailure = f.order;
+        if (orderAtFailure !== undefined && orderDoneAt === undefined && f.order !== orderAtFailure)
+          orderDoneAt = now;
+        if (orderDoneAt !== undefined && f.order !== undefined && f.order !== lastOrder)
+          ordersAfter++;
+        lastOrder = f.order;
+        const waiting = v.traffic.waitingFor(w.id) !== undefined;
+        if (now >= atS && grantedDown === undefined && wasWaiting && !waiting)
+          grantedDown = must(bd.get(w.id), w.id).held;
+        wasWaiting = waiting;
+        for (const id of s.fleet.map((x) => x.id)) {
+          const held = must(bd.get(id), id).held;
+          if (v.traffic.waitingFor(id) === undefined || held) since.delete(id);
+          else if (!since.has(id)) since.set(id, now);
+          else longest = Math.max(longest, now - must(since.get(id), id));
+        }
+      });
+      console.info(
+        `[V-24 ${w.id}] Ausfall ${atS.toFixed(1)} + ${durationS.toFixed(1)} s, Zuteilung gestört: ` +
+          `${String(grantedDown)}, Auftrag fertig ${String(orderDoneAt?.toFixed(1))}, ` +
+          `neue Aufträge ${String(ordersAfter)}, längste Wartephase ${longest.toFixed(1)} s`,
+      );
+      expect(kpi(b.r, 'disruptions.applied')).toBeGreaterThanOrEqual(1);
+      expect(grantedDown).toBe(grantWhileDown);
+      expect(orderAtFailure).toBeDefined();
+      expect(must(orderDoneAt, 'Auftragsende')).toBeGreaterThan(repaired);
+      expect(ordersAfter).toBeGreaterThan(0);
+      expect(longest).toBeLessThan(1800);
+      expect(must(b.r.tuggerStates[w.id], w.id)['down'] ?? 0).toBeGreaterThanOrEqual(
+        durationS - 1e-9,
+      );
+      expectBalanced(b);
+      for (const x of b.r.conservation)
+        expect(x.initialPcs + x.receivedPcs - x.consumedPcs).toBe(x.onHandPcs);
+    });
   });
 });

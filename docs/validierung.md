@@ -1,6 +1,6 @@
 # FactoryTwin – Verifikation und Validierung
 
-Stand: Prüflauf 10 (2026-12-04, Commit `ac2e06a`, Branch `claude/m2-foerdermittel`), Gesamturteil **bestanden**. Alle Befunde bis V-23 sind behoben und durch Folgeläufe bestätigt. Offen bleibt V-9. Prüfläufe 1 bis 5 gehören zu M1, die Prüfläufe 6 bis 10 zu M2.
+Stand: Prüflauf 12 (2026-12-04, Commit `0c04f44`, Branch `claude/m2-foerdermittel`), Gesamturteil **bestanden**. Alle Befunde bis V-24 sind behoben und durch Folgeläufe bestätigt. Offen bleibt V-9. Prüfläufe 1 bis 5 gehören zu M1, die Prüfläufe 6 bis 12 zu M2.
 
 Vorgehen in Anlehnung an VDI 3633 Blatt 1 und Rabe, Spieckermann und Wenzel (2008). Die Prüfungen nimmt der Subagent `sim-validator` vor. Die Tests liegen unter `tests/validation/` und laufen in der CI bei jedem Push mit.
 
@@ -426,9 +426,54 @@ Neue bzw. erweiterte Tests: `tests/validation/little-jis.test.ts` (3), `tests/va
 
 **Gesamturteil:** **bestanden**. Keine neuen Befunde.
 
-## Offene Befunde nach Prüflauf 10
+## Prüflauf 11 – Leergut-Stapelfaktor und Wartezeit ohne Pausen
+
+| Merkmal        | Angabe                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Datum          | 2026-12-04                                                                                             |
+| Geprüfter Code | `efe1876` (isolierte Worktrees auf `efe1876` und `efe1876~1`)                                          |
+| Gegenstand     | Leergut-Stapelfaktor `dock.emptiesPerTrip` (A-57); Wartezeit im Wegenetz ohne Pause und Störung (A-58) |
+| Neue Tests     | `tests/validation/empties-stacking.test.ts` (16), `tests/validation/traffic-held.test.ts` (6)          |
+
+| Referenzfall                                                                  | Erwartet                                                         | Simuliert                              | Urteil                     |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------- | -------------------------- |
+| Standzeit mit Stapel, 9 Fälle (u LE, Stapel k)                                | Formel mit ⌈u/k⌉ Spielen, je Spiel eine Aufnahme und eine Abgabe | exakt (rel. < 10⁻⁹); `loadedOutLT` = u | bestanden                  |
+| Ohne Feld = Feld 1; Regression `efe1876~1` ohne Feld (Demo v0, v1; Rep. 0–2)  | gleiche Ereignisprotokolle                                       | alle Hashes und Kennzahlen gleich      | bestanden                  |
+| Erhaltung der Leer-GLT bis zum Shuttle (Demo v1, k = 2, 3, 5, je Ereignis)    | geleert = an Flächen + auf Staplern + am Platz + verladen        | exakt; Spielmenge ≤ k                  | bestanden                  |
+| Wartebilanz A-58 (Kapazität 1, Rep. 0–2; Pause bzw. Ausfall vor der 1. Kante) | Σ blocked = Σ Warten ohne Halt; FIFO                             | exakt (< 10⁻⁶ s), 0 FIFO-Verletzungen  | bestanden                  |
+| Geplanter Fahrzeugausfall während des Wartens auf einer Kante                 | Lauf läuft weiter                                                | Ausnahme „Fahrzeug … wartet noch“      | **nicht bestanden (V-24)** |
+
+**Befund V-24 (hoch, behoben in `0c04f44`):** Ein geplanter Fahrzeugausfall (US-209) während einer Wartephase rief `TrafficControl.leave` für ein wartendes Fahrzeug auf und brach den Lauf ab (seit `75b23a2`; Ausfälle nach MTBF treten beim Warten nicht auf, weil die Betriebszeituhr steht). Korrektur: Ein wartendes Fahrzeug behält bei Ausfall Kante und Warteplatz bis zur Reparatur (A-58).
+
+**Gesamturteil:** **nicht bestanden** (V-24). Stapelfaktor und Wartezeitbilanz bestanden.
+
+## Prüflauf 12 – Bestätigung V-24 und Beladezeit im Auflieger
+
+| Merkmal        | Angabe                                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Datum          | 2026-12-04                                                                                                                   |
+| Geprüfter Code | `0c04f44` (isolierte Worktrees auf `0c04f44` und `0c04f44~1`)                                                                |
+| Gegenstand     | V-24; Beladezeit je Leergutspiel im Auflieger `dock.emptiesLoadTimeS` (A-57, Befund „unrealistisch“ des `logistik-reviewer`) |
+| Neue Tests     | `tests/validation/empties-truck-load.test.ts` (6), `tests/validation/traffic-held.test.ts` (+2); Suite 75 Dateien, 602 Tests |
+
+| Referenzfall                                                                 | Erwartet                                                          | Simuliert                                | Urteil    |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------- | --------- |
+| V-24: Ausfall während des Wartens, Zuteilung während bzw. nach der Störung   | kein Abbruch; Weiterfahrt nach Reparatur; Wartebilanz exakt; FIFO | so; längste Wartephase ohne Halt 20,6 s  | bestanden |
+| Erhaltung je Platz (beide Fälle)                                             | exakt                                                             | exakt                                    | bestanden |
+| Beladezeit gesetzt (45 s bzw. 90 s)                                          | Standzeit 158,353 bzw. 203,353 s                                  | exakt (rel. < 10⁻⁹)                      | bestanden |
+| Standardwert ohne Feld                                                       | Beladezeit = `unloadTimePerUnitS` des Docks, ohne beide 60 s      | exakt                                    | bestanden |
+| Demo v1, Dreieck(35; 45; 70) s, 10 Rep.                                      | Mittel 50 s im KI, alle Ziehungen in [35; 70]                     | 50,14 [49,84; 50,44] s bei 3 203 Spielen | bestanden |
+| Regression `0c04f44~1` mit Beladezeit = alte Abgabezeit 20 s (Rep. 0–2)      | gleiche Ereignisprotokolle                                        | alle 9 Hashes und Kennzahlen gleich      | bestanden |
+| Übrige Validierungstests (Erhaltung, Reproduzierbarkeit, Kausalität, Little) | grün                                                              | grün                                     | bestanden |
+
+**Hinweis H-1:** Ein Fahrzeug, das während des Wartens ausfällt, wird weder geborgen noch überholt; es belegt seine Kante (und eine während der Störung zugeteilte Kante) bis zur Reparatur. Das ist konservativ und rechnerisch konsistent, weicht aber von der Bergezeit nach A-40 ab; dokumentiert in A-58.
+
+**Gesamturteil:** **bestanden**. Keine neuen Befunde.
+
+## Offene Befunde nach Prüflauf 12
 
 | Nr.  | Schwere | Gegenstand                                                                                                                                                  | Status                                            |
 | ---- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | V-9  | gering  | Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen sind nicht öffentlich ausgegeben; die Validierungstests lesen interne Felder nur lesend | offen; Little für Puffer und Supermarkt ungeprüft |
 | V-23 | gering  | Torfreigabe bei Leergut-Rückverladung 20 s zu früh                                                                                                          | behoben in `e212973`, bestätigt in Prüflauf 10    |
+| V-24 | hoch    | Geplanter Fahrzeugausfall während einer Wartephase brach den Lauf ab                                                                                        | behoben in `0c04f44`, bestätigt in Prüflauf 12    |

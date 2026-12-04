@@ -2,11 +2,52 @@ import type { TransportRecord } from '../sim/model/factory-model';
 
 /** Ladungsart der Von-Nach-Matrix (US-305). */
 export type FlowLoad = 'full' | 'empty' | 'all';
-/** Maß der Matrix: bewegte Ladungsträger oder Transportleistung. */
-export type FlowMeasure = 'lt' | 'ltm';
+/**
+ * Maß der Matrix (A-66): Ladungsträger (LT), Transporteinheiten (TE), Fahrten sowie
+ * Transportaufwand als Menge × kürzester Fahrweg in LT·m bzw. TE·m.
+ */
+export type FlowMeasure = 'lt' | 'te' | 'trips' | 'ltm' | 'tem';
+export const FLOW_MEASURES: readonly FlowMeasure[] = ['lt', 'te', 'trips', 'ltm', 'tem'];
+/** Maße mit Entfernung; große Werte werden in Tausend angezeigt. */
+export const isDistanceMeasure = (m: FlowMeasure) => m === 'ltm' || m === 'tem';
+
+/**
+ * Transporteinheiten einer Beziehung (A-66, Logistik-Review US-305): Der Routenzug handhabt jeden
+ * Ladungsträger einzeln; Stapler und FTS bewegen je Lastspiel genau eine Ladeeinheit (Palette mit
+ * mehreren KLT, GLT, JIS-Gestell oder Leergutstapel), also eine TE je Fahrt.
+ */
+export const transportUnits = (r: TransportRecord): number =>
+  r.vehicleKind === 'tugger' ? r.lt : r.trips;
+
+/** Rang einer Objektart entlang des Materialflusses für die gemeinsame Achse. */
+const FLOW_RANK: Readonly<Record<string, number>> = {
+  dock: 0,
+  storage: 1,
+  supermarket: 2,
+  buffer: 3,
+  stagingArea: 4,
+  lineRack: 5,
+  station: 6,
+  shipping: 7,
+  emptiesArea: 8,
+  parking: 9,
+};
+export const flowRank = (type: string | undefined): number =>
+  type === undefined ? 99 : (FLOW_RANK[type] ?? 50);
+
+export interface FlowOptions {
+  readonly load: FlowLoad;
+  readonly measure: FlowMeasure;
+  /** Fahrzeugart oder alle. */
+  readonly vehicle: string;
+  /** Objektart je Objekt-ID; bestimmt die Reihenfolge der Achse. */
+  readonly typeOf: (id: string) => string | undefined;
+  /** Verdichtung nach Bereichstyp statt je Objekt. */
+  readonly byType: boolean;
+}
 
 export interface FlowMatrix {
-  /** Quellen (Zeilen) und Senken (Spalten), absteigend nach Summe. */
+  /** Quellen (Zeilen) und Senken (Spalten) in derselben Reihenfolge entlang des Materialflusses. */
   readonly rows: readonly string[];
   readonly cols: readonly string[];
   /** Zellwert je `von|nach`; fehlende Zellen sind 0. */
@@ -14,52 +55,81 @@ export interface FlowMatrix {
   readonly rowTotals: ReadonlyMap<string, number>;
   readonly colTotals: ReadonlyMap<string, number>;
   readonly total: number;
-  /** Summen beider Maße unabhängig von der Anzeige (für die mittlere Transportentfernung). */
-  readonly totalLt: number;
-  readonly totalLtm: number;
+  /** Summen der Grundgrößen unabhängig vom angezeigten Maß. */
+  readonly totals: {
+    readonly lt: number;
+    readonly te: number;
+    readonly trips: number;
+    /** TE mit definiertem Fahrweg und deren Transportaufwand (mittlere Entfernung je TE). */
+    readonly teWithPath: number;
+    readonly tem: number;
+    /** Beziehungen ohne freigegebenen Fahrweg (gehen in Mengen, nicht in den Aufwand ein). */
+    readonly withoutPath: number;
+  };
 }
 
 export const cellKey = (from: string, to: string) => `${from}|${to}`;
 
+function value(r: TransportRecord, measure: FlowMeasure): number {
+  const d = Number.isFinite(r.distanceM) ? r.distanceM : 0;
+  switch (measure) {
+    case 'lt':
+      return r.lt;
+    case 'te':
+      return transportUnits(r);
+    case 'trips':
+      return r.trips;
+    case 'ltm':
+      return r.lt * d;
+    case 'tem':
+      return transportUnits(r) * d;
+  }
+}
+
 /**
- * Verdichtet das Transportjournal zur Von-Nach-Matrix. Fahrzeugarten werden addiert; LT·m ist
- * LT × kürzester Fahrweg der Beziehung (A-66). Beziehungen ohne Fahrweg (NaN) zählen in LT, nicht
- * in LT·m.
+ * Verdichtet das Transportjournal zur Von-Nach-Matrix (A-66). Zeilen und Spalten teilen eine
+ * Reihenfolge entlang des Materialflusses (Wareneingang, Lager, Supermarkt, Bereitstellung,
+ * Leergut), damit Rückflüsse unter der Diagonale stehen; leere Zeilen und Spalten entfallen.
  */
-export function flowMatrix(
-  records: readonly TransportRecord[],
-  load: FlowLoad,
-  measure: FlowMeasure,
-): FlowMatrix {
+export function flowMatrix(records: readonly TransportRecord[], o: FlowOptions): FlowMatrix {
   const cells = new Map<string, number>();
   const rowTotals = new Map<string, number>();
   const colTotals = new Map<string, number>();
+  const totals = { lt: 0, te: 0, trips: 0, teWithPath: 0, tem: 0, withoutPath: 0 };
   let total = 0;
-  let totalLt = 0;
-  let totalLtm = 0;
+  const node = (id: string) => (o.byType ? (o.typeOf(id) ?? id) : id);
   for (const r of records) {
-    if (load !== 'all' && r.load !== load) continue;
-    const ltm = Number.isFinite(r.distanceM) ? r.lt * r.distanceM : 0;
-    const v = measure === 'lt' ? r.lt : ltm;
-    totalLt += r.lt;
-    totalLtm += ltm;
-    const k = cellKey(r.from, r.to);
+    if (o.load !== 'all' && r.load !== o.load) continue;
+    if (o.vehicle !== 'all' && r.vehicleKind !== o.vehicle) continue;
+    const te = transportUnits(r);
+    totals.lt += r.lt;
+    totals.te += te;
+    totals.trips += r.trips;
+    if (Number.isFinite(r.distanceM)) {
+      totals.teWithPath += te;
+      totals.tem += te * r.distanceM;
+    } else totals.withoutPath += 1;
+    const v = value(r, o.measure);
+    const from = node(r.from);
+    const to = node(r.to);
+    const k = cellKey(from, to);
     cells.set(k, (cells.get(k) ?? 0) + v);
-    rowTotals.set(r.from, (rowTotals.get(r.from) ?? 0) + v);
-    colTotals.set(r.to, (colTotals.get(r.to) ?? 0) + v);
+    rowTotals.set(from, (rowTotals.get(from) ?? 0) + v);
+    colTotals.set(to, (colTotals.get(to) ?? 0) + v);
     total += v;
   }
-  const order = (m: Map<string, number>) =>
-    [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([id]) => id);
+  const rankOf = (n: string) => flowRank(o.byType ? n : o.typeOf(n));
+  const axis = [...new Set([...rowTotals.keys(), ...colTotals.keys()])].sort(
+    (a, b) => rankOf(a) - rankOf(b) || (a < b ? -1 : a > b ? 1 : 0),
+  );
   return {
-    rows: order(rowTotals),
-    cols: order(colTotals),
+    rows: axis.filter((n) => rowTotals.has(n)),
+    cols: axis.filter((n) => colTotals.has(n)),
     cells,
     rowTotals,
     colTotals,
     total,
-    totalLt,
-    totalLtm,
+    totals,
   };
 }
 
@@ -78,4 +148,14 @@ export function textOn(rgb: number): 'dark' | 'light' {
   const vsBlack = (l + 0.05) / 0.05;
   const vsWhite = 1.05 / (l + 0.05);
   return vsBlack >= vsWhite ? 'dark' : 'light';
+}
+
+/** Kurzbezeichnung wie in der Zeichenfläche: Name bei Station, Supermarkt, Übergabe, Leergut, sonst ID. */
+export function shortLabel(o: { id: string; name: string; type: string }): string {
+  return o.type === 'station' ||
+    o.type === 'supermarket' ||
+    o.type === 'shipping' ||
+    o.type === 'emptiesArea'
+    ? o.name
+    : o.id;
 }

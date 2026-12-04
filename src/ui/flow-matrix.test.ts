@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { TransportRecord } from '../sim/model/factory-model';
-import { cellKey, flowMatrix, relativeLuminance, textOn } from './flow-matrix';
+import {
+  cellKey,
+  flowMatrix,
+  flowRank,
+  relativeLuminance,
+  shortLabel,
+  textOn,
+  transportUnits,
+  type FlowOptions,
+} from './flow-matrix';
 
 const rec = (
   from: string,
@@ -9,42 +18,95 @@ const rec = (
   lt: number,
   distanceM: number,
   vehicleKind = 'tugger',
-): TransportRecord => ({ from, to, load, vehicleKind, lt, trips: 1, distanceM });
+  trips = 1,
+): TransportRecord => ({ from, to, load, vehicleKind, lt, trips, distanceM });
+
+const TYPES: Record<string, string> = {
+  WE: 'dock',
+  LAGER: 'storage',
+  SM: 'supermarket',
+  'LR-1': 'lineRack',
+  'LR-2': 'lineRack',
+  LG: 'emptiesArea',
+};
 
 const journal: TransportRecord[] = [
-  rec('SM', 'LR-1', 'full', 10, 20),
-  rec('SM', 'LR-1', 'full', 2, 20, 'forklift'),
-  rec('SM', 'LR-2', 'full', 4, 50),
-  rec('LR-1', 'SM', 'empty', 8, 20),
-  rec('LAGER', 'SM', 'full', 6, Number.NaN, 'forklift'),
+  rec('SM', 'LR-1', 'full', 10, 20, 'tugger', 5),
+  rec('SM', 'LR-1', 'full', 2, 20, 'forklift', 2),
+  rec('SM', 'LR-2', 'full', 4, 50, 'tugger', 2),
+  rec('LR-1', 'SM', 'empty', 8, 20, 'tugger', 4),
+  // Paletten mit je 24 KLT: 2 Lastspiele, 48 LT
+  rec('WE', 'LAGER', 'full', 48, 30, 'forklift', 2),
+  rec('LAGER', 'SM', 'full', 6, Number.NaN, 'forklift', 3),
 ];
 
+const opts = (o: Partial<FlowOptions> = {}): FlowOptions => ({
+  load: 'all',
+  measure: 'lt',
+  vehicle: 'all',
+  byType: false,
+  typeOf: (id) => TYPES[id],
+  ...o,
+});
+
 describe('Von-Nach-Matrix (US-305)', () => {
-  it('LT: Fahrzeugarten addiert, Zeilen und Spalten nach Summe geordnet, Randsummen stimmen', () => {
-    const m = flowMatrix(journal, 'all', 'lt');
+  it('LT: Fahrzeugarten addiert, Randsummen stimmen', () => {
+    const m = flowMatrix(journal, opts());
     expect(m.cells.get(cellKey('SM', 'LR-1'))).toBe(12);
-    expect(m.rows).toEqual(['SM', 'LR-1', 'LAGER']);
     expect(m.rowTotals.get('SM')).toBe(16);
     expect(m.colTotals.get('SM')).toBe(14);
-    expect(m.total).toBe(30);
-    const sumRows = [...m.rowTotals.values()].reduce((a, b) => a + b, 0);
-    const sumCols = [...m.colTotals.values()].reduce((a, b) => a + b, 0);
-    expect(sumRows).toBe(m.total);
-    expect(sumCols).toBe(m.total);
+    expect(m.total).toBe(78);
+    const sum = (x: ReadonlyMap<string, number>) => [...x.values()].reduce((a, b) => a + b, 0);
+    expect(sum(m.rowTotals)).toBe(m.total);
+    expect(sum(m.colTotals)).toBe(m.total);
   });
 
-  it('LT·m: Menge × Entfernung; Beziehung ohne Fahrweg zählt nicht', () => {
-    const m = flowMatrix(journal, 'all', 'ltm');
-    expect(m.cells.get(cellKey('SM', 'LR-2'))).toBe(200);
-    expect(m.cells.get(cellKey('LAGER', 'SM'))).toBe(0);
-    expect(m.totalLtm).toBe(12 * 20 + 4 * 50 + 8 * 20);
-    expect(m.totalLt).toBe(30);
+  it('gemeinsame Achse entlang des Materialflusses, unabhängig vom Maß', () => {
+    const lt = flowMatrix(journal, opts());
+    expect(lt.rows).toEqual(['WE', 'LAGER', 'SM', 'LR-1']);
+    expect(lt.cols).toEqual(['LAGER', 'SM', 'LR-1', 'LR-2']);
+    const tem = flowMatrix(journal, opts({ measure: 'tem' }));
+    expect(tem.rows).toEqual(lt.rows);
+    expect(tem.cols).toEqual(lt.cols);
+    expect(flowRank('dock')).toBeLessThan(flowRank('emptiesArea'));
   });
 
-  it('Filter Voll- bzw. Leergut', () => {
-    expect(flowMatrix(journal, 'empty', 'lt').total).toBe(8);
-    expect(flowMatrix(journal, 'full', 'lt').total).toBe(22);
-    expect(flowMatrix([], 'all', 'lt').rows).toEqual([]);
+  it('TE: Routenzug je LT, Stapler und FTS je Lastspiel eine Ladeeinheit', () => {
+    expect(transportUnits(rec('WE', 'LAGER', 'full', 48, 30, 'forklift', 2))).toBe(2);
+    expect(transportUnits(rec('SM', 'LR-1', 'full', 10, 20, 'tugger', 5))).toBe(10);
+    const m = flowMatrix(journal, opts({ measure: 'te' }));
+    expect(m.cells.get(cellKey('WE', 'LAGER'))).toBe(2);
+    expect(m.cells.get(cellKey('SM', 'LR-1'))).toBe(12);
+  });
+
+  it('Fahrten und Transportaufwand; Beziehung ohne Fahrweg zählt nur in Mengen', () => {
+    expect(flowMatrix(journal, opts({ measure: 'trips' })).total).toBe(18);
+    const ltm = flowMatrix(journal, opts({ measure: 'ltm' }));
+    expect(ltm.cells.get(cellKey('SM', 'LR-2'))).toBe(200);
+    expect(ltm.cells.get(cellKey('WE', 'LAGER'))).toBe(48 * 30);
+    const tem = flowMatrix(journal, opts({ measure: 'tem' }));
+    expect(tem.cells.get(cellKey('WE', 'LAGER'))).toBe(2 * 30);
+    expect(tem.cells.get(cellKey('LAGER', 'SM'))).toBe(0);
+    // mittlere Entfernung nur über TE mit Fahrweg (UI-Review B-N4)
+    expect(tem.totals.withoutPath).toBe(1);
+    expect(tem.totals.te).toBe(10 + 2 + 4 + 8 + 2 + 3);
+    expect(tem.totals.teWithPath).toBe(tem.totals.te - 3);
+    expect(tem.totals.tem).toBe(10 * 20 + 2 * 20 + 4 * 50 + 8 * 20 + 2 * 30);
+  });
+
+  it('Filter Ladung und Fördermittel, Verdichtung nach Bereichstyp', () => {
+    expect(flowMatrix(journal, opts({ load: 'empty' })).total).toBe(8);
+    expect(flowMatrix(journal, opts({ load: 'full' })).total).toBe(70);
+    expect(flowMatrix(journal, opts({ vehicle: 'forklift' })).total).toBe(56);
+    expect(flowMatrix([], opts()).rows).toEqual([]);
+    const t = flowMatrix(journal, opts({ byType: true }));
+    expect(t.cells.get(cellKey('supermarket', 'lineRack'))).toBe(16);
+    expect(t.rows).toEqual(['dock', 'storage', 'supermarket', 'lineRack']);
+  });
+
+  it('Kurzbezeichner wie in der Zeichenfläche', () => {
+    expect(shortLabel({ id: 'LR-050', name: 'Linienregal 50', type: 'lineRack' })).toBe('LR-050');
+    expect(shortLabel({ id: 'SM-1', name: 'Supermarkt', type: 'supermarket' })).toBe('Supermarkt');
   });
 
   it('Schriftfarbe nach höherem Kontrast (WCAG 2.1)', () => {

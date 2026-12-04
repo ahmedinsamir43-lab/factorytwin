@@ -89,9 +89,10 @@ export function TrafficPanel() {
       ? t(waitInSeconds ? 'traffic.unit.waitS' : 'traffic.unit.wait')
       : t('traffic.unit.passes');
   const digits = breakDigits(shownBreaks[0] ?? 0);
+  // unter 10 s eine Nachkommastelle, damit die Rangliste zur Legende passt (UI-Review A-M2)
   const waitText = (minPerH: number) =>
     minPerH < 1
-      ? `${num(minPerH * 60, 0)} ${t('traffic.unit.waitS')}`
+      ? `${num(minPerH * 60, minPerH * 60 < 10 ? 1 : 0)} ${t('traffic.unit.waitS')}`
       : `${num(minPerH, 1)} ${t('traffic.unit.wait')}`;
   const top = overlay === 'off' ? [] : topSegments(segments, overlay, TOP_N);
   const empty = overlay !== 'off' && top.length === 0;
@@ -167,91 +168,102 @@ export function TrafficPanel() {
         </div>
       </fieldset>
 
-      {overlay !== 'off' && !collapsed && (
-        <div id="traffic-body">
-          {empty ? (
-            <p className="muted small">
-              {overlay === 'wait' ? t('traffic.noWait') : t('traffic.noPasses')}
-            </p>
-          ) : overlay === 'spaghetti' ? (
-            <ul
-              className="traffic-legend"
-              aria-label={t('traffic.legendOf', { what: t('traffic.unit.passes') })}
-            >
-              {kindsPresent.map((k) => (
-                <li key={k}>
-                  <span
-                    className="traffic-swatch"
-                    style={{
-                      background: hex(theme.spaghetti[k]),
-                      height: `${Math.round(spaghettiWidth(maxKind, maxKind) * LEGEND_PX_PER_M)}px`,
-                    }}
-                    aria-hidden="true"
-                  />
-                  {t(`vehicle.${k}`)}
-                </li>
-              ))}
-              {refs.map((v) => (
-                <li key={v} className="muted">
-                  <span
-                    className="traffic-swatch neutral"
-                    style={{
-                      height: `${Math.max(2, Math.round(spaghettiWidth(v, maxKind) * LEGEND_PX_PER_M))}px`,
-                    }}
-                    aria-hidden="true"
-                  />
-                  {num(v, v >= 10 ? 0 : 1)} {t('traffic.unit.passes')}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ul className="traffic-legend" aria-label={t('traffic.legendOf', { what: unit })}>
-              {shownBreaks.map((b, i) => {
-                const lo = i === 0 ? 0 : (shownBreaks[i - 1] ?? 0);
-                const ci = heatColorIndex(i, shownBreaks.length);
-                return (
-                  <li key={b}>
+      {/* Container immer vorhanden, damit aria-controls auf ein Element zeigt (UI-Review A-N1) */}
+      <div id="traffic-body" hidden={overlay === 'off' || collapsed}>
+        {overlay !== 'off' && !collapsed && (
+          <>
+            {empty ? (
+              <p className="muted small">
+                {overlay === 'wait' ? t('traffic.noWait') : t('traffic.noPasses')}
+              </p>
+            ) : overlay === 'spaghetti' ? (
+              <ul
+                className="traffic-legend"
+                aria-label={t('traffic.legendOf', { what: t('traffic.unit.passes') })}
+              >
+                {kindsPresent.map((k) => (
+                  <li key={k}>
                     <span
                       className="traffic-swatch"
                       style={{
-                        background: hex(theme.heat[ci] ?? 0),
-                        height: `${Math.round(heatWidth(ci) * LEGEND_PX_PER_M)}px`,
+                        background: hex(theme.spaghetti[k]),
+                        height: `${Math.round(spaghettiWidth(maxKind, maxKind) * LEGEND_PX_PER_M)}px`,
                       }}
                       aria-hidden="true"
                     />
-                    {i === 0
-                      ? t('traffic.range.first', { hi: num(b, digits) })
-                      : t('traffic.range', {
-                          lo: num(lo, digits),
-                          hi: num(b, digits),
-                        })}
-                  </li>
-                );
-              })}
-              <li className="muted">{unit}</li>
-              <li className="muted">
-                {overlay === 'wait' ? t('traffic.noLine.wait') : t('traffic.noLine.passes')}
-              </li>
-            </ul>
-          )}
-          {!empty && (
-            <details className="traffic-top">
-              <summary className="small">{t(`traffic.top.${overlay}`, { n: top.length })}</summary>
-              <ol className="small">
-                {top.map((s) => (
-                  <li key={s.key}>
-                    {label(s)}: {detail(s)}
+                    {t(`vehicle.${k}`)}
                   </li>
                 ))}
-              </ol>
+                {refs.map((v) => (
+                  <li key={v} className="muted">
+                    <span
+                      className="traffic-swatch neutral"
+                      style={{
+                        height: `${Math.max(2, Math.round(spaghettiWidth(v, maxKind) * LEGEND_PX_PER_M))}px`,
+                      }}
+                      aria-hidden="true"
+                    />
+                    {num(v, v >= 10 ? 0 : 1)} {t('traffic.unit.passes')}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="traffic-legend" aria-label={t('traffic.legendOf', { what: unit })}>
+                {shownBreaks.map((b, i) => {
+                  const lo = i === 0 ? 0 : (shownBreaks[i - 1] ?? 0);
+                  const ci = heatColorIndex(i, shownBreaks.length);
+                  return (
+                    <li key={b}>
+                      <span
+                        className="traffic-swatch"
+                        style={{
+                          background: hex(theme.heat[ci] ?? 0),
+                          height: `${Math.round(heatWidth(ci) * LEGEND_PX_PER_M)}px`,
+                        }}
+                        aria-hidden="true"
+                      />
+                      {i === 0
+                        ? t('traffic.range.first', { hi: num(b, digits) })
+                        : t('traffic.range', {
+                            lo: num(lo, digits),
+                            hi: num(b, digits),
+                          })}
+                    </li>
+                  );
+                })}
+                <li className="muted">{unit}</li>
+                <li className="muted">
+                  {overlay === 'wait' ? t('traffic.noLine.wait') : t('traffic.noLine.passes')}
+                </li>
+                {/* Kleinstwerte nicht als Engpass lesen lassen (UI-Review A-M1) */}
+                {waitInSeconds && (
+                  <li className="muted">
+                    {t('traffic.lowWait', { max: num(max * 60, max * 60 < 10 ? 1 : 0) })}
+                  </li>
+                )}
+              </ul>
+            )}
+            {!empty && (
+              <details className="traffic-top">
+                <summary className="small">
+                  {t(`traffic.top.${overlay}`, { n: top.length })}
+                </summary>
+                <ol className="small">
+                  {top.map((s) => (
+                    <li key={s.key}>
+                      {label(s)}: {detail(s)}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+            <details className="traffic-note">
+              <summary className="small">{t('traffic.noteTitle')}</summary>
+              <p className="muted small">{t('traffic.note', { h: num(hours, 1) })}</p>
             </details>
-          )}
-          <details className="traffic-note">
-            <summary className="small">{t('traffic.noteTitle')}</summary>
-            <p className="muted small">{t('traffic.note', { h: num(hours, 1) })}</p>
-          </details>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

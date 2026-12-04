@@ -167,6 +167,8 @@ body {
 .app {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* Spalte nicht auf die Mindestbreite des Inhalts wachsen lassen (UI-Review A-M3) */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'header' 'toolbar' 'workspace' 'footer';
   height: 100%;
 }
@@ -414,13 +416,16 @@ button.link {
 
 .speed {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   margin-left: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .speed input {
-  width: 160px;
+  width: min(160px, 40vw);
 }
 
 .clock {
@@ -1208,9 +1213,74 @@ button.primary[aria-disabled='true'] {
 }
 
 .flow-table thead th {
-  white-space: normal;
-  min-width: 4.5rem;
+  white-space: nowrap;
+  min-width: 3rem;
   vertical-align: bottom;
+}
+
+/* Kopfspalte und Kopfzeile bleiben beim Scrollen sichtbar (UI-Review B-H1) */
+.flow-wrap {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+.flow-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.flow-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.flow-table th[scope='row'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  max-width: 9rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.flow-table td {
+  padding-left: 0.45rem;
+  padding-right: 0.45rem;
+}
+
+.flow-table thead th:first-child {
+  left: 0;
+  z-index: 2;
+}
+
+.flow-table tfoot th,
+.flow-table tfoot td {
+  border-top: 2px solid var(--border);
+}
+
+.flow-table .flow-sum-col {
+  border-left: 2px solid var(--border);
+}
+
+.flow-table caption {
+  text-align: left;
+  caption-side: top;
+  padding-bottom: 0.3rem;
+}
+
+.flow-legend {
+  font-size: 0.8rem;
+}
+
+.flow-swatch {
+  display: inline-block;
+  width: 1.25rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  outline: 1px solid var(--text);
 }
 
 .flow-cell.flow-dark {

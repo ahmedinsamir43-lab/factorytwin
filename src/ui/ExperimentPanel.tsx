@@ -386,6 +386,13 @@ export default function ExperimentPanel() {
               </tbody>
             </table>
           </div>
+          <p className="muted small">{t('exp.rel.note', { p: relTarget })}</p>
+          {(anyClipped || rows.some((d) => d.rare)) && (
+            <p className="muted small">{t('exp.rare.note')}</p>
+          )}
+          {missing.length > 0 && (
+            <p className="muted small">{t('exp.notShown', { keys: missing.join(', ') })}</p>
+          )}
           <CsvExport
             scenario={cfg.scenario}
             {...(stale ? { note: t('csv.stale') } : {})}
@@ -419,13 +426,6 @@ export default function ExperimentPanel() {
               },
             ]}
           />
-          <p className="muted small">{t('exp.rel.note', { p: relTarget })}</p>
-          {(anyClipped || rows.some((d) => d.rare)) && (
-            <p className="muted small">{t('exp.rare.note')}</p>
-          )}
-          {missing.length > 0 && (
-            <p className="muted small">{t('exp.notShown', { keys: missing.join(', ') })}</p>
-          )}
         </div>
       )}
     </article>

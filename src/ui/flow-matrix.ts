@@ -22,6 +22,9 @@ export const transportUnits = (r: TransportRecord): number =>
 /** Rang einer Objektart entlang des Materialflusses für die gemeinsame Achse. */
 const FLOW_RANK: Readonly<Record<string, number>> = {
   dock: 0,
+  // Leergutplatz vor dem Lager: Leergut fließt von der Linie zum Leergutplatz und weiter zum Dock,
+  // beide Ströme liegen damit unter der Diagonale (UI-Nachprüfung H2)
+  emptiesArea: 0.5,
   storage: 1,
   supermarket: 2,
   buffer: 3,
@@ -29,9 +32,10 @@ const FLOW_RANK: Readonly<Record<string, number>> = {
   lineRack: 5,
   station: 6,
   shipping: 7,
-  emptiesArea: 8,
   parking: 9,
 };
+/** Bekannte Objektart (für die Beschriftung nach Bereichstyp). */
+export const isKnownType = (type: string): boolean => Object.hasOwn(FLOW_RANK, type);
 export const flowRank = (type: string | undefined): number =>
   type === undefined ? 99 : (FLOW_RANK[type] ?? 50);
 
@@ -97,6 +101,8 @@ export function flowMatrix(records: readonly TransportRecord[], o: FlowOptions):
   const colTotals = new Map<string, number>();
   const totals = { lt: 0, te: 0, trips: 0, teWithPath: 0, tem: 0, withoutPath: 0 };
   let total = 0;
+  // Beziehungen (Objektpaare) ohne Fahrweg, unabhängig von Ladung und Fördermittel (UI-Nachprüfung N7)
+  const noPath = new Set<string>();
   const node = (id: string) => (o.byType ? (o.typeOf(id) ?? id) : id);
   for (const r of records) {
     if (o.load !== 'all' && r.load !== o.load) continue;
@@ -108,7 +114,7 @@ export function flowMatrix(records: readonly TransportRecord[], o: FlowOptions):
     if (Number.isFinite(r.distanceM)) {
       totals.teWithPath += te;
       totals.tem += te * r.distanceM;
-    } else totals.withoutPath += 1;
+    } else noPath.add(cellKey(r.from, r.to));
     const v = value(r, o.measure);
     const from = node(r.from);
     const to = node(r.to);
@@ -118,6 +124,7 @@ export function flowMatrix(records: readonly TransportRecord[], o: FlowOptions):
     colTotals.set(to, (colTotals.get(to) ?? 0) + v);
     total += v;
   }
+  totals.withoutPath = noPath.size;
   const rankOf = (n: string) => flowRank(o.byType ? n : o.typeOf(n));
   const axis = [...new Set([...rowTotals.keys(), ...colTotals.keys()])].sort(
     (a, b) => rankOf(a) - rankOf(b) || (a < b ? -1 : a > b ? 1 : 0),

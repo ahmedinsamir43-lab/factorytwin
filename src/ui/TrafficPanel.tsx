@@ -90,10 +90,13 @@ export function TrafficPanel() {
       : t('traffic.unit.passes');
   const digits = breakDigits(shownBreaks[0] ?? 0);
   // unter 10 s eine Nachkommastelle, damit die Rangliste zur Legende passt (UI-Review A-M2)
+  // Werte, die auf 0,0 s runden, als „< 0,1 s“, da die Legende „ohne Strich“ für 0 nutzt (N2)
   const waitText = (minPerH: number) =>
-    minPerH < 1
-      ? `${num(minPerH * 60, minPerH * 60 < 10 ? 1 : 0)} ${t('traffic.unit.waitS')}`
-      : `${num(minPerH, 1)} ${t('traffic.unit.wait')}`;
+    minPerH * 60 < 0.05
+      ? `< ${num(0.1, 1)} ${t('traffic.unit.waitS')}`
+      : minPerH < 1
+        ? `${num(minPerH * 60, minPerH * 60 < 10 ? 1 : 0)} ${t('traffic.unit.waitS')}`
+        : `${num(minPerH, 1)} ${t('traffic.unit.wait')}`;
   const top = overlay === 'off' ? [] : topSegments(segments, overlay, TOP_N);
   const empty = overlay !== 'off' && top.length === 0;
   const kindsPresent = VEHICLE_KINDS.filter((k) => segments.some((s) => s.byKind[k] > 0));

@@ -4,6 +4,7 @@ import {
   cellKey,
   flowMatrix,
   flowRank,
+  isKnownType,
   relativeLuminance,
   shortLabel,
   textOn,
@@ -102,6 +103,43 @@ describe('Von-Nach-Matrix (US-305)', () => {
     const t = flowMatrix(journal, opts({ byType: true }));
     expect(t.cells.get(cellKey('supermarket', 'lineRack'))).toBe(16);
     expect(t.rows).toEqual(['dock', 'storage', 'supermarket', 'lineRack']);
+  });
+
+  it('Leergutströme liegen unter der Diagonale (UI-Nachprüfung H2)', () => {
+    // Leergutströme des Demo-Szenarios: Linie → Supermarkt, Bereitstellung → Leergutplatz, Leergutplatz → Dock
+    const types: Record<string, string | undefined> = { ...TYPES, BS: 'stagingArea' };
+    const empties = [
+      rec('LR-1', 'SM', 'empty', 8, 20),
+      rec('BS', 'LG', 'empty', 5, 40, 'forklift'),
+      rec('LG', 'WE', 'empty', 5, 60, 'forklift'),
+      rec('BS', 'WE', 'empty', 1, 70, 'forklift'),
+    ];
+    for (const byType of [false, true]) {
+      const m = flowMatrix([...journal, ...empties], {
+        ...opts({ byType }),
+        typeOf: (id) => types[id],
+      });
+      const axis = [...new Set([...m.rows, ...m.cols])].sort(
+        (x, y) => flowRank(byType ? x : types[x]) - flowRank(byType ? y : types[y]),
+      );
+      const node = (id: string) => (byType ? (types[id] ?? id) : id);
+      for (const r of empties)
+        expect(axis.indexOf(node(r.from))).toBeGreaterThan(axis.indexOf(node(r.to)));
+    }
+    expect(isKnownType('emptiesArea')).toBe(true);
+    expect(isKnownType('OBJ-unbekannt')).toBe(false);
+  });
+
+  it('Beziehungen ohne Fahrweg werden je Objektpaar gezählt (N7)', () => {
+    const m = flowMatrix(
+      [
+        rec('LAGER', 'SM', 'full', 6, Number.NaN, 'forklift', 3),
+        rec('LAGER', 'SM', 'empty', 2, Number.NaN, 'forklift', 1),
+        rec('LAGER', 'SM', 'full', 1, Number.NaN, 'agv', 1),
+      ],
+      opts(),
+    );
+    expect(m.totals.withoutPath).toBe(1);
   });
 
   it('Kurzbezeichner wie in der Zeichenfläche', () => {

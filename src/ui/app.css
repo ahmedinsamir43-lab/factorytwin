@@ -829,6 +829,8 @@ h3.small {
   position: absolute;
   inset: 0;
   z-index: 25;
+  /* Bezugsgröße für die Höhe der Von-Nach-Matrix (UI-Nachprüfung H1) */
+  container-type: size;
   overflow: auto;
   background: var(--bg);
   padding: 0.75rem 1rem 1.5rem;
@@ -851,7 +853,7 @@ h3.small {
 .dash-head {
   position: sticky;
   top: -0.75rem;
-  z-index: 2;
+  z-index: 3;
   margin: -0.75rem -1rem 0;
   padding: 0.75rem 13rem 0.5rem 1rem;
   background: var(--bg);
@@ -1230,6 +1232,10 @@ button.primary[aria-disabled='true'] {
 .flow-wrap {
   overflow: auto;
   max-height: 70vh;
+  /* Höhe am sichtbaren Teil der Auswertung unterhalb des festen Kopfes ausrichten */
+  max-height: max(12rem, calc(100cqh - 6rem));
+  /* eigene Stapelebene: feste Kopfzellen liegen nie über dem Kopf der Auswertung */
+  isolation: isolate;
 }
 
 .flow-wrap:focus-visible {
@@ -1249,9 +1255,11 @@ button.primary[aria-disabled='true'] {
   left: 0;
   z-index: 1;
   background: var(--surface);
-  max-width: 9rem;
+  min-width: 7rem;
+  max-width: 10rem;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .flow-table td {
@@ -1289,6 +1297,11 @@ button.primary[aria-disabled='true'] {
   height: 0.9rem;
   border-radius: 2px;
   outline: 1px solid var(--text);
+}
+
+.flow-swatch-empty {
+  line-height: 0.9rem;
+  text-align: center;
 }
 
 .flow-cell.flow-dark {

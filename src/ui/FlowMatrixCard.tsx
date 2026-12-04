@@ -15,6 +15,7 @@ import {
   cellKey,
   flowMatrix,
   isDistanceMeasure,
+  isKnownType,
   shortLabel,
   textOn,
   type FlowLoad,
@@ -77,8 +78,11 @@ export function FlowMatrixCard() {
 
   /** Kurzbezeichner wie in der Zeichenfläche, voller Name für Bildschirmleser und Tooltip. */
   const head = (id: string) => {
-    if (byType)
-      return { short: t(`type.${id}` as MessageKey), full: t(`type.${id}` as MessageKey) };
+    if (byType) {
+      // Unbekannter Typ (Objekt ohne Layouteintrag): Kennung statt rohem Textschlüssel (N8)
+      const name = isKnownType(id) ? t(`type.${id}` as MessageKey) : id;
+      return { short: name, full: name };
+    }
     const o = objects.get(id);
     if (!o) return { short: id, full: id };
     return {
@@ -184,13 +188,21 @@ export function FlowMatrixCard() {
                 </li>
               );
             })}
+            <li>
+              <span className="flow-swatch flow-swatch-empty" aria-hidden="true">
+                ·
+              </span>
+              {t('flow.legend.zero')}
+            </li>
             <li className="muted">{unit}</li>
           </ul>
+          {/* Beschriftung außerhalb des Scrollbereichs, damit sie nicht mitrollt (UI-Nachprüfung M1) */}
+          <p id="flow-caption" className="muted small">
+            {t('flow.caption', { unit, h: num(hours, 1) })}
+          </p>
           <div className="flow-wrap" role="region" aria-labelledby="flow-caption" tabIndex={0}>
-            <table className="dash-table flow-table">
-              <caption id="flow-caption" className="muted small">
-                {t('flow.caption', { unit, h: num(hours, 1) })}
-              </caption>
+            <table className="dash-table flow-table" aria-describedby="flow-caption">
+              <caption className="sr-only">{t('flow.caption.sr')}</caption>
               <thead>
                 <tr>
                   <th scope="col">

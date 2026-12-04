@@ -340,9 +340,14 @@ export const de = {
   'csv.runs': 'Werte je Replikation (CSV)',
   'csv.done': '{file} erstellt ({n} Datenzeilen).',
   'csv.error': 'Export fehlgeschlagen: {message}',
+  'csv.insecure':
+    'Export nicht möglich: Die Prüfsummen (SHA-256) erfordern eine sichere Verbindung (HTTPS oder localhost).',
+  'csv.label.stopMissingPartMin': 'Bandstillstand durch Fehlteile',
+  'csv.label.stopFailureMin': 'Bandstillstand durch Störung',
+  'csv.label.stopOverrunMin': 'Bandstillstand durch Taktüberschreitung',
   'csv.afterRun': 'CSV-Export nach Laufende verfügbar.',
   'csv.stale':
-    'Das Szenario wurde seit dem Versuch geändert. Der Export bezieht sich auf das Szenario beim Versuchsstart.',
+    '⚠ Szenario oder Versuchseinstellungen wurden seit dem Versuch geändert. Der Export bezieht sich auf den Stand beim Versuchsstart.',
   'csv.note':
     'Kommentarzeilen (#) enthalten Modell- und Szenario-Hash (SHA-256), Startwert (Seed), Replikationen und Auswertungszeitraum. Anteile in %, übrige Werte in der angegebenen Einheit auf 12 signifikante Stellen; Replikation 1 entspricht dem Einzellauf.',
   'csv.unit.pct': '%',
@@ -376,7 +381,8 @@ export const de = {
   'exp.settingsNote':
     'Die Einstellungen gelten auch für den Einzellauf; rückgängig machen in der Layout-Ansicht.',
   'exp.lockedCmp': 'Gesperrt, solange der Variantenvergleich läuft.',
-  'exp.locked': 'Während eines Einzellaufs gesperrt; „Zurücksetzen“ hebt die Sperre auf.',
+  'exp.locked':
+    'Gesperrt, solange ein Einzellauf geladen ist. „Zurücksetzen“ verwirft dessen Ergebnis (Auswertung, Export) und gibt den Versuch frei.',
   'exp.runLength': 'Auswertungszeitraum je Replikation: {h} h',
   'exp.invalid': 'Ungültiger Wert; zulässig: {range}.',
   'exp.start': 'Versuch starten',
@@ -453,28 +459,30 @@ export const de = {
   'flow.group.type': 'nach Bereichstyp',
   'flow.measure.lt': 'Ladungsträger (LT)',
   'flow.measure.te': 'Transporteinheiten (TE)',
-  'flow.measure.trips': 'Fahrten',
+  'flow.measure.trips': 'Lastspiele bzw. Halte',
   'flow.measure.ltm': 'Transportaufwand (LT·m)',
   'flow.measure.tem': 'Transportaufwand (TE·m)',
   'flow.unit.lt': 'LT',
   'flow.unit.te': 'TE',
-  'flow.unit.trips': 'Fahrten',
+  'flow.unit.trips': 'Lastspiele/Halte',
   'flow.unit.ltm': 'LT·m',
   'flow.unit.tem': 'TE·m',
   'flow.unit.k': 'Tsd. {unit}',
   'flow.none': 'Im Auswertungszeitraum wurden keine Ladungsträger transportiert.',
   'flow.summary':
-    'Im Auswertungszeitraum ({h} h) bewegt: {lt} LT in {te} TE bei {trips} Fahrten; Transportaufwand {tem} Tsd. TE·m, mittlere Transportentfernung {d} m je TE.',
+    'Im Auswertungszeitraum ({h} h) bewegt: {lt} LT in {te} TE bei {trips} Lastspielen bzw. Halten; Transportaufwand {tem} Tsd. TE·m, mittlere Transportentfernung {d} m je TE.',
   'flow.withoutPath':
     '{n} Beziehungen ohne freigegebenen Fahrweg gehen nicht in den Transportaufwand ein.',
   'flow.caption':
-    'Zeilen: Quelle, Spalten: Senke, gleiche Reihenfolge entlang des Materialflusses (Rückflüsse unter der Diagonale); Werte in {unit} je {h} h Auswertungszeitraum eines Laufs',
+    'Zeilen: Quelle, Spalten: Senke, gleiche Reihenfolge entlang des Materialflusses (Leergut- und Rückflüsse unter der Diagonale); Werte in {unit} je {h} h Auswertungszeitraum eines Laufs',
   'flow.corner': 'von ↓ · nach →',
   'flow.corner.sr': 'Quelle, Senke',
   'flow.sum': 'Summe',
   'flow.legend': 'Schattierung in {unit}',
+  'flow.legend.zero': '0 (kein Transport)',
+  'flow.caption.sr': 'Von-Nach-Matrix',
   'flow.note':
-    'Gebucht wird bei Abgabe am Ziel (Vollgut, Leergut von Stapler und FTS) bzw. bei Aufnahme (Leergut des Routenzugs). TE: Der Routenzug handhabt jeden LT einzeln; Stapler und FTS bewegen je Lastspiel eine Ladeeinheit (z. B. Palette mit mehreren KLT). Fahrten: Lastspiele von Stapler und FTS, Halte des Routenzugs je Beziehung. Transportaufwand = Menge × kürzester freigegebener Fahrweg zwischen den Andienpunkten; tatsächlich gefahrene Umwege (Routenzugkreis, Ausweichen) zeigt die Fahrstrecke. Leerfahrten sind nicht enthalten.',
+    'Gebucht wird bei Abgabe am Ziel (Vollgut, Leergut von Stapler und FTS) bzw. bei Aufnahme (Leergut des Routenzugs). TE: Der Routenzug handhabt jeden LT einzeln; Stapler und FTS bewegen je Lastspiel eine Ladeeinheit (z. B. Palette mit mehreren KLT). Lastspiele bzw. Halte: Lastspiele von Stapler und FTS, Halte des Routenzugs je Beziehung (nicht Routenzugumläufe). Transportaufwand = Menge × kürzester freigegebener Fahrweg zwischen den Andienpunkten; tatsächlich gefahrene Umwege (Routenzugkreis, Ausweichen) zeigt die Fahrstrecke. Leerfahrten sind nicht enthalten.',
   'cmp.title': 'Variantenvergleich',
   'cmp.actions': 'Aktionen Variantenvergleich',
   'cmp.blocked': 'Vergleich gesperrt: {parts}. Die Regelprüfung in der Layoutansicht nennt sie.',

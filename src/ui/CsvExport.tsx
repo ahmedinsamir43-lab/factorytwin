@@ -31,6 +31,13 @@ const DELIMITER_KEY: Record<CsvDelimiter, MessageKey> = {
   ',': 'csv.delimiter.comma',
   '\t': 'csv.delimiter.tab',
 };
+/** „davon“-Kennzahlen erhalten im Export eine eigenständige Bezeichnung (UI-Nachprüfung N6). */
+const CSV_LABEL: Readonly<Partial<Record<string, MessageKey>>> = {
+  stopMissingPartMin: 'csv.label.stopMissingPartMin',
+  stopFailureMin: 'csv.label.stopFailureMin',
+  stopOverrunMin: 'csv.label.stopOverrunMin',
+};
+
 const DECIMAL_KEY: Record<CsvDecimal, MessageKey> = {
   ',': 'csv.decimal.comma',
   '.': 'csv.decimal.point',
@@ -75,7 +82,8 @@ export function CsvExport({
         modelHash: await modelHash(scenario),
         scenarioHash: await scenarioHash(scenario),
         exportedAt: new Date().toISOString(),
-        label: (c: KpiColumn) => (c.def ? t(`kpi.${c.key}` as MessageKey) : ''),
+        label: (c: KpiColumn) =>
+          c.def ? t(CSV_LABEL[c.key] ?? (`kpi.${c.key}` as MessageKey)) : '',
         unit: (c: KpiColumn) => t(`csv.unit.${c.unit}`),
       };
       const doc = a.build(ctx);
@@ -83,9 +91,13 @@ export function CsvExport({
       downloadText(file, toCsv(doc, format), 'text/csv;charset=utf-8');
       setStatus({ ok: true, text: t('csv.done', { file, n: doc.rows.length }) });
     } catch (e) {
+      // crypto.subtle (SHA-256) gibt es nur in sicherer Umgebung (HTTPS, localhost; M6)
+      const insecure = !(globalThis.crypto as Crypto | undefined)?.subtle;
       setStatus({
         ok: false,
-        text: t('csv.error', { message: e instanceof Error ? e.message : String(e) }),
+        text: insecure
+          ? t('csv.insecure')
+          : t('csv.error', { message: e instanceof Error ? e.message : String(e) }),
       });
     } finally {
       setBusy(false);

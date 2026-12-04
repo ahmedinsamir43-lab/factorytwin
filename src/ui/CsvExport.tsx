@@ -5,21 +5,24 @@ import {
   CSV_DECIMALS,
   CSV_DELIMITERS,
   defaultCsvFormat,
+  resolveCsvFormat,
   toCsv,
   type CsvDecimal,
   type CsvDelimiter,
   type CsvDocument,
+  type CsvFormat,
 } from '../io/csv';
-import { scenarioHash } from '../io/scenario-hash';
+import { modelHash, scenarioHash } from '../io/scenario-hash';
 import { useUiStore } from '../store/ui-store';
 import { downloadText } from './download';
-import { additionalUnit, type ExportContext, type KpiColumn } from './kpi-csv';
+import type { ExportContext, KpiColumn } from './kpi-csv';
 import { useT } from './useT';
 
 export interface CsvAction {
   readonly id: string;
   readonly label: string;
-  readonly fileName: string;
+  /** Dateiname; erhält den Kontext, damit der Modell-Hash darin stehen kann. */
+  readonly fileName: (ctx: ExportContext) => string;
   readonly build: (ctx: ExportContext) => CsvDocument;
 }
 
@@ -35,29 +38,30 @@ const DECIMAL_KEY: Record<CsvDecimal, MessageKey> = {
 
 /**
  * Export der Kennzahlen als CSV (US-306) mit wählbarem Trennzeichen und Dezimalzeichen; die Datei
- * trägt Szenario-Hash, Seed und Replikationsanzahl als Metadaten (A-67).
+ * trägt Modell- und Szenario-Hash, Startwert und Replikationsanzahl als Metadaten (A-67).
  */
 export function CsvExport({
   scenario,
   actions,
+  note,
 }: {
   scenario: Scenario;
   actions: readonly CsvAction[];
+  /** Zusätzlicher Hinweis, z. B. bei veraltetem Ergebnis. */
+  note?: string;
 }) {
   const t = useT();
   const locale = useUiStore((s) => s.locale);
   const format = useUiStore((s) => s.csvFormat) ?? defaultCsvFormat(locale);
   const [status, setStatus] = useState<{ ok: boolean; text: string }>();
   const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
   const id = useId();
 
-  const ctxBase = {
-    label: (c: KpiColumn) => (c.def ? t(`kpi.${c.key}` as MessageKey) : ''),
-    unit: (c: KpiColumn) => {
-      if (!c.def) return additionalUnit(c.key);
-      if (c.def.unit === '' || c.def.unit === '%') return c.def.unit;
-      return t(c.def.unit);
-    },
+  const setFormat = (next: CsvFormat, changed: 'delimiter' | 'decimal') => {
+    const r = resolveCsvFormat(next, changed);
+    useUiStore.getState().setCsvFormat(r.format);
+    setStatus(r.adjusted ? { ok: true, text: t('csv.adjusted') } : undefined);
   };
 
   const run = async (a: CsvAction) => {
@@ -65,14 +69,19 @@ export function CsvExport({
     setBusy(true);
     setStatus(undefined);
     try {
-      const doc = a.build({
-        ...ctxBase,
+      const ctx: ExportContext = {
         scenario,
+        all,
+        modelHash: await modelHash(scenario),
         scenarioHash: await scenarioHash(scenario),
         exportedAt: new Date().toISOString(),
-      });
-      downloadText(a.fileName, toCsv(doc, format), 'text/csv;charset=utf-8');
-      setStatus({ ok: true, text: t('csv.done', { file: a.fileName, n: doc.rows.length }) });
+        label: (c: KpiColumn) => (c.def ? t(`kpi.${c.key}` as MessageKey) : ''),
+        unit: (c: KpiColumn) => t(`csv.unit.${c.unit}`),
+      };
+      const doc = a.build(ctx);
+      const file = a.fileName(ctx);
+      downloadText(file, toCsv(doc, format), 'text/csv;charset=utf-8');
+      setStatus({ ok: true, text: t('csv.done', { file, n: doc.rows.length }) });
     } catch (e) {
       setStatus({
         ok: false,
@@ -85,16 +94,18 @@ export function CsvExport({
 
   return (
     <details className="csv-export">
-      <summary className="small">{t('csv.title')}</summary>
+      <summary>
+        <span aria-hidden="true">⤓ </span>
+        {t('csv.title')}
+      </summary>
+      {note && <p className="warn-note small">{note}</p>}
       <div className="csv-fields">
         <label htmlFor={`${id}-delim`}>{t('csv.delimiter')}</label>
         <select
           id={`${id}-delim`}
           value={format.delimiter}
           onChange={(e) => {
-            useUiStore
-              .getState()
-              .setCsvFormat({ ...format, delimiter: e.target.value as CsvDelimiter });
+            setFormat({ ...format, delimiter: e.target.value as CsvDelimiter }, 'delimiter');
           }}
         >
           {CSV_DELIMITERS.map((d) => (
@@ -108,9 +119,7 @@ export function CsvExport({
           id={`${id}-dec`}
           value={format.decimal}
           onChange={(e) => {
-            useUiStore
-              .getState()
-              .setCsvFormat({ ...format, decimal: e.target.value as CsvDecimal });
+            setFormat({ ...format, decimal: e.target.value as CsvDecimal }, 'decimal');
           }}
         >
           {CSV_DECIMALS.map((d) => (
@@ -120,7 +129,17 @@ export function CsvExport({
           ))}
         </select>
       </div>
-      {format.delimiter === format.decimal && <p className="muted small">{t('csv.sameChar')}</p>}
+      <label className="csv-check">
+        <input
+          type="checkbox"
+          checked={all}
+          onChange={(e) => {
+            setAll(e.target.checked);
+            setStatus(undefined);
+          }}
+        />
+        {t('csv.all')}
+      </label>
       <div className="csv-actions">
         {actions.map((a) => (
           <button

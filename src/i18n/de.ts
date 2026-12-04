@@ -56,6 +56,9 @@ export const de = {
   'kpi.leadTimeMeanMin': 'Durchlaufzeit (Mittel)',
   'kpi.leadTimeMeanMin.def':
     'Zeit von der Einlastung bis zur Fertigmeldung je Einheit, Mittelwert.',
+  'kpi.stationUtilization': 'Auslastung Stationen (arbeitet)',
+  'kpi.stationUtilization.def':
+    'Mittlerer Zeitanteil „arbeitet“ über alle Stationen im Auswertungszeitraum.',
   'kpi.wipMean': 'Umlaufbestand (WIP)',
   'kpi.wipMean.def': 'Zeitgewichteter Mittelwert der Einheiten in der Linie.',
   'kpi.littleDeviation': 'Little-Prüfung',
@@ -324,15 +327,33 @@ export const de = {
   'csv.decimal': 'Dezimalzeichen',
   'csv.decimal.comma': 'Komma (1,5)',
   'csv.decimal.point': 'Punkt (1.5)',
-  'csv.sameChar':
-    'Trennzeichen und Dezimalzeichen sind gleich; Zahlen werden deshalb in Anführungszeichen gesetzt.',
+  'csv.adjusted':
+    'Trenn- und Dezimalzeichen dürfen nicht gleich sein; die andere Auswahl wurde angepasst.',
+  'csv.all': 'Alle Modellgrößen (Rohwerte mit technischer Kennung) einschließen',
   'csv.single': 'Kennzahlen des Laufs (CSV)',
   'csv.summary': 'Zusammenfassung mit Konfidenzintervallen (CSV)',
   'csv.runs': 'Werte je Replikation (CSV)',
-  'csv.done': '{file} erstellt ({n} Zeilen).',
+  'csv.done': '{file} erstellt ({n} Datenzeilen).',
   'csv.error': 'Export fehlgeschlagen: {message}',
+  'csv.afterRun': 'CSV-Export nach Laufende verfügbar.',
+  'csv.stale':
+    'Das Szenario wurde seit dem Versuch geändert. Der Export bezieht sich auf das Szenario beim Versuchsstart.',
   'csv.note':
-    'Kopfzeilen mit # enthalten Szenario-Hash (SHA-256), Seed, Replikationen und Auswertungszeitraum. Anteile in %, übrige Werte in der angegebenen Einheit, ohne Rundung.',
+    'Kommentarzeilen (#) enthalten Modell- und Szenario-Hash (SHA-256), Startwert (Seed), Replikationen und Auswertungszeitraum. Anteile in %, übrige Werte in der angegebenen Einheit auf 12 signifikante Stellen; Replikation 1 entspricht dem Einzellauf.',
+  'csv.unit.pct': '%',
+  'csv.unit.min': 'min',
+  'csv.unit.s': 's',
+  'csv.unit.h': 'h',
+  'csv.unit.km': 'km',
+  'csv.unit.perH': '1/h',
+  'csv.unit.pcsPerH': 'Stk/h',
+  'csv.unit.pcsPerPersonH': 'Stk/Personenstunde',
+  'csv.unit.eur': 'EUR',
+  'csv.unit.eurPerPcs': 'EUR/Stk',
+  'csv.unit.lt': 'LT',
+  'csv.unit.le': 'LE',
+  'csv.unit.pcs': 'Stk',
+  'csv.unit.count': 'Anzahl',
   'exp.title': 'Replikationsversuch',
   'exp.note':
     'Wiederholt den Lauf mehrfach unabhängig und zeigt je Kennzahl Mittelwert und {level}-%-Konfidenzintervall.',

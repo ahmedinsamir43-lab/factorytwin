@@ -386,6 +386,39 @@ export default function ExperimentPanel() {
               </tbody>
             </table>
           </div>
+          <CsvExport
+            scenario={cfg.scenario}
+            {...(stale ? { note: t('csv.stale') } : {})}
+            actions={[
+              {
+                id: 'summary',
+                label: t('csv.summary'),
+                fileName: (ctx) =>
+                  kpiCsvFileName(
+                    cfg.scenario,
+                    'experiment_summary',
+                    cfg.seed,
+                    exp.runs.length,
+                    ctx.modelHash,
+                  ),
+                build: (ctx) =>
+                  experimentSummaryCsv(ctx, cfg, exp.runs, exp.summary, EXPERIMENT_CONFIDENCE),
+              },
+              {
+                id: 'runs',
+                label: t('csv.runs'),
+                fileName: (ctx) =>
+                  kpiCsvFileName(
+                    cfg.scenario,
+                    'experiment_replications',
+                    cfg.seed,
+                    exp.runs.length,
+                    ctx.modelHash,
+                  ),
+                build: (ctx) => experimentRunsCsv(ctx, cfg, exp.runs),
+              },
+            ]}
+          />
           <p className="muted small">{t('exp.rel.note', { p: relTarget })}</p>
           {(anyClipped || rows.some((d) => d.rare)) && (
             <p className="muted small">{t('exp.rare.note')}</p>
@@ -393,24 +426,6 @@ export default function ExperimentPanel() {
           {missing.length > 0 && (
             <p className="muted small">{t('exp.notShown', { keys: missing.join(', ') })}</p>
           )}
-          <CsvExport
-            scenario={cfg.scenario}
-            actions={[
-              {
-                id: 'summary',
-                label: t('csv.summary'),
-                fileName: kpiCsvFileName(cfg.scenario, 'experiment_summary', cfg.seed),
-                build: (ctx) =>
-                  experimentSummaryCsv(ctx, cfg, exp.runs, exp.summary, EXPERIMENT_CONFIDENCE),
-              },
-              {
-                id: 'runs',
-                label: t('csv.runs'),
-                fileName: kpiCsvFileName(cfg.scenario, 'experiment_replications', cfg.seed),
-                build: (ctx) => experimentRunsCsv(ctx, cfg, exp.runs),
-              },
-            ]}
-          />
         </div>
       )}
     </article>

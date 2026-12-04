@@ -35,3 +35,17 @@ describe('Szenario-Hash (US-306)', () => {
     expect(await scenarioHash(demo)).toBe(ref);
   });
 });
+
+describe('Modell-Hash (US-306 M2)', () => {
+  it('ist unabhängig von den Versuchseinstellungen, ändert sich aber mit dem Modell', async () => {
+    const { modelHash } = await import('./scenario-hash');
+    const exp = structuredClone(demo);
+    exp.experiment.replications += 3;
+    exp.experiment.seed += 1;
+    expect(await modelHash(exp)).toBe(await modelHash(demo));
+    expect(await scenarioHash(exp)).not.toBe(await scenarioHash(demo));
+    const model = structuredClone(demo);
+    model.meta.name = `${model.meta.name} B`;
+    expect(await modelHash(model)).not.toBe(await modelHash(demo));
+  });
+});

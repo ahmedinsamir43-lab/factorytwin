@@ -54,3 +54,18 @@ describe('CSV-Ausgabe (US-306)', () => {
     expect(defaultCsvFormat('en')).toEqual({ delimiter: ',', decimal: '.' });
   });
 });
+
+describe('Formatkonflikt (US-306 M3)', () => {
+  it('passt bei gleichem Trenn- und Dezimalzeichen die jeweils andere Wahl an', async () => {
+    const { resolveCsvFormat } = await import('./csv');
+    expect(resolveCsvFormat({ delimiter: ',', decimal: ',' }, 'delimiter')).toEqual({
+      format: { delimiter: ',', decimal: '.' },
+      adjusted: true,
+    });
+    expect(resolveCsvFormat({ delimiter: ',', decimal: ',' }, 'decimal')).toEqual({
+      format: { delimiter: ';', decimal: ',' },
+      adjusted: true,
+    });
+    expect(resolveCsvFormat({ delimiter: ';', decimal: ',' }, 'decimal').adjusted).toBe(false);
+  });
+});

@@ -121,18 +121,38 @@ export function KpiPanel() {
           </dl>
         </>
       )}
-      {result && runScenario && (
+      {result && runScenario ? (
         <CsvExport
           scenario={runScenario}
           actions={[
             {
               id: 'single',
               label: t('csv.single'),
-              fileName: kpiCsvFileName(runScenario, 'single_run', runScenario.experiment.seed),
-              build: (ctx) => singleRunCsv(ctx, runScenario.experiment, result),
+              fileName: (ctx) =>
+                kpiCsvFileName(
+                  runScenario,
+                  'single_run',
+                  runScenario.experiment.seed,
+                  1,
+                  ctx.modelHash,
+                ),
+              build: (ctx) =>
+                singleRunCsv(ctx, runScenario.experiment, {
+                  eventLogHash: result.eventLogHash,
+                  kpis:
+                    stationUtil.length > 0
+                      ? {
+                          ...result.kpis,
+                          stationUtilization:
+                            stationUtil.reduce((a, b) => a + b, 0) / stationUtil.length,
+                        }
+                      : result.kpis,
+                }),
             },
           ]}
         />
+      ) : (
+        snapshot && <p className="muted small">{t('csv.afterRun')}</p>
       )}
       {result && Object.keys(result.missingPartEvents).length > 0 && (
         <table className="small">

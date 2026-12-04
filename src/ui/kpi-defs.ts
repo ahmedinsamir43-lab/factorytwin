@@ -60,6 +60,15 @@ export const KPI_DEFS: readonly KpiDef[] = [
     better: 'lower',
   },
   { key: 'missingPartEvents', unit: '', format: 'num', digits: 0, rare: true, better: 'lower' },
+  // in der Oberfläche aus den Stationszuständen berechnet; nur im Export als Kennzahl (US-306 M5)
+  {
+    key: 'stationUtilization',
+    unit: '%',
+    format: 'pct',
+    digits: 1,
+    optional: true,
+    warnHigh: 0.85,
+  },
   { key: 'tugger.utilization', unit: '%', format: 'pct', digits: 1, warnHigh: 0.85 },
   { key: 'tugger.tourTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
   { key: 'tugger.loadFactorMean', unit: '%', format: 'pct', digits: 1, warnHigh: 0.85 },

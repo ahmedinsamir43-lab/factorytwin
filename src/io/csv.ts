@@ -16,6 +16,20 @@ export function defaultCsvFormat(locale: 'de' | 'en'): CsvFormat {
   return locale === 'de' ? { delimiter: ';', decimal: ',' } : { delimiter: ',', decimal: '.' };
 }
 
+/**
+ * Gleiches Trennzeichen und Dezimalzeichen verhindern (UI-Review US-306 M3): Die jeweils andere
+ * Wahl wird angepasst; Rückgabe, ob angepasst wurde.
+ */
+export function resolveCsvFormat(
+  next: CsvFormat,
+  changed: 'delimiter' | 'decimal',
+): { format: CsvFormat; adjusted: boolean } {
+  if (next.delimiter !== next.decimal) return { format: next, adjusted: false };
+  return changed === 'delimiter'
+    ? { format: { ...next, decimal: '.' }, adjusted: true }
+    : { format: { ...next, delimiter: ';' }, adjusted: true };
+}
+
 /** Signifikante Stellen der Zahlenausgabe; entfernt Gleitkommarauschen wie 0,30000000000000004. */
 const SIGNIFICANT = 12;
 

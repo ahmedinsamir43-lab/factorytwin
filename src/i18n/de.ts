@@ -387,6 +387,23 @@ export const de = {
   'traffic.segment': '{way} ({x1}/{y1} → {x2}/{y2} m)',
   'traffic.note':
     'Mittel über {h} h Auswertungszeitraum (Kalenderzeit einschließlich Pausen) eines Laufs; beide Fahrtrichtungen zusammengefasst. Wartezeit: Warten vor belegten Abschnitten.',
+  'flow.title': 'Von-Nach-Matrix',
+  'flow.load': 'Ladung',
+  'flow.load.all': 'Voll- und Leergut',
+  'flow.load.full': 'Vollgut',
+  'flow.load.empty': 'Leergut',
+  'flow.measure': 'Maß',
+  'flow.unit.lt': 'LT',
+  'flow.unit.ltm': 'LT·m',
+  'flow.none': 'Im Auswertungszeitraum wurden keine Ladungsträger transportiert.',
+  'flow.summary':
+    'Im Auswertungszeitraum ({h} h) bewegt: {lt} LT, Transportleistung {ltm} Tsd. LT·m, mittlere Transportentfernung {d} m.',
+  'flow.caption':
+    'Zeilen: Quelle, Spalten: Senke; Werte in {unit} über den Auswertungszeitraum eines Laufs',
+  'flow.corner': 'von ↓ · nach →',
+  'flow.sum': 'Summe',
+  'flow.note':
+    'Gezählt wird bei Abgabe am Ziel (Vollgut) bzw. bei Aufnahme (Leergut des Routenzugs). LT·m = LT × kürzester freigegebener Fahrweg zwischen den Andienpunkten; tatsächlich gefahrene Umwege (Routenzugkreis, Ausweichen) zeigt die Fahrstrecke. Routenzüge, Stapler und FTS sind zusammengefasst.',
   'cmp.title': 'Variantenvergleich',
   'cmp.actions': 'Aktionen Variantenvergleich',
   'cmp.blocked': 'Vergleich gesperrt: {parts}. Die Regelprüfung in der Layoutansicht nennt sie.',

@@ -1,4 +1,4 @@
-import { buildWayGraph, type WayGraph } from '../../domain/layout/way-graph';
+import { buildWayGraph, type VehicleKind, type WayGraph } from '../../domain/layout/way-graph';
 import { slotPlanning, type SlotPlanning } from '../../domain/planning/slot-planning';
 import type { AssemblyLine, Scenario, VehicleType } from '../../domain/schema/scenario';
 import type { Dist } from '../../domain/schema/dist';
@@ -200,6 +200,24 @@ interface TuggerRt {
   frozenEnd: { x: number; y: number } | undefined;
 }
 
+/**
+ * Transportbeziehung im Auswertungszeitraum (US-305): bewegte Ladungsträger von Objekt zu Objekt je
+ * Ladungsart und Fahrzeugart. Die Entfernung ist der kürzeste freigegebene Fahrweg zwischen den
+ * Andienpunkten (A-66).
+ */
+export interface TransportRecord {
+  readonly from: string;
+  readonly to: string;
+  readonly load: 'full' | 'empty';
+  readonly vehicleKind: string;
+  /** Bewegte Ladungsträger (LT). */
+  readonly lt: number;
+  /** Anzahl der Fahrten bzw. Lastspiele mit dieser Beziehung. */
+  readonly trips: number;
+  /** Kürzester Fahrweg zwischen den Andienpunkten in m; NaN, wenn keiner existiert. */
+  readonly distanceM: number;
+}
+
 export interface RunResult {
   readonly eventCount: number;
   readonly eventLogHash: string;
@@ -221,6 +239,8 @@ export interface RunResult {
    * die Arten ergibt `edgePasses` (US-304).
    */
   readonly edgePassesByKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** Von-Nach-Beziehungen im Auswertungszeitraum (US-305). */
+  readonly transports: readonly TransportRecord[];
   /** Abgeschlossene Wartezeit vor belegten Kanten im Auswertungszeitraum, s je Kante (US-204). */
   readonly edgeWaitS: Readonly<Record<string, number>>;
   readonly deadlocks: readonly DeadlockRecord[];
@@ -357,6 +377,18 @@ export class FactoryModel {
   private readonly missingEvents = new Map<string, number>();
   private readonly pendingMissing: string[] = [];
   private readonly routes: Map<string, RouteTable> = new Map();
+  /** Transportjournal je Beziehung `von|nach|Ladung|Fahrzeugart|AP von|AP nach` (US-305). */
+  private readonly transportLog = new Map<
+    string,
+    {
+      fromAp: string;
+      toAp: string;
+      load: 'full' | 'empty';
+      vehicleKind: string;
+      lt: number;
+      trips: number;
+    }
+  >();
   private nextUnitId = 0;
   private warmUpDone: boolean;
   private ended = false;
@@ -460,6 +492,9 @@ export class FactoryModel {
         return 1;
       },
       slot: (key) => this.slots.get(key),
+      recordTransport: (fromAp, toAp, load, vehicleKind, lt) => {
+        this.recordTransport(fromAp, toAp, load, vehicleKind, lt);
+      },
       stockChanged: (key) => {
         this.stockChanged(key);
       },
@@ -941,6 +976,7 @@ export class FactoryModel {
       t.lateDepartures = 0;
       t.edgePasses.clear();
     }
+    this.transportLog.clear();
     this.logistics.resetForWarmUp();
     this.traffic.resetStats();
     this.shifts.onWarmUpEnd();
@@ -1519,6 +1555,8 @@ export class FactoryModel {
           receiveFull(slot, 1);
           this.recordStock(c.slotKey, slot);
         }
+        if (deliver.length > 0)
+          this.recordTransport(t.startAp, step.ap, 'full', t.type.kind, deliver.length);
         let empties = 0;
         for (const [key, slot] of this.slots) {
           if (this.kanbanBySlot.get(key)?.stopAp !== step.ap) continue;
@@ -1526,6 +1564,8 @@ export class FactoryModel {
           empties += takeEmpties(slot, free);
         }
         t.onBoardEmpty += empties;
+        // Leergut wird bei Aufnahme gebucht; Ziel ist der Bahnhof der Route (A-66)
+        if (empties > 0) this.recordTransport(step.ap, t.startAp, 'empty', t.type.kind, empties);
         const box = t.mailbox.get(step.ap) ?? [];
         t.collected.push(...box.splice(0, box.length));
         duration =
@@ -1935,6 +1975,59 @@ export class FactoryModel {
     yield* this.logistics.levels();
   }
 
+  /** Bucht eine abgeschlossene Bewegung von Ladungsträgern ins Transportjournal (US-305). */
+  private recordTransport(
+    fromAp: string,
+    toAp: string,
+    load: 'full' | 'empty',
+    vehicleKind: string,
+    lt: number,
+  ): void {
+    if (!(lt > 0)) return;
+    const key = `${fromAp}|${toAp}|${load}|${vehicleKind}`;
+    const e = this.transportLog.get(key);
+    if (e) {
+      e.lt += lt;
+      e.trips += 1;
+    } else this.transportLog.set(key, { fromAp, toAp, load, vehicleKind, lt, trips: 1 });
+  }
+
+  /** Von-Nach-Beziehungen je Objektpaar mit kürzestem Fahrweg zwischen den Andienpunkten. */
+  private transportRecords(): TransportRecord[] {
+    const objOf = (ap: string) => this.graph.accessPoints.get(ap)?.objectId ?? ap;
+    const merged = new Map<string, { rec: Omit<TransportRecord, 'distanceM'>; ltm: number }>();
+    for (const e of this.transportLog.values()) {
+      let table = this.routes.get(e.vehicleKind);
+      if (!table) {
+        table = new RouteTable(this.graph, e.vehicleKind as VehicleKind);
+        this.routes.set(e.vehicleKind, table);
+      }
+      const d = e.fromAp === e.toAp ? 0 : table.distance(e.fromAp, e.toAp);
+      const from = objOf(e.fromAp);
+      const to = objOf(e.toAp);
+      const key = `${from}|${to}|${e.load}|${e.vehicleKind}`;
+      const m = merged.get(key);
+      const ltm = Number.isFinite(d) ? e.lt * d : Number.NaN;
+      if (m) {
+        m.rec = { ...m.rec, lt: m.rec.lt + e.lt, trips: m.rec.trips + e.trips };
+        m.ltm += ltm;
+      } else
+        merged.set(key, {
+          rec: { from, to, load: e.load, vehicleKind: e.vehicleKind, lt: e.lt, trips: e.trips },
+          ltm,
+        });
+    }
+    // Mehrere Andienpunkte je Objektpaar: mittlere Entfernung gewichtet mit den LT
+    return [...merged.values()]
+      .map(({ rec, ltm }) => ({ ...rec, distanceM: rec.lt > 0 ? ltm / rec.lt : 0 }))
+      .sort((a, b) =>
+        `${a.from}|${a.to}|${a.load}|${a.vehicleKind}` <
+        `${b.from}|${b.to}|${b.load}|${b.vehicleKind}`
+          ? -1
+          : 1,
+      );
+  }
+
   results(): RunResult {
     const now = this.sim.now;
     const states = (timer: StateTimer<string>) => Object.fromEntries(timer.durations(now));
@@ -1992,6 +2085,7 @@ export class FactoryModel {
       stockEmptyS,
       edgePasses,
       edgePassesByKind,
+      transports: this.transportRecords(),
       edgeWaitS,
       deadlocks: [...this.traffic.deadlocks],
       conservation,

@@ -6,6 +6,7 @@ import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useChartTheme } from './dashboard/chart-theme';
 import { EChart } from './dashboard/EChart';
+import { FlowMatrixCard } from './FlowMatrixCard';
 import ComparisonPanel from './ComparisonPanel';
 import ExperimentPanel from './ExperimentPanel';
 import {
@@ -31,6 +32,7 @@ export default function Dashboard() {
   return (
     <section className="dashboard" aria-labelledby="dash-title">
       <RunAnalysis />
+      <FlowMatrixCard />
       <ExperimentPanel />
       <ComparisonPanel />
     </section>

@@ -11,7 +11,9 @@ import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore, type MainView, type ThemePref } from '../store/ui-store';
 import { CanvasView } from './CanvasView';
 import { downloadText } from './download';
+import { GuidedTour } from './GuidedTour';
 import { ImportDialog } from './ImportDialog';
+import { markTourSeen, tourSeen } from './tour';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
 import { LeverPanel } from './LeverPanel';
@@ -58,6 +60,12 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadError, setLoadError] = useState<string>();
   const [importOpen, setImportOpen] = useState(false);
+  // Geführte Einführung (US-406): beim ersten Besuch automatisch, sonst über den Kopf
+  const [tourStep, setTourStep] = useState<number | undefined>(() => (tourSeen() ? undefined : 0));
+  const closeTour = () => {
+    markTourSeen();
+    setTourStep(undefined);
+  };
   // Bei aktiver Mission stehen die Stellhebel direkt unter dem Auftrag (UI-Review US-402 H2)
   const missionActive = useMissionStore((s) => s.mission !== undefined);
 
@@ -206,6 +214,14 @@ export function App() {
               }}
             />
           )}
+          <button
+            onClick={() => {
+              setTourStep(0);
+            }}
+            aria-pressed={tourStep !== undefined}
+          >
+            {t('menu.tour')}
+          </button>
           <div className="view-settings" role="group" aria-label={t('app.view')}>
             <label className="theme">
               <span>{t('app.theme')}</span>
@@ -330,6 +346,9 @@ export function App() {
           </p>
         </aside>
       </main>
+      {tourStep !== undefined && (
+        <GuidedTour step={tourStep} onStep={setTourStep} onClose={closeTour} />
+      )}
       <footer className="app-footer">
         <RunControls />
       </footer>

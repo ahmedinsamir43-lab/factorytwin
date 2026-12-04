@@ -25,7 +25,7 @@ const MAX_ERRORS = 50;
 const fieldLabel = (f: ImportField): MessageKey => `import.field.${f}`;
 
 /**
- * Importdialog für Teilestamm und Bedarfe (US-404, A-76): Datei wählen, Spalten zuordnen,
+ * Importdialog für Teilestamm und Stückliste (US-404, A-76): Datei wählen, Spalten zuordnen,
  * Vorschau und Fehlerbericht mit Zeile, Feld und Ursache prüfen, dann übernehmen. Die Übernahme
  * ist ein gewöhnlicher Bearbeitungsschritt und damit rückgängig zu machen.
  */

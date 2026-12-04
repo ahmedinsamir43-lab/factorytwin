@@ -45,9 +45,10 @@ const SYNONYMS: Readonly<Record<ImportField, readonly string[]>> = {
     'stückjelt',
     'stkjelt',
   ],
-  variantSpecific: ['variantenabhängig', 'variantenabhaengig', 'variantspecific', 'variant'],
+  variantSpecific: ['variantenabhängig', 'variantenabhaengig', 'variantspecific'],
   productVariantId: ['variante', 'productvariantid', 'productvariant', 'variantid'],
-  stationId: ['station', 'stationid', 'verbauort'],
+  // „Verbauort“ ist im Modell das Linienregal, nicht die Station (Logistik-Review US-404)
+  stationId: ['station', 'stationid', 'arbeitsplatz', 'takt'],
   qtyPerUnit: ['mengejeeinheit', 'menge', 'qtyperunit', 'quantityperunit', 'bedarf'],
 };
 

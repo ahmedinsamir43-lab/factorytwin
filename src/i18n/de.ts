@@ -671,10 +671,10 @@ export const de = {
     'An ST-040 fehlt regelmäßig der Airbag LL (81-5001-L): Der Kanban-Kreis ist knapp bemessen. Steigere die Ausbringung um 5 % und senke den Bandstillstand durch Fehlteile auf höchstens 30 min je Tag – ohne zweiten Routenzug und mit kleinem Budget für Ladungsträger.',
   'mission.logistics-cost.title': 'Logistikkosten je Einheit senken',
   'mission.logistics-cost.brief':
-    'Die Logistikkosten (Personal und Fahrzeugbetrieb) je gefertigter Einheit sollen um 6 % sinken. Der Staplerpool darf dabei nicht überlastet werden (Auslastung ≤ 85 %, Verteilzeiten und Batteriewechsel sind nicht modelliert), und der Bandstillstand durch Fehlteile muss unter 30 min je Tag bleiben.',
+    'Die Logistikkosten (Personal, Fahrzeugbetrieb und Kapitalkosten der Investitionen) je gefertigter Einheit sollen um 6 % sinken. Der Staplerpool darf dabei nicht überlastet werden (Auslastung ≤ 85 %, Verteilzeiten und Batteriewechsel sind nicht modelliert), und der Bandstillstand durch Fehlteile darf höchstens 30 min je Tag betragen.',
   'mission.line-stock.title': 'Bestand am Band senken',
   'mission.line-stock.brief':
-    'Der Platz am Band ist knapp: Senke den Bestand am Verbauort (Ladungsträger in KLT und GLT, zeitgewichtet) um 10 %. Fehlteile dürfen nicht zunehmen, und der Routenzug darf nicht über 85 % ausgelastet sein. Investitionen sind nicht vorgesehen.',
+    'Der Platz am Band ist knapp: Senke den Bestand am Verbauort (Ladungsträger in KLT und GLT, zeitgewichtet) um 10 %. Der Bandstillstand durch Fehlteile darf höchstens 30 min je Tag betragen, und der Routenzug darf nicht über 85 % ausgelastet sein. Investitionen sind nicht vorgesehen.',
   'mission.goals': 'Ziele',
   'mission.goal.abs': '{kpi} {op} {value} {unit}',
   'mission.goal.rel': '{kpi} {op} {pct} der Ausgangslage',
@@ -758,13 +758,13 @@ export const de = {
   'lever.staff.specific': 'weitere Regeln für einzelne Schichten',
   // Stammdatenimport (US-404)
   'menu.import': 'Stammdaten importieren …',
-  'import.title': 'Teilestamm und Bedarfe importieren',
+  'import.title': 'Teilestamm und Stückliste importieren',
   'import.intro':
     'CSV (Trennzeichen ; , oder Tabulator) oder JSON (Feld von Objekten). Spalten werden über die Kopfzeile zugeordnet; Ladungsträger, Varianten und Stationen dürfen mit ID oder Bezeichnung angegeben werden.',
   'import.close': 'Schließen',
   'import.kind': 'Datenart',
   'import.kind.parts': 'Teilestamm',
-  'import.kind.bom': 'Bedarfe (Stückliste je Station)',
+  'import.kind.bom': 'Stückliste (Verbaumengen je Station)',
   'import.file': 'Datei',
   'import.template': 'Vorlage herunterladen',
   'import.readError': 'Datei konnte nicht gelesen werden: {msg}',
@@ -792,11 +792,11 @@ export const de = {
   'import.mode': 'Übernahme',
   'import.mode.merge': 'Ergänzen (gleiche Schlüssel werden überschrieben)',
   'import.mode.replace.parts': 'Teilestamm vollständig ersetzen',
-  'import.mode.replace.bom': 'Bedarfe vollständig ersetzen',
+  'import.mode.replace.bom': 'Stückliste vollständig ersetzen',
   'import.replaceBlocked':
     'Vollständiges Ersetzen ist nur mit fehlerfreier Datei möglich; bitte Fehler beheben oder „Ergänzen“ wählen.',
   'import.schemaError':
-    'Das Szenario wäre nach der Übernahme ungültig (z. B. Regelkreise oder Bedarfe auf entfernte Sachnummern):',
+    'Das Szenario wäre nach der Übernahme ungültig (z. B. Regelkreise oder Stücklistenzeilen auf entfernte Sachnummern):',
   'import.apply': 'Übernehmen',
   'import.applyValid': '{n} gültige Zeilen übernehmen',
   'import.done':
@@ -833,6 +833,33 @@ export const de = {
   'lever.routeName': 'Routenzug, Route {n}',
   'lever.checking': 'Prüfung läuft: Änderungen fließen in diese Prüfung nicht ein.',
   'lever.baseline': 'Ausgangslage {n}',
+  // Geführte Einführung (US-406)
+  'menu.tour': 'Einführung',
+  'tour.progress': 'Einführung – Schritt {n} von {total}',
+  'tour.skip': 'Überspringen',
+  'tour.back': 'Zurück',
+  'tour.next': 'Weiter',
+  'tour.finish': 'Fertig',
+  'tour.layout.title': 'Das Werk im Überblick',
+  'tour.layout.text':
+    'Cockpit-Vormontage eines OEM: Die Lkw liefern am Wareneingang (Dock) an, Stapler lagern ein und versorgen das Band mit Gitterboxen. Ein Routenzug fährt vom Supermarkt eine feste Schleife und bringt Kleinladungsträger nach Kanban an die Linienregale der sieben Taktstationen.',
+  'tour.layout.action': 'Demo laden',
+  'tour.run.title': 'Simulation im Zeitraffer',
+  'tour.run.text':
+    'Der Lauf ist ereignisdiskret: Stationen takten, der Routenzug fährt seinen Fahrplan, Stapler bedienen Abrufe nach Vorrang. Die Kennzahlen rechts zeigen Ausbringung und Bandstillstände – in der Ausgangslage fehlt an ST-040 regelmäßig der Airbag LL.',
+  'tour.run.action': 'Simulation starten',
+  'tour.mission.title': 'Mission: Fehlteile beseitigen',
+  'tour.mission.text':
+    'Missionen sind Planungsaufgaben mit Zielen, Restriktionen und Budget. Stellhebel sind Kartenzahl je Kanban-Kreis, Routenzugzyklus, Fahrzeuge und Besetzung. Eine Prüfung rechnet 10 Replikationen mit gemeinsamen Zufallszahlen und vergleicht mit der Ausgangslage.',
+  'tour.mission.action': 'Missionen zeigen',
+  'tour.analysis.title': 'Auswertung mit Konfidenzintervallen',
+  'tour.analysis.text':
+    'In der Auswertung laufen Replikationen im Hintergrund. Jede Kennzahl erhält ein 95-%-Konfidenzintervall; der Variantenvergleich A/B nutzt gepaarte Differenzen. Die Welch-Karte prüft die Einschwingphase.',
+  'tour.analysis.action': 'Auswertung öffnen',
+  'tour.flow.title': 'Materialfluss und Validierung',
+  'tour.flow.text':
+    'Nach einem Lauf zeigen Verkehrs-Heatmap, Spaghetti-Diagramm, Von-Nach-Matrix und Sankey-Diagramm die Schwerpunkte des innerbetrieblichen Verkehrs. Die Little-Prüfung im Dashboard und der Validierungsbericht (docs/validierung.md) belegen die Modellgüte; das Projekt ist ein digitales Modell, kein digitaler Zwilling.',
+  'tour.flow.action': 'Zur Layoutansicht',
 } as const;
 
 export type MessageKey = keyof typeof de;

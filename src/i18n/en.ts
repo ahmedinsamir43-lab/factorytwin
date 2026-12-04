@@ -669,10 +669,10 @@ export const en: Record<MessageKey, string> = {
     'Station ST-040 regularly runs out of the LHD airbag (81-5001-L): the kanban loop is undersized. Raise output by 5 % and cut line stoppage from missing parts to at most 30 min per day – without a second tugger train and with a small budget for load carriers.',
   'mission.logistics-cost.title': 'Cut logistics cost per unit',
   'mission.logistics-cost.brief':
-    'Logistics cost (personnel and vehicle operation) per finished unit must fall by 6 %. The forklift pool must not be overloaded (utilisation ≤ 85 %; allowances and battery changes are not modelled), and line stoppage from missing parts must stay below 30 min per day.',
+    'Logistics cost (personnel, vehicle operation and capital cost of investments) per finished unit must fall by 6 %. The forklift pool must not be overloaded (utilisation ≤ 85 %; allowances and battery changes are not modelled), and line stoppage from missing parts must not exceed 30 min per day.',
   'mission.line-stock.title': 'Reduce line-side stock',
   'mission.line-stock.brief':
-    'Space at the line is scarce: cut point-of-use stock (containers in small and large load carriers, time-weighted) by 10 %. Missing parts must not increase, and the tugger train must not exceed 85 % utilisation. No investment is planned.',
+    'Space at the line is scarce: cut point-of-use stock (containers in small and large load carriers, time-weighted) by 10 %. Line stoppage from missing parts must not exceed 30 min per day, and the tugger train must not exceed 85 % utilisation. No investment is planned.',
   'mission.goals': 'Goals',
   'mission.goal.abs': '{kpi} {op} {value} {unit}',
   'mission.goal.rel': '{kpi} {op} {pct} of baseline',
@@ -756,13 +756,13 @@ export const en: Record<MessageKey, string> = {
   'lever.staff.specific': 'further rules for individual shifts',
   // Master-data import (US-404)
   'menu.import': 'Import master data …',
-  'import.title': 'Import parts master and demands',
+  'import.title': 'Import parts master and bill of materials',
   'import.intro':
     'CSV (delimiter ; , or tab) or JSON (array of objects). Columns are mapped from the header row; container types, variants and stations may be given by ID or name.',
   'import.close': 'Close',
   'import.kind': 'Data type',
   'import.kind.parts': 'Parts master',
-  'import.kind.bom': 'Demands (bill of materials per station)',
+  'import.kind.bom': 'Bill of materials (quantities per station)',
   'import.file': 'File',
   'import.template': 'Download template',
   'import.readError': 'File could not be read: {msg}',
@@ -790,11 +790,11 @@ export const en: Record<MessageKey, string> = {
   'import.mode': 'Apply as',
   'import.mode.merge': 'Merge (records with the same key are overwritten)',
   'import.mode.replace.parts': 'Replace the entire parts master',
-  'import.mode.replace.bom': 'Replace all demands',
+  'import.mode.replace.bom': 'Replace the entire bill of materials',
   'import.replaceBlocked':
     'Full replacement requires an error-free file; fix the errors or choose “Merge”.',
   'import.schemaError':
-    'The scenario would be invalid after applying (e.g. kanban loops or demands referring to removed part numbers):',
+    'The scenario would be invalid after applying (e.g. kanban loops or BOM lines referring to removed part numbers):',
   'import.apply': 'Apply',
   'import.applyValid': 'Apply {n} valid rows',
   'import.done':
@@ -831,4 +831,31 @@ export const en: Record<MessageKey, string> = {
   'lever.routeName': 'tugger train, route {n}',
   'lever.checking': 'Check running: changes are not included in this check.',
   'lever.baseline': 'Baseline {n}',
+  // Guided tour (US-406)
+  'menu.tour': 'Tour',
+  'tour.progress': 'Tour – step {n} of {total}',
+  'tour.skip': 'Skip',
+  'tour.back': 'Back',
+  'tour.next': 'Next',
+  'tour.finish': 'Done',
+  'tour.layout.title': 'The plant at a glance',
+  'tour.layout.text':
+    'Cockpit pre-assembly at an OEM: trucks deliver at the goods-receipt dock, forklifts put away and supply the line with large load carriers. A tugger train runs a fixed loop from the supermarket and brings small load carriers by kanban to the line racks of the seven takt stations.',
+  'tour.layout.action': 'Load demo',
+  'tour.run.title': 'Simulation in time-lapse',
+  'tour.run.text':
+    'The run is discrete-event: stations follow the takt, the tugger train runs its timetable, forklifts serve call-offs by priority. The KPIs on the right show output and line stoppages – in the baseline, station ST-040 regularly runs out of the LHD airbag.',
+  'tour.run.action': 'Start simulation',
+  'tour.mission.title': 'Mission: eliminate shortages',
+  'tour.mission.text':
+    'Missions are planning tasks with goals, constraints and a budget. Levers are cards per kanban loop, tugger cycle, vehicles and staffing. A check runs 10 replications with common random numbers and compares with the baseline.',
+  'tour.mission.action': 'Show missions',
+  'tour.analysis.title': 'Analysis with confidence intervals',
+  'tour.analysis.text':
+    'The analysis view runs replications in the background. Each KPI gets a 95 % confidence interval; the A/B comparison uses paired differences. The Welch chart checks the warm-up period.',
+  'tour.analysis.action': 'Open analysis',
+  'tour.flow.title': 'Material flow and validation',
+  'tour.flow.text':
+    'After a run, traffic heat map, spaghetti diagram, from-to matrix and Sankey diagram show where in-plant traffic concentrates. The Little check in the dashboard and the validation report (docs/validierung.md) document model quality; the project is a digital model, not a digital twin.',
+  'tour.flow.action': 'Back to layout',
 };

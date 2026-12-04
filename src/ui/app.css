@@ -1707,3 +1707,53 @@ button.primary[aria-disabled='true'] {
 .mission-abort {
   margin-top: 0.6rem;
 }
+
+/* Geführte Einführung (US-406) */
+.tour-card {
+  position: fixed;
+  left: 1rem;
+  bottom: 4.5rem;
+  z-index: 40;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: calc(100vh - 8rem);
+  overflow-y: auto;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.tour-card h2 {
+  font-size: 1.05rem;
+  margin: 0.2rem 0 0.4rem;
+}
+
+.tour-progress {
+  margin: 0;
+}
+
+.tour-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.tour-steps {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.tour-target {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-target {
+    transition: outline-color 0.2s;
+  }
+}

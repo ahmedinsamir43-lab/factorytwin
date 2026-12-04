@@ -5,6 +5,7 @@ import { parseScenarioJson, serializeScenario, validateScenario } from '../io/sc
 import { autosave, exportFileName, restoreAutosave } from '../store/persistence';
 import { useComparisonStore } from '../store/comparison-store';
 import { useExperimentStore } from '../store/experiment-store';
+import { useMissionStore } from '../store/mission-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore, type MainView, type ThemePref } from '../store/ui-store';
@@ -12,6 +13,8 @@ import { CanvasView } from './CanvasView';
 import { downloadText } from './download';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
+import { LeverPanel } from './LeverPanel';
+import { MissionPanel } from './MissionPanel';
 import { RunControls } from './RunControls';
 import { StopBanner } from './StopBanner';
 import { TrafficPanel } from './TrafficPanel';
@@ -135,6 +138,7 @@ export function App() {
     useRunStore.getState().reset();
     useExperimentStore.getState().reset();
     useComparisonStore.getState().reset();
+    useMissionStore.getState().abort();
     loadDemo();
     useUiStore.getState().setRestoredNotice(false);
   };
@@ -148,6 +152,7 @@ export function App() {
       useRunStore.getState().reset();
       useExperimentStore.getState().reset();
       useComparisonStore.getState().reset();
+      useMissionStore.getState().abort();
       useScenarioStore.getState().load(r.scenario);
       useUiStore.getState().select(undefined);
       setLoadError(undefined);
@@ -295,8 +300,10 @@ export function App() {
           )}
         </div>
         <aside className="sidebar">
+          <MissionPanel />
           <KpiPanel />
           <Inspector />
+          <LeverPanel />
           <p className="muted small">
             {scenario?.meta.name} – {t('app.dataNote')}
           </p>

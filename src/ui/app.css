@@ -1403,3 +1403,154 @@ button.primary[aria-disabled='true'] {
 .sankey-mixed {
   background: var(--text-muted);
 }
+
+/* Missionen und Planungsparameter (US-402) */
+.mission h2 {
+  font-size: 1rem;
+}
+
+.mission-h {
+  font-size: 0.9rem;
+  margin: 0.6rem 0 0.2rem;
+}
+
+.mission-list ul,
+.mission-goals,
+.mission-constraints,
+.mission-invest {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0;
+}
+
+.mission-list li {
+  border-top: 1px solid var(--border);
+  padding: 0.4rem 0;
+}
+
+.mission-list p {
+  margin: 0.2rem 0;
+}
+
+.mission-start {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.mission-goals li,
+.mission-constraints li {
+  padding: 0.15rem 0;
+}
+
+.mission-mark {
+  font-weight: 700;
+}
+
+.is-ok > .mission-mark {
+  color: var(--ok);
+}
+
+.is-bad > .mission-mark {
+  color: var(--error);
+}
+
+.mission-value {
+  display: block;
+  padding-left: 1.1rem;
+}
+
+.mission-meter {
+  width: 100%;
+  height: 0.8rem;
+}
+
+.mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.mission-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.mission-actions progress {
+  flex: 1;
+}
+
+.mission-result {
+  border-top: 1px solid var(--border);
+  padding-top: 0.3rem;
+}
+
+.mission-verdict {
+  font-weight: 600;
+  margin: 0.3rem 0;
+}
+
+.mission-abort {
+  margin-top: 0.4rem;
+}
+
+.lever > summary {
+  cursor: pointer;
+}
+
+.lever > summary h2 {
+  display: inline;
+}
+
+.lever-group {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.5rem 0;
+  padding: 0.3rem 0.5rem 0.5rem;
+}
+
+.lever-group legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.lever-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.2rem 0;
+}
+
+.lever-field input,
+.lever-table input {
+  width: 4.5rem;
+}
+
+.lever-table-wrap {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.lever-table {
+  width: 100%;
+}
+
+.lever-stepper {
+  display: grid;
+  grid-template-columns: 1fr 2.75rem 2.5rem 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.2rem 0;
+}
+
+.lever-stepper button {
+  min-height: 2.75rem;
+}
+
+.lever-stepper output {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,299 @@
+import demoJson from '../../scenarios/demo-cockpit.json';
+import { checkConstraints } from '../game/constraints';
+import { investmentTotal, investments } from '../game/costs';
+import { MISSIONS } from '../game/missions';
+import type { MessageKey } from '../i18n';
+import { validateScenario } from '../io/scenario-json';
+import { useComparisonStore } from '../store/comparison-store';
+import { useExperimentStore } from '../store/experiment-store';
+import { useMissionStore } from '../store/mission-store';
+import { useRunStore } from '../store/run-store';
+import { useScenarioStore } from '../store/scenario-store';
+import { useUiStore } from '../store/ui-store';
+import {
+  constraintActual,
+  constraintText,
+  eur,
+  formatGoalValue,
+  goalText,
+  investmentText,
+  opText,
+} from './mission-text';
+import { useNumberFormat, useT } from './useT';
+
+function startMission(id: string, confirmText: string) {
+  if (useScenarioStore.getState().past.length > 0 && !window.confirm(confirmText)) return;
+  const r = validateScenario(demoJson);
+  if (!r.ok) return;
+  useRunStore.getState().reset();
+  useExperimentStore.getState().reset();
+  useComparisonStore.getState().reset();
+  useUiStore.getState().select(undefined);
+  useMissionStore.getState().start(id, r.scenario);
+}
+
+/**
+ * Missionen (US-402): Auswahl, Auftrag mit Zielen, Restriktionen und Investitionsbudget, Prüfung
+ * des Planungsstands über Replikationen mit gemeinsamen Zufallszahlen und Score mit
+ * Aufschlüsselung. Die Restriktionen erzwingt der Szenario-Store; abgelehnte Änderungen
+ * erscheinen hier als Meldung.
+ */
+export function MissionPanel() {
+  const t = useT();
+  const num = useNumberFormat();
+  const m = useMissionStore();
+  const scenario = useScenarioStore((s) => s.scenario);
+  const revision = useScenarioStore((s) => s.revision);
+  const rejection = useScenarioStore((s) => s.rejection);
+  const runIdle = useRunStore((s) => s.status === 'idle');
+
+  if (!m.mission || !m.baseline) {
+    return (
+      <section className="panel mission" aria-labelledby="mission-title">
+        <h2 id="mission-title">{t('mission.title')}</h2>
+        <details className="mission-list">
+          <summary className="small">
+            {t('mission.intro', { n: demoJson.experiment.replications })}
+          </summary>
+          <ul>
+            {MISSIONS.map((ms) => {
+              const title = t(`mission.${ms.id}.title` as MessageKey);
+              const best = m.best[ms.id];
+              return (
+                <li key={ms.id}>
+                  <strong>{title}</strong>
+                  <p className="small">{t(`mission.${ms.id}.brief` as MessageKey)}</p>
+                  <div className="mission-start">
+                    <button
+                      aria-label={t('mission.start.aria', { title })}
+                      onClick={() => {
+                        startMission(ms.id, t('menu.confirmDemo'));
+                      }}
+                    >
+                      {t('mission.start')}
+                    </button>
+                    {best !== undefined && (
+                      <span className="small muted">{t('mission.best', { score: best })}</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="muted small">{t('mission.startNote')}</p>
+        </details>
+      </section>
+    );
+  }
+
+  const { mission, baseline, evaluation } = m;
+  const live = scenario ? checkConstraints(mission, baseline, scenario) : [];
+  const items = scenario ? investments(baseline, scenario) : [];
+  const invest = investmentTotal(items);
+  const budget = mission.constraints.find((c) => c.kind === 'maxBudget');
+  const budgetEur = budget?.kind === 'maxBudget' ? budget.eur : undefined;
+  const stale = evaluation !== undefined && m.evaluatedRevision !== revision;
+  const running = m.status === 'running';
+  const resultOf = (i: number) => (stale ? undefined : evaluation?.goals[i]);
+  const reps = baseline.experiment.replications;
+
+  return (
+    <section className="panel mission" aria-labelledby="mission-title">
+      <h2 id="mission-title">
+        {t('mission.title')}: {t(`mission.${mission.id}.title` as MessageKey)}
+      </h2>
+      {rejection && (
+        <p className="warn-note small mission-rejected" role="alert">
+          {t('mission.rejected', {
+            label: rejection.label,
+            reasons: rejection.reasons
+              .map((r) => {
+                const actual = constraintActual(num, r);
+                const text = scenario ? constraintText(t, num, r, scenario) : r.constraint.kind;
+                return actual ? `${text} (${t('mission.c.actual', { actual })})` : text;
+              })
+              .join('; '),
+          })}{' '}
+          <button
+            className="link"
+            onClick={() => {
+              useScenarioStore.getState().dismissRejection();
+            }}
+          >
+            {t('menu.dismiss')}
+          </button>
+        </p>
+      )}
+      <p className="small">{t(`mission.${mission.id}.brief` as MessageKey)}</p>
+
+      <h3 className="mission-h">{t('mission.goals')}</h3>
+      <ul className="mission-goals">
+        {mission.goals.map((g, i) => {
+          const r = resultOf(i);
+          const fmt = (v: number) => formatGoalValue(t, num, g.kpi, v);
+          return (
+            <li key={g.kpi} className={r ? (r.met ? 'is-ok' : 'is-bad') : undefined}>
+              {r && (
+                <span aria-hidden="true" className="mission-mark">
+                  {r.met ? '✓' : '✕'}{' '}
+                </span>
+              )}
+              {goalText(t, num, g)}
+              {r && (
+                <>
+                  <span className="sr-only">
+                    {' '}
+                    – {t(r.met ? 'mission.result.met' : 'mission.result.notMet')}
+                  </span>
+                  <span className="small muted mission-value">
+                    {t('mission.result.value', {
+                      mean: fmt(r.mean).value,
+                      low: fmt(r.low).value,
+                      high: fmt(r.high).value,
+                      unit: fmt(r.mean).unit,
+                      op: opText(g.op),
+                      target: `${fmt(r.targetValue).value} ${fmt(r.targetValue).unit}`.trim(),
+                    })}
+                  </span>
+                  {r.meanOnly && (
+                    <span className="small mission-value">{t('mission.result.meanOnly')}</span>
+                  )}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h3 className="mission-h">{t('mission.constraints')}</h3>
+      <ul className="mission-constraints">
+        {live.map((c, i) => {
+          const actual = constraintActual(num, c);
+          return (
+            <li key={i} className={c.ok ? 'is-ok' : 'is-bad'}>
+              <span aria-hidden="true" className="mission-mark">
+                {c.ok ? '✓' : '✕'}{' '}
+              </span>
+              {scenario ? constraintText(t, num, c, scenario) : c.constraint.kind}
+              <span className="sr-only"> – {t(c.ok ? 'mission.c.ok' : 'mission.c.violated')}</span>
+              {!c.ok && actual && (
+                <span className="small muted"> ({t('mission.c.actual', { actual })})</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h3 className="mission-h">{t('mission.budget')}</h3>
+      {budgetEur !== undefined && budgetEur > 0 && (
+        <meter
+          className="mission-meter"
+          min={0}
+          max={budgetEur}
+          value={Math.min(invest, budgetEur)}
+          aria-label={t('mission.budget')}
+        />
+      )}
+      <p className="small">
+        {budgetEur !== undefined
+          ? t('mission.budget.used', { eur: eur(num, invest), budget: eur(num, budgetEur) })
+          : eur(num, invest)}
+      </p>
+      {items.length === 0 ? (
+        <p className="small muted">{t('mission.budget.none')}</p>
+      ) : (
+        <ul className="small mission-invest">
+          {items.map((it) => (
+            <li key={`${it.kind}:${it.ref}`}>
+              {investmentText(t, it)}: {eur(num, it.eur)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mission-actions">
+        {running ? (
+          <>
+            <p className="small" role="status">
+              {t('mission.checking', {
+                done: m.done,
+                total: m.total,
+                phase: t(
+                  m.phase === 'baseline' ? 'mission.phase.baseline' : 'mission.phase.candidate',
+                ),
+              })}
+            </p>
+            <progress max={m.total} value={m.done} aria-label={t('mission.check')} />
+            <button
+              onClick={() => {
+                useMissionStore.getState().cancel();
+              }}
+            >
+              {t('mission.cancel')}
+            </button>
+          </>
+        ) : (
+          <button
+            className="primary"
+            disabled={!scenario || !runIdle}
+            onClick={() => {
+              if (scenario) useMissionStore.getState().check(scenario, revision);
+            }}
+          >
+            {t('mission.check')}
+          </button>
+        )}
+        {!running && <p className="muted small">{t('mission.check.hint', { n: reps })}</p>}
+        {m.status === 'cancelled' && <p className="small muted">{t('mission.cancelled')}</p>}
+        {m.status === 'error' && (
+          <p className="error small" role="alert">
+            {t('mission.error', { message: m.error ?? '' })}
+          </p>
+        )}
+      </div>
+
+      {evaluation && (
+        <div className="mission-result" role="status">
+          {stale && (
+            <p className="warn-note small">
+              <span aria-hidden="true">⚠ </span>
+              {t('mission.stale')}
+            </p>
+          )}
+          <p className={evaluation.passed ? 'welch-ok mission-verdict' : 'mission-verdict'}>
+            <span aria-hidden="true">{evaluation.passed ? '✓ ' : 'ℹ '}</span>
+            {t(evaluation.passed ? 'mission.passed' : 'mission.failed')} –{' '}
+            {t('mission.score', { total: evaluation.score.total, max: evaluation.score.max })}
+          </p>
+          <p className="small">
+            {t('mission.score.goals', { pts: evaluation.score.goals })} ·{' '}
+            {t('mission.score.cost', { pts: evaluation.score.cost })} ·{' '}
+            {t('mission.score.budget', { pts: evaluation.score.budget })}
+          </p>
+          <p className="small" title={t('mission.cost.def')}>
+            {t('mission.cost', {
+              cand: `${num(evaluation.costPerUnit.candidate, 2)} ${t('unit.eurPerUnit')}`,
+              base: `${num(evaluation.costPerUnit.baseline, 2)} ${t('unit.eurPerUnit')}`,
+            })}
+          </p>
+          <details className="small">
+            <summary>{t('mission.howScored')}</summary>
+            <p className="muted">{t('mission.cost.def')}</p>
+            <p className="muted">
+              {t('mission.score.def', { span: `${num(mission.scoring.costSpan * 100, 0)} %` })}
+            </p>
+          </details>
+        </div>
+      )}
+
+      <button
+        className="link mission-abort"
+        onClick={() => {
+          useMissionStore.getState().abort();
+        }}
+      >
+        {t('mission.abort')}
+      </button>
+    </section>
+  );
+}

@@ -2,6 +2,8 @@ import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'imm
 import { create } from 'zustand';
 import type { LayoutObject, Scenario, TrafficWay } from '../domain/schema/scenario';
 import { checkLayout, type Violation } from '../domain/layout-rules/collisions';
+import * as levers from '../domain/planning/levers';
+import type { ConstraintStatus } from '../game/constraints';
 import type { PlaceKind } from '../render/scene';
 
 enablePatches();
@@ -15,6 +17,19 @@ interface HistoryEntry {
 
 export const HISTORY_LIMIT = 200;
 
+/**
+ * Prüfung jeder Änderung vor der Übernahme (Missionsrestriktionen, US-402). Liefert die
+ * Restriktionen, die die Änderung neu verletzt; eine nicht leere Liste verwirft die Änderung.
+ */
+export type EditGuard = (prev: Scenario, next: Scenario) => readonly ConstraintStatus[];
+
+/** Zuletzt abgelehnte Änderung mit Gründen; `seq` unterscheidet gleichlautende Ablehnungen. */
+export interface Rejection {
+  readonly label: string;
+  readonly reasons: readonly ConstraintStatus[];
+  readonly seq: number;
+}
+
 export interface ScenarioState {
   scenario: Scenario | undefined;
   violations: Violation[];
@@ -22,6 +37,11 @@ export interface ScenarioState {
   future: HistoryEntry[];
   /** Zähler, der bei jeder Änderung steigt (für Autosave und Neuaufbau der Szene). */
   revision: number;
+  guard: EditGuard | undefined;
+  rejection: Rejection | undefined;
+  /** Prüfung setzen oder entfernen; `load` entfernt sie ebenfalls. */
+  setGuard(guard: EditGuard | undefined): void;
+  dismissRejection(): void;
   load(scenario: Scenario): void;
   apply(label: string, recipe: (draft: Scenario) => void): void;
   undo(): void;
@@ -37,6 +57,12 @@ export interface ScenarioState {
   updateWay(id: string, patch: Partial<Pick<TrafficWay, 'widthM' | 'direction' | 'usage'>>): void;
   /** Neues Objekt an (x, y) platzieren; liefert die neue ID. */
   addObject(kind: PlaceKind, x: number, y: number): string | undefined;
+  // Planungshebel (US-402)
+  setKanbanCards(pointOfUseId: string, partNo: string, cards: number): void;
+  setTuggerCycle(routeId: string, minutes: number): void;
+  setBaseHeadcount(role: levers.PersonnelRole, count: number): void;
+  addVehicle(typeId: string): void;
+  removeVehicle(typeId: string): void;
 }
 
 function clampRectInto(obj: LayoutObject, widthM: number, depthM: number, x: number, y: number) {
@@ -52,6 +78,16 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   past: [],
   future: [],
   revision: 0,
+  guard: undefined,
+  rejection: undefined,
+
+  setGuard(guard) {
+    set({ guard, rejection: undefined });
+  },
+
+  dismissRejection() {
+    set({ rejection: undefined });
+  },
 
   load(scenario) {
     set((s) => ({
@@ -60,6 +96,8 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
       past: [],
       future: [],
       revision: s.revision + 1,
+      guard: undefined,
+      rejection: undefined,
     }));
   },
 
@@ -68,7 +106,13 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
     if (!current) return;
     const [next, patches, inverse] = produceWithPatches(current, recipe);
     if (patches.length === 0) return;
+    const reasons = get().guard?.(current, next) ?? [];
+    if (reasons.length > 0) {
+      set((s) => ({ rejection: { label, reasons, seq: (s.rejection?.seq ?? 0) + 1 } }));
+      return;
+    }
     set((s) => ({
+      rejection: undefined,
       scenario: next,
       violations: checkLayout(next),
       past: [...s.past, { label, patches, inverse }].slice(-HISTORY_LIMIT),
@@ -293,6 +337,36 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
       d.supply = d.supply.filter(
         (p) => p.pointOfUseId !== id && (p.kind !== 'kanban' || p.sourceId !== id),
       );
+    });
+  },
+
+  setKanbanCards(pointOfUseId, partNo, cards) {
+    get().apply(`Kanban-Karten ${partNo}@${pointOfUseId}`, (d) => {
+      levers.setKanbanCards(d, pointOfUseId, partNo, cards);
+    });
+  },
+
+  setTuggerCycle(routeId, minutes) {
+    get().apply(`Routenzugzyklus ${routeId}`, (d) => {
+      levers.setTuggerCycle(d, routeId, minutes);
+    });
+  },
+
+  setBaseHeadcount(role, count) {
+    get().apply(`Grundbesetzung ${role}`, (d) => {
+      levers.setBaseHeadcount(d, role, count);
+    });
+  },
+
+  addVehicle(typeId) {
+    get().apply(`Fahrzeug hinzufügen ${typeId}`, (d) => {
+      levers.addVehicle(d, typeId);
+    });
+  },
+
+  removeVehicle(typeId) {
+    get().apply(`Fahrzeug entfernen ${typeId}`, (d) => {
+      levers.removeVehicle(d, typeId);
     });
   },
 }));

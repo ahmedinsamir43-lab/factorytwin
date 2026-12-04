@@ -24,9 +24,11 @@ import { loadDemoV1 } from './support/logistics-reference';
  * (1) Rückwirkungsfreiheit des Umbaus auf `recordStock`: Regressionsanker (Log-Hash und
  *     Ereigniszahl wie auf `5de8c32`), `stockMean` und `stockMin` gegen eine eigene Zählung nach
  *     jedem Ereignis, Unabhängigkeit von der Aufteilung des Laufs.
- * (2) `stockEmptyS` = Σ Dauer der Intervalle mit onHandPcs ≤ 0 im Auswertungszeitraum, eigene
- *     Zählung nach jedem Einzelereignis (mit und ohne Einschwingphase, Zwischenstände), und
- *     `stockEmptyS` > 0 ⇔ `stockMin` = 0 bis auf Leerstände der Dauer 0.
+ * (2) `stockEmptyS` = Σ Dauer der Intervalle, in denen der Platz nicht lieferfähig ist
+ *     (onHandPcs < größter Bedarf je Einheit, V-26; ohne Bedarf onHandPcs < 1), im
+ *     Auswertungszeitraum, eigene Zählung nach jedem Einzelereignis (mit und ohne Einschwingphase,
+ *     Zwischenstände); `stockEmptyS` > 0 ⇔ `stockMin` < Bedarf bis auf Leerstände der Dauer 0;
+ *     jede Fehlteilzeit einer Station liegt in der Leerzeit des fehlenden Platzes.
  * (3) Planverbrauch: eigene Herleitung aus Stückliste, Mix und Takt; Ist-Verbrauch je Minute
  *     Betriebszeit ÷ Planverbrauch = Taktausnutzung N · Takt / B × Mixfaktor. Die Taktausnutzung
  *     erklärt den Bandstillstand (|N · Takt − R| ≤ Takt), der Mixfaktor ist erwartungstreu 1.
@@ -108,10 +110,14 @@ interface Trace {
   readonly emptyS: Map<string, number>;
   readonly min: Map<string, number>;
   readonly mean: Map<string, number>;
-  /** Leerstände (onHandPcs ≤ 0), die den Auswertungszeitraum berühren, mit Kalenderzeiten. */
+  /** Größter Bedarf je Einheit je Platz aus der eigenen Herleitung (ohne Bedarf 1). */
+  readonly need: Map<string, number>;
+  /** Leerstände (onHandPcs < Bedarf), die den Auswertungszeitraum berühren, mit Kalenderzeiten. */
   readonly episodes: Map<string, Episode[]>;
-  /** Fehlteilzeit an der Station bei Restbestand > 0 (Bedarf je Einheit > Restmenge), s je Platz. */
-  readonly shortNotEmptyS: Map<string, number>;
+  /** Fehlteilzeit der Station für die Sachnummer des Platzes im Auswertungszeitraum, s. */
+  readonly missingS: Map<string, number>;
+  /** Davon Zeit, in der der Platz nicht als leer gilt (muss 0 sein, V-26), s. */
+  readonly missingNotEmptyS: Map<string, number>;
   /** Zwischenstände: Abweichungen von `stockEmptyS` gegen die Referenz bis zum jeweiligen Zeitpunkt. */
   readonly midChecks: number;
   readonly midMaxRel: number;
@@ -127,18 +133,22 @@ function trace(s: Scenario, seed: number, rep: number, midAt: readonly number[] 
   const m = newModel(s, seed, rep);
   const v = view(m);
   const keys = [...v.slots.keys()];
+  const need = new Map<string, number>();
+  for (const [key, e] of referencePlan(s)) need.set(key, Math.max(1, ...e.perUnit.values()));
+  const needOf = (key: string) => need.get(key) ?? 1;
   const stationOf = (key: string): StationView | undefined => {
     const p = v.slotStation.get(key);
     return p ? v.lines[p.line]?.stations[p.station] : undefined;
   };
   const prevEmpty = new Map<string, boolean>();
   const prevPcs = new Map<string, number>();
-  const prevShort = new Map<string, boolean>();
+  const prevMissing = new Map<string, boolean>();
   const emptyS = new Map<string, number>(); // Fenster [W, ·)
   const emptyAll = new Map<string, number>(); // Fenster [0, ·) für Zwischenstände vor W
   const area = new Map<string, number>();
   const min = new Map<string, number>();
-  const shortNotEmptyS = new Map<string, number>();
+  const missingS = new Map<string, number>();
+  const missingNotEmptyS = new Map<string, number>();
   const open = new Map<string, number>();
   const episodes = new Map<string, Episode[]>();
   const snap = (t: number) => {
@@ -147,14 +157,12 @@ function trace(s: Scenario, seed: number, rep: number, midAt: readonly number[] 
       const pcs = pcsOf(sl);
       const st = stationOf(key);
       prevPcs.set(key, pcs);
-      prevEmpty.set(key, pcs <= 0);
-      prevShort.set(
-        key,
-        pcs > 0 && st?.state === 'missingPart' && st.missingParts.includes(sl.partNo),
-      );
+      const empty = pcs < needOf(key);
+      prevEmpty.set(key, empty);
+      prevMissing.set(key, st?.state === 'missingPart' && st.missingParts.includes(sl.partNo));
       if (t >= W) min.set(key, Math.min(min.get(key) ?? Number.POSITIVE_INFINITY, pcs));
-      if (pcs <= 0 && !open.has(key)) open.set(key, t);
-      if (pcs > 0 && open.has(key)) {
+      if (empty && !open.has(key)) open.set(key, t);
+      if (!empty && open.has(key)) {
         const from = must(open.get(key), key);
         open.delete(key);
         if (t >= W) episodes.set(key, [...(episodes.get(key) ?? []), { from, to: t }]);
@@ -170,7 +178,11 @@ function trace(s: Scenario, seed: number, rep: number, midAt: readonly number[] 
         emptyAll.set(key, (emptyAll.get(key) ?? 0) + (t1 - t0));
       }
       area.set(key, (area.get(key) ?? 0) + must(prevPcs.get(key), key) * (b - a));
-      if (prevShort.get(key)) shortNotEmptyS.set(key, (shortNotEmptyS.get(key) ?? 0) + (b - a));
+      if (prevMissing.get(key)) {
+        missingS.set(key, (missingS.get(key) ?? 0) + (b - a));
+        if (!prevEmpty.get(key))
+          missingNotEmptyS.set(key, (missingNotEmptyS.get(key) ?? 0) + (b - a));
+      }
     }
   };
   snap(0);
@@ -212,8 +224,10 @@ function trace(s: Scenario, seed: number, rep: number, midAt: readonly number[] 
     emptyS,
     min,
     mean,
+    need,
     episodes,
-    shortNotEmptyS,
+    missingS,
+    missingNotEmptyS,
     midChecks,
     midMaxRel,
     bitwise,
@@ -304,7 +318,7 @@ const exactCases: readonly { name: string; s: () => Scenario; seed: number; rep:
   { name: 'Schraubenkreis LR-020 mit 1 Karte', s: screwShortage, seed: 2026, rep: 0 },
 ];
 
-describe('Prüflauf 14 (2): stockEmptyS = Σ Intervalle mit onHandPcs ≤ 0 ab Einschwingende', () => {
+describe('Prüflauf 14 (2): stockEmptyS = Σ Intervalle mit onHandPcs < Bedarf ab Einschwingende', () => {
   it.each(exactCases)('$name', ({ s: mk, seed, rep }) => {
     const s = mk();
     const W = s.experiment.warmUpS;
@@ -331,11 +345,15 @@ describe('Prüflauf 14 (2): stockEmptyS = Σ Intervalle mit onHandPcs ≤ 0 ab E
         key,
       ).toBeLessThanOrEqual(DET_TOL);
       const min = must(r.stockMin[key], key);
+      const nd = tr.need.get(key) ?? 1;
       expect(min).toBeGreaterThanOrEqual(0);
+      // Fehlteilzeit der Station liegt vollständig in der Leerzeit des Platzes (V-26)
+      expect(tr.missingNotEmptyS.get(key) ?? 0, key).toBe(0);
+      expect(got, key).toBeGreaterThanOrEqual((tr.missingS.get(key) ?? 0) * (1 - DET_TOL));
       if (got > 0) {
         positive++;
-        expect(min, key).toBe(0);
-      } else if (min === 0) {
+        expect(min, key).toBeLessThan(nd);
+      } else if (min < nd) {
         // Grenzfall: alle Leerstände im Auswertungszeitraum haben die Dauer 0
         zeroDur++;
         const eps = (tr.episodes.get(key) ?? []).filter((e) => e.to >= W && e.from < E);
@@ -347,7 +365,9 @@ describe('Prüflauf 14 (2): stockEmptyS = Σ Intervalle mit onHandPcs ≤ 0 ab E
       }
     }
     expect(tr.midMaxRel).toBeLessThanOrEqual(DET_TOL);
-    const short = [...tr.shortNotEmptyS].filter(([, x]) => x > 0);
+    const short = [...tr.missingS]
+      .filter(([, x]) => x > 0)
+      .map(([k, x]) => [k, x, r.stockEmptyS[k] ?? 0, r.stockMin[k] ?? 0] as const);
     console.info(
       `[P14 2] ${s.experiment.warmUpS > 0 ? '' : '(W = 0) '}${String(Object.keys(r.stockEmptyS).length)} Plätze, ` +
         `${String(tr.bitwise)} bitgleich; Leerzeit > 0 an ${String(positive)}; Grenzfälle Dauer 0: ${String(zeroDur)} ` +
@@ -357,7 +377,7 @@ describe('Prüflauf 14 (2): stockEmptyS = Σ Intervalle mit onHandPcs ≤ 0 ab E
           .map(([k, x]) => `${k} ${x.toFixed(1)}`)
           .join(
             ', ',
-          )}; Fehlteil bei Restbestand > 0 [s]: ${short.map(([k, x]) => `${k} ${x.toFixed(1)}`).join(', ') || '–'}`,
+          )}; Fehlteilzeit/Leerzeit [s] (Minimum Stk): ${short.map(([k, x, e, mn]) => `${k} ${x.toFixed(1)}/${e.toFixed(1)} (${String(mn)})`).join(', ') || '–'}`,
     );
   });
 
@@ -385,6 +405,25 @@ describe('Prüflauf 14 (2): stockEmptyS = Σ Intervalle mit onHandPcs ≤ 0 ab E
       prev = pcs;
     }
     expect(checked).toBe(true);
+  });
+
+  it('V-26: Schraubenkreis LR-020 mit 1 Karte, Fehlteilzeit von ST-020 bei Restbestand liegt in der Leerzeit', () => {
+    const tr = trace(screwShortage(), 2026, 0);
+    const key = 'LR-020/07-0812';
+    const got = must(tr.r.stockEmptyS[key], key);
+    const miss = must(tr.missingS.get(key), key);
+    const min = must(tr.r.stockMin[key], key);
+    expect(tr.need.get(key)).toBe(6);
+    // Rest 2 Stück (500 mod 6) bleibt liegen: Minimum > 0, aber unter dem Bedarf je Einheit
+    expect(min).toBeGreaterThan(0);
+    expect(min).toBeLessThan(6);
+    expect(miss).toBeGreaterThan(0);
+    expect(got).toBeGreaterThanOrEqual(miss * (1 - DET_TOL));
+    expect(tr.missingNotEmptyS.get(key) ?? 0).toBe(0);
+    console.info(
+      `[P14 V-26] ${key}: Fehlteilzeit ST-020 ${miss.toFixed(1)} s, Leerzeit ${got.toFixed(1)} s, ` +
+        `Minimum ${String(min)} Stk, Bedarf je Einheit 6`,
+    );
   });
 });
 
@@ -432,7 +471,13 @@ describe('Prüflauf 14 (3): Planverbrauch je Regalplatz gegen die Simulation', (
       const plan = slotPlanning(s);
       const ref = referencePlan(s);
       expect([...plan.keys()].sort()).toEqual([...ref.keys()].sort());
+      const slotMaxNeed: unknown = (newModel(s) as unknown as { slotMaxNeed?: unknown })
+        .slotMaxNeed;
+      if (!(slotMaxNeed instanceof Map)) throw new Error('slotMaxNeed nicht gefunden (White-box)');
       for (const [key, p] of plan) {
+        // größter Bedarf je Einheit (V-26) gegen eigene Herleitung und gegen das Modell
+        expect(p.maxQtyPerUnit, key).toBe(Math.max(1, ...must(ref.get(key), key).perUnit.values()));
+        expect(slotMaxNeed.get(key) ?? 1, key).toBe(p.maxQtyPerUnit);
         expect(relErr(p.planPcsPerMin, must(ref.get(key), key).perMin), key).toBeLessThanOrEqual(
           DET_TOL,
         );

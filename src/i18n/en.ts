@@ -277,7 +277,7 @@ export const en: Record<MessageKey, string> = {
   'dash.unit.min': 'min',
   'dash.parts.title': 'Coverage per part number at line racks',
   'dash.parts.note':
-    'Row = rack slot of one part number, column = grid point ({m} min). Coverage = stock at the slot including partly used containers ÷ planned consumption (takt time, variant mix, bill of materials), in minutes of operating time. Level limits per slot from the tugger cycle of the kanban loop and the replenishment lead time RLT = 2 · cycle. Containers in transit are not counted, so “low” is the normal state of correctly sized multi-container loops. Large-container (GLT) staging areas are not included. Missing-part events count per part number and appear only in the first row if the part has several slots. Minimum, empty time and missing-part events in the table are exact over the evaluation period, not from the grid.',
+    'Row = rack slot of one part number, column = grid point ({m} min). Coverage = stock at the slot including partly used containers ÷ planned consumption (takt time, variant mix, bill of materials), in minutes of operating time. Level limits per slot from the tugger cycle of the kanban loop and the replenishment lead time RLT = 2 · cycle. Containers in transit are not counted, so “low” is the normal state of correctly sized multi-container loops. Large-container (GLT) staging areas are not included. Missing-part events count per part number and appear in only one row if the part has several slots. Only the evaluation period is shown. Minimum, empty time and missing-part events in the table are exact over the evaluation period, not from the grid.',
   'dash.reach.empty': 'empty',
   'dash.reach.low': 'low (< RLT)',
   'dash.reach.ok': 'sufficient (≥ RLT)',
@@ -292,5 +292,14 @@ export const en: Record<MessageKey, string> = {
   'dash.col.emptyMin': 'Empty time (calendar min, exact)',
   'dash.pareto.ongoing':
     'Additionally ongoing at the end of the run: {ongoing} min (not in the Pareto).',
+  'dash.parts.limits': 'Limits: cycle {cycle} min, RLT {wbz} min',
+  'dash.parts.summaryEmpty': '{n} of {total} slots ran empty in the evaluation period: {list}.',
+  'dash.parts.summaryNone':
+    'No slot ran empty in the evaluation period; {n} of {total} slots temporarily had less than one tugger cycle of coverage.',
+  'dash.parts.caption':
+    'Sorted by empty time and minimum coverage; values exact over the evaluation period.',
+  'dash.parts.seeRow': 'see {slot}',
+  'dash.col.part': 'Description',
+  'dash.col.worst': 'Worst level',
   'dash.warmUp': 'Warm-up',
 };

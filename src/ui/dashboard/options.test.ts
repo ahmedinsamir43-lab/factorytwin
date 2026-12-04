@@ -18,8 +18,7 @@ const th: ChartTheme = {
   muted: '#555555',
   border: '#dddddd',
   surface: '#ffffff',
-  critical: '#b3261e',
-  warn: '#f9a825',
+  reach: { empty: '#8e1b15', critical: '#e08e00', low: '#9cc0ea', ok: '#dde5ee' },
   series: ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006', '#000007', '#000008'],
 };
 
@@ -185,6 +184,7 @@ describe('Dashboard: Bestand je Sachnummer (K2/H4)', () => {
       describe: (_k, x) => String(x),
       timeAxis: 'Zeit',
       formatTime: String,
+      warmUpS: 0,
     }) as {
       series: { data: number[][] }[];
       visualMap: { pieces: { color: string; label: string }[] };
@@ -201,10 +201,32 @@ describe('Dashboard: Bestand je Sachnummer (K2/H4)', () => {
     ]);
     expect(o.yAxis.data).toEqual(['LR-1/A-1', 'LR-1/A-2']);
     expect(o.visualMap.pieces.map((p) => p.color)).toEqual([
-      th.critical,
-      th.warn,
-      '#00000173',
-      '#000001',
+      th.reach.empty,
+      th.reach.critical,
+      th.reach.low,
+      th.reach.ok,
+    ]);
+  });
+});
+
+describe('Dashboard: Heatmap nur im Auswertungszeitraum (H-neu-1)', () => {
+  it('Spalten vor dem Ende der Einschwingphase entfallen', () => {
+    const ps = { intervalS: 60, t: [0, 60, 120], values: { 'slot:LR-1/A-1': [0, 3, 5] } };
+    const o = partHeatmapOption(th, {
+      series: ps,
+      keys: ['slot:LR-1/A-1'],
+      name: String,
+      levelOf: (_k, x) => (x <= 0 ? 'empty' : 'ok'),
+      levelLabel: String,
+      describe: String,
+      timeAxis: 'Zeit',
+      formatTime: String,
+      warmUpS: 60,
+    }) as { series: { data: number[][] }[]; xAxis: { data: string[] } };
+    expect(o.xAxis.data).toEqual(['60', '120']);
+    expect(o.series[0]?.data).toEqual([
+      [0, 0, 3],
+      [1, 0, 3],
     ]);
   });
 });

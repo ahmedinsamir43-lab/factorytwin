@@ -278,20 +278,30 @@ export const de = {
   'dash.unit.min': 'min',
   'dash.parts.title': 'Reichweite je Sachnummer am Linienregal',
   'dash.parts.note':
-    'Zeile = Regalplatz einer Sachnummer, Spalte = Rasterpunkt ({m} min). Reichweite = Bestand am Platz einschließlich Anbruchmenge ÷ Planverbrauch (Taktzeit, Variantenmix, Stückliste), in Minuten Betriebszeit. Stufengrenzen je Platz aus dem Routenzugzyklus des Kanban-Regelkreises und der Wiederbeschaffungszeit WBZ = 2 · Zyklus. Behälter im Zulauf zählen nicht mit; „knapp“ ist daher bei richtig dimensionierten Mehrbehälter-Kreisen der Normalzustand. GLT-Bereitstellflächen sind nicht enthalten. Fehlteilereignisse zählen je Sachnummer und stehen bei mehreren Plätzen nur in der ersten Zeile. Minimum, Leerzeit und Fehlteilereignisse in der Tabelle sind exakt über den Auswertungszeitraum, nicht aus dem Raster.',
+    'Zeile = Regalplatz einer Sachnummer, Spalte = Rasterpunkt ({m} min). Reichweite = Bestand am Platz einschließlich Anbruchmenge ÷ Planverbrauch (Taktzeit, Variantenmix, Stückliste), in Minuten Betriebszeit. Stufengrenzen je Platz aus dem Routenzugzyklus des Kanban-Regelkreises und der Wiederbeschaffungszeit WBZ = 2 · Zyklus. Behälter im Zulauf zählen nicht mit; „knapp“ ist daher bei richtig dimensionierten Mehrbehälter-Kreisen der Normalzustand. GLT-Bereitstellflächen sind nicht enthalten. Fehlteilereignisse zählen je Sachnummer und stehen bei mehreren Plätzen nur in einer Zeile. Gezeigt wird nur der Auswertungszeitraum. Minimum, Leerzeit und Fehlteilereignisse in der Tabelle sind exakt über den Auswertungszeitraum, nicht aus dem Raster.',
   'dash.reach.empty': 'leer',
   'dash.reach.low': 'knapp (< WBZ)',
   'dash.reach.ok': 'ausreichend (≥ WBZ)',
   'dash.col.slot': 'Regalplatz / Sachnummer',
   'dash.col.minPcs': 'Minimum (Stk, exakt)',
   'dash.col.missingEvents': 'Fehlteilereignisse je Sachnummer',
-  'dash.parts.cell': '{pcs} Stk · {lt} Behälter · Reichweite {reach} min',
+  'dash.parts.cell': '{pcs} Stk · {lt} LT · Reichweite {reach} min',
   'dash.reach.critical': 'kritisch (< 1 Routenzugzyklus)',
   'dash.col.planRate': 'Planverbrauch (Stk/h)',
   'dash.col.limits': 'Zyklus / WBZ (min)',
   'dash.col.minReach': 'min. Reichweite (min)',
   'dash.col.emptyMin': 'Leerzeit (min Kalenderzeit, exakt)',
   'dash.pareto.ongoing': 'Zusätzlich bei Laufende andauernd: {ongoing} min (nicht im Pareto).',
+  'dash.parts.limits': 'Grenzen: Zyklus {cycle} min, WBZ {wbz} min',
+  'dash.parts.summaryEmpty':
+    '{n} von {total} Plätzen im Auswertungszeitraum leer gelaufen: {list}.',
+  'dash.parts.summaryNone':
+    'Kein Platz ist im Auswertungszeitraum leer gelaufen; {n} von {total} Plätzen lagen zeitweise unter einem Routenzugzyklus Reichweite.',
+  'dash.parts.caption':
+    'Sortiert nach Leerzeit und minimaler Reichweite; Werte exakt über den Auswertungszeitraum.',
+  'dash.parts.seeRow': 's. {slot}',
+  'dash.col.part': 'Benennung',
+  'dash.col.worst': 'ungünstigste Stufe',
   'dash.warmUp': 'Einschwingphase',
 } as const;
 

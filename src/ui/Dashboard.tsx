@@ -79,8 +79,51 @@ export default function Dashboard() {
   });
   // Kennwerte je Reihe über den Auswertungszeitraum (aus den Rasterwerten)
   const evalIdx = result.series.t.flatMap((x, i) => (x >= warmUpS ? [i] : []));
-  const partKeys = partSeriesKeys(result.series, objects ?? []);
   const slotOf = (key: string) => key.slice(key.indexOf(':') + 1);
+  const describePart = new Map(scenario?.parts.map((p) => [p.partNo, p.description]) ?? []);
+  // Plätze nach Kritikalität: Leerzeit absteigend, dann minimale Reichweite aufsteigend (M3)
+  const partStats = partSeriesKeys(result.series, objects ?? [])
+    .map((k) => {
+      const slot = slotOf(k);
+      const pl = planning.get(slot);
+      const minPcs = result.stockMin[slot];
+      const partNo = slot.slice(slot.indexOf('/') + 1);
+      return {
+        key: k,
+        slot,
+        partNo,
+        description: describePart.get(partNo) ?? '',
+        plan: pl,
+        minPcs,
+        minReach: pl && minPcs !== undefined ? reachMin(minPcs, pl) : undefined,
+        worst: pl && minPcs !== undefined ? reachLevel(minPcs, pl) : undefined,
+        emptyMin: (result.stockEmptyS[slot] ?? 0) / 60,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.emptyMin - a.emptyMin ||
+        (a.minReach ?? Number.POSITIVE_INFINITY) - (b.minReach ?? Number.POSITIVE_INFINITY) ||
+        a.slot.localeCompare(b.slot),
+    );
+  const partKeys = partStats.map((p) => p.key);
+  const slotLabel = (slot: string) => slot.replace('/', ' · ');
+  // Fehlteilereignisse zählen je Sachnummer: Wert nur in der ersten Zeile, sonst Verweis (M4)
+  const firstSlotOfPart = new Map<string, string>();
+  for (const p of partStats)
+    if (!firstSlotOfPart.has(p.partNo)) firstSlotOfPart.set(p.partNo, p.slot);
+  const emptied = partStats.filter((p) => p.emptyMin > 0);
+  const belowCycle = partStats.filter((p) => p.worst === 'critical').length;
+  const partsSummary =
+    emptied.length > 0
+      ? t('dash.parts.summaryEmpty', {
+          n: emptied.length,
+          total: partStats.length,
+          list: emptied
+            .map((p) => `${slotLabel(p.slot)} (${p.description}) ${num(p.emptyMin, 0)} min`)
+            .join('; '),
+        })
+      : t('dash.parts.summaryNone', { n: belowCycle, total: partStats.length });
   const levelOf = (k: string, ltEq: number) => {
     const pl = planning.get(slotOf(k));
     if (!pl) return ltEq <= 0 ? 'empty' : 'ok';
@@ -89,39 +132,28 @@ export default function Dashboard() {
   const heat = partHeatmapOption(theme, {
     series: result.series,
     keys: partKeys,
-    name: (k) => slotOf(k).replace('/', ' · '),
+    name: (k) => slotLabel(slotOf(k)),
     levelOf,
     levelLabel: (l) => t(`dash.reach.${l}`),
     describe: (k, ltEq) => {
-      const pl = planning.get(slotOf(k));
+      const slot = slotOf(k);
+      const pl = planning.get(slot);
       const pcs = ltEq * (pl?.qtyPerContainer ?? 1);
-      return t('dash.parts.cell', {
+      const desc = describePart.get(slot.slice(slot.indexOf('/') + 1)) ?? '';
+      return `${desc}<br/>${t('dash.parts.cell', {
         pcs: num(pcs, 0),
         lt: num(ltEq, 1),
         reach: pl ? num(reachMin(pcs, pl), 0) : '–',
-      });
+      })}${
+        pl
+          ? `<br/>${t('dash.parts.limits', { cycle: num(pl.cycleMin, 0), wbz: num(pl.wbzMin, 0) })}`
+          : ''
+      }`;
     },
     timeAxis: t('dash.time'),
     formatTime: when,
+    warmUpS,
   });
-  const partStats = partKeys.map((k) => {
-    const slot = slotOf(k);
-    const pl = planning.get(slot);
-    const minPcs = result.stockMin[slot];
-    return {
-      key: k,
-      slot,
-      plan: pl,
-      minPcs,
-      minReach: pl && minPcs !== undefined ? reachMin(minPcs, pl) : undefined,
-      emptyMin: (result.stockEmptyS[slot] ?? 0) / 60,
-      partNo: slot.slice(slot.indexOf('/') + 1),
-    };
-  });
-  // Fehlteilereignisse zählen je Sachnummer: nur in der ersten Zeile der Sachnummer zeigen
-  const firstRowOfPart = new Set(
-    partStats.filter((p, i) => partStats.findIndex((q) => q.partNo === p.partNo) === i),
-  );
   const states = kind === 'station' ? result.stationStates : result.tuggerStates;
   const stateOpt = stateShareOption(theme, {
     kind,
@@ -222,18 +254,28 @@ export default function Dashboard() {
           <div className="dash-card-head">
             <h3 id="dash-parts">{t('dash.parts.title')}</h3>
           </div>
+          <p className="small" role="status">
+            {partsSummary}
+          </p>
           <EChart
             option={heat}
             height={90 + 18 * partKeys.length}
-            label={`${t('dash.parts.title')}, ${t('dash.unit.min')}`}
+            label={`${t('dash.parts.title')}: ${partsSummary}`}
           />
           <p className="muted small">{t('dash.parts.note', { m: result.series.intervalS / 60 })}</p>
           <details>
             <summary>{t('dash.table')}</summary>
             <table className="dash-table">
+              <caption className="muted small">{t('dash.parts.caption')}</caption>
               <thead>
                 <tr>
                   <th scope="col">{t('dash.col.slot')}</th>
+                  <th scope="col" className="text">
+                    {t('dash.col.part')}
+                  </th>
+                  <th scope="col" className="text">
+                    {t('dash.col.worst')}
+                  </th>
                   <th scope="col">{t('dash.col.planRate')}</th>
                   <th scope="col">{t('dash.col.limits')}</th>
                   <th scope="col">{t('dash.col.minPcs')}</th>
@@ -245,7 +287,9 @@ export default function Dashboard() {
               <tbody>
                 {partStats.map((p) => (
                   <tr key={p.key}>
-                    <th scope="row">{p.slot.replace('/', ' · ')}</th>
+                    <th scope="row">{slotLabel(p.slot)}</th>
+                    <td className="text">{p.description}</td>
+                    <td className="text">{p.worst ? t(`dash.reach.${p.worst}`) : '–'}</td>
                     <td>{p.plan ? num(p.plan.planPcsPerMin * 60, 0) : '–'}</td>
                     <td>
                       {p.plan ? `${num(p.plan.cycleMin, 0)} / ${num(p.plan.wbzMin, 0)}` : '–'}
@@ -254,7 +298,11 @@ export default function Dashboard() {
                     <td>{p.minReach === undefined ? '–' : num(p.minReach, 0)}</td>
                     <td>{num(p.emptyMin, 1)}</td>
                     <td>
-                      {firstRowOfPart.has(p) ? (result.missingPartEvents[p.partNo] ?? 0) : '↑'}
+                      {firstSlotOfPart.get(p.partNo) === p.slot
+                        ? (result.missingPartEvents[p.partNo] ?? 0)
+                        : t('dash.parts.seeRow', {
+                            slot: slotLabel(firstSlotOfPart.get(p.partNo) ?? ''),
+                          })}
                     </td>
                   </tr>
                 ))}

@@ -39,6 +39,11 @@
   --series-6: #008a17;
   --series-7: #6a4ce2;
   --series-8: #ec4647;
+  /* Reichweitenstufen (US-301): Helligkeit geordnet, „leer“ ≥ 3 : 1 gegen knapp und ausreichend */
+  --reach-ok: #dde5ee;
+  --reach-low: #9cc0ea;
+  --reach-critical: #e08e00;
+  --reach-empty: #8e1b15;
   /* Zustandsfarben, schemaunabhängig (Hintergrund / Text) */
   --state-missing-bg: #b3261e;
   --state-missing-text: #ffffff;
@@ -92,6 +97,10 @@
     --series-6: #0aac23;
     --series-7: #9887ef;
     --series-8: #eb6263;
+    --reach-ok: #2b3644;
+    --reach-low: #2f5a8c;
+    --reach-critical: #d08a10;
+    --reach-empty: #ff9b91;
     color-scheme: dark;
   }
 }
@@ -129,6 +138,10 @@
   --series-6: #0aac23;
   --series-7: #9887ef;
   --series-8: #eb6263;
+  --reach-ok: #2b3644;
+  --reach-low: #2f5a8c;
+  --reach-critical: #d08a10;
+  --reach-empty: #ff9b91;
   color-scheme: dark;
 }
 
@@ -876,6 +889,11 @@ h3.small {
   text-align: left;
 }
 
+.dash-table th.text,
+.dash-table td.text {
+  text-align: left;
+}
+
 /* Regalplatz und Sachnummer nicht trennen; breite Tabellen scrollen in der Karte */
 .dash-table th[scope='row'] {
   white-space: nowrap;
@@ -883,6 +901,11 @@ h3.small {
 
 .dash-card details {
   overflow-x: auto;
+}
+
+.dash-overlay:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .dash-table caption {

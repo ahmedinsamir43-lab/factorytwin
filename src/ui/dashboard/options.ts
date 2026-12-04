@@ -18,9 +18,8 @@ export interface ChartTheme {
   readonly surface: string;
   /** Kategoriale Farben in fester Reihenfolge (8 Plätze). */
   readonly series: readonly string[];
-  /** Zustandsfarben (reserviert, nur mit Beschriftung): Fehlteil bzw. Warnung. */
-  readonly critical: string;
-  readonly warn: string;
+  /** Reichweitenstufen der Heatmap mit geordneter Helligkeit (Tokens `--reach-*`). */
+  readonly reach: Readonly<Record<ReachLevel, string>>;
 }
 
 export type InventoryGroup = 'wip' | 'lineRack' | 'supermarket' | 'staging' | 'storage' | 'empties';
@@ -384,14 +383,8 @@ export interface PartHeatmapInput {
   readonly describe: (key: string, ltEq: number) => string;
   readonly timeAxis: string;
   readonly formatTime: (s: number) => string;
-}
-
-/** Hängt einen Deckkraftwert (0–1) als Hex-Alpha an eine Tokenfarbe `#rrggbb` an. */
-function withAlpha(hex: string, alpha: number): string {
-  const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255)
-    .toString(16)
-    .padStart(2, '0');
-  return hex.length === 7 ? `${hex}${a}` : hex;
+  /** Ende der Einschwingphase in s; gezeigt wird nur der Auswertungszeitraum (UI-Review H-neu-1). */
+  readonly warmUpS: number;
 }
 
 /**
@@ -401,22 +394,18 @@ function withAlpha(hex: string, alpha: number): string {
  */
 export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChartsCoreOption {
   const { t, values, intervalS } = inp.series;
-  const start = t[0] ?? 0;
+  // nur der Auswertungszeitraum, wie Tabelle und Kopfzeile (UI-Review H-neu-1)
+  const cols = t.flatMap((x, i) => (x >= inp.warmUpS ? [i] : []));
+  const start = t[cols[0] ?? 0] ?? 0;
   const end = t[t.length - 1] ?? 0;
   const labelEvery = Math.max(1, Math.round(timeAxisInterval(end - start) / intervalS));
-  const base = th.series[0] ?? th.text;
-  const color: Record<ReachLevel, string> = {
-    empty: th.critical,
-    critical: th.warn,
-    low: withAlpha(base, 0.45),
-    ok: base,
-  };
+  const color = th.reach;
   // Wert der Zelle = Index der Stufe; die Stufe hängt über T_Z und WBZ vom Platz ab (A-61)
   const data: [number, number, number][] = [];
   inp.keys.forEach((k, row) => {
     const v = values[k] ?? [];
-    t.forEach((_x, col) => {
-      const x = v[col];
+    cols.forEach((src, col) => {
+      const x = v[src];
       if (x !== undefined && Number.isFinite(x))
         data.push([col, row, REACH_LEVELS.indexOf(inp.levelOf(k, x))]);
     });
@@ -439,8 +428,9 @@ export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChart
       formatter: (p: { value: [number, number, number] }) => {
         const [col, row, level] = p.value;
         const k = inp.keys[row] ?? '';
-        const x = values[k]?.[col] ?? Number.NaN;
-        return `${inp.name(k)} · ${inp.formatTime(t[col] ?? 0)}<br/>${inp.describe(k, x)}<br/>${inp.levelLabel(REACH_LEVELS[level] ?? 'ok')}`;
+        const src = cols[col] ?? 0;
+        const x = values[k]?.[src] ?? Number.NaN;
+        return `${inp.name(k)} · ${inp.formatTime(t[src] ?? 0)}<br/>${inp.describe(k, x)}<br/>${inp.levelLabel(REACH_LEVELS[level] ?? 'ok')}`;
       },
     },
     visualMap: {
@@ -451,11 +441,13 @@ export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChart
       left: 'center',
       itemSymbol: 'rect',
       textStyle: { color: th.text },
+      // kein Ausblenden per Klick: ausgeblendete Zellen sähen wie fehlende Daten aus
+      selectedMode: false,
       pieces: REACH_LEVELS.map((l, i) => ({ value: i, label: inp.levelLabel(l), color: color[l] })),
     },
     xAxis: {
       type: 'category',
-      data: t.map((x) => inp.formatTime(x)),
+      data: cols.map((i) => inp.formatTime(t[i] ?? 0)),
       name: inp.timeAxis,
       nameLocation: 'middle',
       nameGap: 28,

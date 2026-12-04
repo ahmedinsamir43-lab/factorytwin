@@ -193,6 +193,24 @@ describe('Zeichenfläche: Paletten', () => {
       ).toBeGreaterThanOrEqual(GRAPHIC);
   });
 
+  it.each([
+    ['hell', light],
+    ['dunkel', dark],
+  ] as const)(
+    '%s: Reichweitenstufen – „leer“ ≥ 3 : 1 gegen knapp/ausreichend, Helligkeit geordnet',
+    (_name, tk) => {
+      const g = (k: string) => tk.get(k) ?? 0;
+      for (const k of ['--reach-low', '--reach-ok'])
+        expect(contrast(g('--reach-empty'), g(k)), k).toBeGreaterThanOrEqual(GRAPHIC);
+      const lum = ['--reach-ok', '--reach-low', '--reach-critical', '--reach-empty'].map((k) =>
+        luminance(g(k)),
+      );
+      const asc = lum.every((v, i) => i === 0 || v > (lum[i - 1] ?? 0));
+      const desc = lum.every((v, i) => i === 0 || v < (lum[i - 1] ?? 0));
+      expect(asc || desc, 'monotone Helligkeit').toBe(true);
+    },
+  );
+
   it('Zustandsplaketten (schemaunabhängig): Symbol ≥ 4,5 : 1', () => {
     for (const [k, s] of Object.entries(stationStateStyle))
       expect(contrast(s.symbolColor, s.color), k).toBeGreaterThanOrEqual(TEXT);

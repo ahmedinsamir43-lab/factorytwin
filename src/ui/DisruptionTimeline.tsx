@@ -37,6 +37,19 @@ export function DisruptionTimeline({ endTime }: { endTime: number }) {
       ro.disconnect();
     };
   }, []);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  // Klick außerhalb schließt die Liste, ohne den Fokus zu verschieben (N-a)
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && e.target instanceof Node && !wrapRef.current.contains(e.target))
+        setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
   const marks = disruptionMarks(scenario, t).filter((m) => m.at >= 0 && m.at <= endTime);
   const groups = clusterMarks(marks, endTime, (MARK_PX + GAP_PX) / widthPx);
   const pct = (s: number) => `${String((Math.min(s, endTime) / endTime) * 100)}%`;
@@ -48,6 +61,7 @@ export function DisruptionTimeline({ endTime }: { endTime: number }) {
   return (
     <span
       className="timeline-wrap"
+      ref={wrapRef}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && open) {
           e.stopPropagation();

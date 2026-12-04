@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import type { MessageKey } from '../i18n';
-import { formatSimClock } from '../render/interpolation';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
-import { useNumberFormat, useT } from './useT';
+import { useFormatWhen, useNumberFormat, useT } from './useT';
 
 function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
   const t = useT();
@@ -64,7 +63,7 @@ export function KpiPanel() {
   const time = snapshot?.time ?? 0;
   const inWarmUp = snapshot !== undefined && time < warmUp;
   const kpis = inWarmUp ? undefined : (result?.kpis ?? snapshot?.kpis);
-  const day = t('run.day');
+  const when = useFormatWhen();
   const stationUtil = result
     ? Object.values(result.stationStates).map((st) => {
         const total = Object.values(st).reduce((a, b) => a + b, 0);
@@ -89,8 +88,8 @@ export function KpiPanel() {
       ) : (
         <p className="muted small">
           {t('panel.period', {
-            from: formatSimClock(warmUp, 6, day),
-            to: formatSimClock(time, 6, day),
+            from: when(warmUp),
+            to: when(time),
             h: fmt((time - warmUp) / 3600, 1),
           })}
         </p>

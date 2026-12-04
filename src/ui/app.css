@@ -99,6 +99,7 @@ body {
 .header-actions,
 .toolbar,
 .run-controls {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -459,7 +460,6 @@ table.small td {
 }
 
 .timeline-wrap {
-  position: relative;
   display: flex;
   flex: 1 1 100%;
   flex-direction: column;
@@ -536,7 +536,7 @@ table.small td {
 }
 
 .timeline-legend {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 .swatch-warmup {
@@ -549,10 +549,11 @@ table.small td {
 }
 
 /* Ereignisliste als Popover über der Fußleiste, damit die Zeichenfläche nicht springt (Befund M-4) */
+/* über der ganzen Fußleiste, links am Auslöser verankert: Uhr und Status bleiben sichtbar (M-a) */
 .disruption-list ol {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 0.3rem);
+  left: 0;
+  bottom: calc(100% + 0.6rem);
   z-index: 20;
   width: min(30rem, 90vw);
   max-height: 16rem;

@@ -6,6 +6,7 @@ import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useChartTheme } from './dashboard/chart-theme';
 import { EChart } from './dashboard/EChart';
+import ExperimentPanel from './ExperimentPanel';
 import {
   INVENTORY_GROUPS,
   INVENTORY_UNIT,
@@ -62,6 +63,7 @@ export default function Dashboard() {
       <section className="dashboard" aria-labelledby="dash-title">
         <h2 id="dash-title">{t('dash.title')}</h2>
         <p className="muted">{t('dash.empty')}</p>
+        <ExperimentPanel />
       </section>
     );
   }
@@ -422,6 +424,7 @@ export default function Dashboard() {
           </details>
         )}
       </article>
+      <ExperimentPanel />
     </section>
   );
 }

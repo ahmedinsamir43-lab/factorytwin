@@ -303,6 +303,37 @@ export const de = {
   'dash.col.part': 'Benennung',
   'dash.col.worst': 'ungünstigste Stufe',
   'dash.warmUp': 'Einschwingphase',
+  'exp.title': 'Replikationsversuch',
+  'exp.note':
+    'Unabhängige Wiederholungen des Laufs mit eigenen Zufallszahlenströmen (Startwert {seed}); Replikation 1 entspricht dem Einzellauf. Je Kennzahl werden Mittelwert und {level}-%-Konfidenzintervall nach Student-t berechnet, jeweils über den Auswertungszeitraum nach der Einschwingphase.',
+  'exp.replications': 'Replikationen',
+  'exp.replications.hint': '{min} bis {max}',
+  'exp.warmUp': 'Einschwingphase',
+  'exp.warmUp.hint': '0 bis {max} h, in Schritten von 0,25 h',
+  'exp.runLength': 'Auswertungszeitraum je Replikation: {h} h',
+  'exp.invalid': 'Ungültiger Wert; zulässig sind {range}.',
+  'exp.start': 'Versuch starten',
+  'exp.cancel': 'Abbrechen',
+  'exp.progress': 'Fortschritt des Versuchs',
+  'exp.progress.text': '{done} von {total} Replikationen fertig · {workers} parallele Worker',
+  'exp.done': '{n} Replikationen in {s} s gerechnet.',
+  'exp.cancelled': 'Versuch abgebrochen; es liegen keine Ergebnisse vor.',
+  'exp.error': 'Versuch fehlgeschlagen: {message}',
+  'exp.stale':
+    'Das Szenario wurde nach dem Versuch geändert. Die Werte beziehen sich auf den vorherigen Stand; bitte neu starten.',
+  'exp.config':
+    'n = {n} Replikationen · Einschwingphase {warmUp} h · Auswertungszeitraum {runLength} h · Startwert {seed}',
+  'exp.caption': 'Kennzahlen über {n} Replikationen mit {level}-%-Konfidenzintervall',
+  'exp.col.kpi': 'Kennzahl',
+  'exp.col.unit': 'Einheit',
+  'exp.col.mean': 'Mittelwert',
+  'exp.col.half': '± Halbweite',
+  'exp.col.low': 'KI unten',
+  'exp.col.high': 'KI oben',
+  'exp.col.rel': 'rel. Halbweite',
+  'exp.rel.note':
+    'Relative Halbweite = Halbweite / |Mittelwert|. Liegt sie über 5 %, empfiehlt sich eine höhere Zahl von Replikationen (Law 2015, Abschn. 9.4.1 und 9.5.2).',
+  'exp.notShown': 'Nicht aufgeführt, weil in mindestens einer Replikation nicht definiert: {keys}.',
 } as const;
 
 export type MessageKey = keyof typeof de;

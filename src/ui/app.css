@@ -912,3 +912,69 @@ h3.small {
   text-align: left;
   caption-side: top;
 }
+
+/* Replikationsversuch (US-302) */
+.exp-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: flex-start;
+  margin: 0.5rem 0;
+}
+
+.exp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 10rem;
+}
+
+.exp-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.exp-input input {
+  font: inherit;
+  width: 6rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+}
+
+.exp-input input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.exp-runlength {
+  align-self: center;
+  margin: 0;
+}
+
+.exp-actions {
+  align-self: center;
+}
+
+.exp-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.exp-progress progress {
+  width: min(20rem, 100%);
+  accent-color: var(--accent);
+}
+
+.warn-note {
+  border-left: 3px solid var(--error);
+  padding-left: 0.5rem;
+}
+
+.exp-table-wrap {
+  overflow-x: auto;
+}

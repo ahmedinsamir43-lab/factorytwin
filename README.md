@@ -6,7 +6,7 @@
 
 FactoryTwin ist eine browserbasierte Anwendung zur Layoutplanung und zur ereignisdiskreten Materialflusssimulation einer automobilen Vormontage (Demo: Cockpit-Vormontage aus Sicht eines OEM). Ein Hallenlayout wird im 1-m-Raster editiert, die Versorgung der Montagelinie per Kanban und Routenzug läuft reproduzierbar im Zeitraffer, und Kennzahlen wie Ausbringung, Durchlaufzeit und Bandstillstand durch Fehlteile werden live angezeigt. Das Projekt ist ein **digitales Modell** (keine Kopplung an reale Daten, siehe Abschnitt „Einordnung“), alle Szenariodaten sind synthetisch.
 
-**Stand:** Meilenstein M1 (MVP) abgeschlossen; M2 (Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS) umgesetzt, Pull Request offen. Was erst in M3 bis M5 folgt, ist im Abschnitt „Funktionsumfang“ gekennzeichnet.
+**Stand:** Meilenstein M1 (MVP) abgeschlossen; M2 (Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS) umgesetzt; M3 (Auswertung, Variantenvergleich, Isometrie, Farbschema) umgesetzt, Pull Request offen. Was erst in M4 und M5 folgt, ist im Abschnitt „Funktionsumfang“ gekennzeichnet.
 
 ## Vorführung
 
@@ -55,13 +55,29 @@ Ziele des Projekts:
 - **Regelprüfung:** Wegbreitenprüfung in Anlehnung an ASR A1.8 und Erreichbarkeit je Fahrzeugart (A-46).
 - **Demo-Szenario v1** (`scenarios/demo-cockpit.json`) mit allen M2-Teilmodellen; Referenzszenario v0 (`scenarios/reference/`) für die Regression.
 
+### Umgesetzt in M3 (US-301 bis US-310)
+
+Die Auswertung liegt im Reiter „Auswertung“ (neben „Layout“). Alle Auswertungen laufen im Browser; der Simulationskern ist von ihnen rückwirkungsfrei (Ereignisprotokoll und Kennzahlen bleiben bitgleich, geprüft in den Prüfläufen 13 bis 20a).
+
+- **Kennzahlen-Dashboard** (US-301, ECharts): Bestandsverläufe, gestapelte Zustandsanteile je Ressource, Stillstands-Pareto und Reichweite je Sachnummer am Linienregal; jeweils mit Legende, Einheit und Zeitbezug (A-59 bis A-61).
+- **Replikationsversuch** (US-302): mehrere Replikationen mit verworfener Einschwingphase im Worker-Pool, Fortschrittsanzeige, Mittelwert und 95-%-Konfidenzintervall (Student-t) je Kennzahl; Replikationszahl und Einschwingphase sind einstellbar (A-62).
+- **Variantenvergleich** (US-303): Variante A wird festgehalten, Variante B ist der aktuelle Stand. Beide laufen mit gemeinsamen Zufallszahlen (CRN); je Kennzahl wird die Differenz B − A mit gepaartem Konfidenzintervall und Kennzeichnung „signifikant“ bzw. „nicht nachweisbar“ ausgewiesen, ergänzt um Bestandskennzahlen (A-63, A-64).
+- **Verkehrsauswertung** (US-304): Heatmap der Durchfahrten bzw. Wartezeit je Wegabschnitt und Stunde sowie Verkehrsfluss nach Fahrzeugart (Spaghetti-Diagramm als Verdichtung je Fahrzeugart), ein- und ausblendbar (A-65).
+- **Von-Nach-Matrix** (US-305): Transportbeziehungen in Ladungsträgern (LT), Transporteinheiten (TE) und Fahrten mit Transportaufwand (LT·m bzw. TE·m), konsistent mit den Platzzählern (A-66).
+- **Sankey-Diagramm** (US-308): Mengenströme zwischen Bereichstypen einschließlich Leergut, aus derselben Matrix abgeleitet (A-70).
+- **Welch-Karte** (US-307): grafische Prüfung der Einschwingphase aus gleitenden Mittelwerten über mehrere Replikationen für Ausbringung, Umlaufbestand und die Bestände der Kanban-Kreise (A-69).
+- **CSV-Export** (US-306): Einzellauf, Versuchszusammenfassung und Werte je Replikation; Trennzeichen und Dezimalzeichen wählbar; Metadaten mit Szenario-Hash, Startwert und Replikationen (A-67).
+- **Isometrische Ansicht** (US-309): Umschalter Draufsicht/Isometrie über der Zeichenfläche; Objekte als Quader mit typabhängiger Höhe (A-68), Fahrzeuge und Zustände wie in der Draufsicht. Bearbeitet wird nur in der Draufsicht ([ADR-0016](docs/adr/0016-isometrische-ansicht.md)).
+- **Farbschema** (US-310): System, Hell oder Dunkel in der Kopfzeile, Wahl im Browser gespeichert; Zeichenfläche und Diagramme wechseln ohne Neuladen; Kontraste nach WCAG 2.1 AA geprüft ([ADR-0015](docs/adr/0015-farbschema-hell-dunkel.md)).
+
+**Bedienung (Kurzfassung):** Simulation im Reiter „Layout“ starten, dann im Reiter „Auswertung“ den Lauf auswerten. Für den Replikationsversuch Anzahl (mindestens 5 empfohlen) und Einschwingphase einstellen und den Versuch starten; Intervalle, Welch-Karte und die Zusammenfassungs-CSV beziehen sich auf diesen Versuch. Für den Variantenvergleich die Ausgangsvariante festhalten, das Szenario ändern und den Vergleich starten. Konfidenzintervalle gelten je Kennzahl einzeln (keine Korrektur für Mehrfachvergleiche).
+
 ### Geplant (noch nicht umgesetzt)
 
-| Meilenstein | Inhalt                                                                                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M3          | Dashboard, Replikationen im Worker-Pool, A/B-Variantenvergleich mit gemeinsamen Zufallszahlen, Heatmap, Von-Nach-Matrix, CSV-Export, isometrische Ansicht (US-309) |
-| M4          | Missionen mit Budget und Restriktionen; optional Datenimport                                                                                                       |
-| M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test                                                                                      |
+| Meilenstein | Inhalt                                                                        |
+| ----------- | ----------------------------------------------------------------------------- |
+| M4          | Missionen mit Budget und Restriktionen; optional Datenimport                  |
+| M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test |
 
 Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
 
@@ -112,15 +128,15 @@ flowchart TB
 | `src/sim`          | Simulationskern (Uhr, Event-Queue, Zufallszahlen, Statistik), Fabrikmodell, Routing, Replikationen |
 | `src/domain`       | Datenvertrag (Zod), Layout-Geometrie, Wegegraph, Regelprüfung                                      |
 | `src/store`        | Zustand der Anwendung, Szenario-Historie, Worker-Client, Persistenz                                |
-| `src/render`       | PixiJS-Szene und Interpolation der Fahrzeugbewegung                                                |
-| `src/ui`           | React-Komponenten (Editor, Laufsteuerung, Kennzahlen)                                              |
+| `src/render`       | PixiJS-Szene, Projektion (Draufsicht/Isometrie), Farbpalette, Interpolation der Fahrzeugbewegung   |
+| `src/ui`           | React-Komponenten (Editor, Laufsteuerung, Kennzahlen, Dashboard, Auswertungskarten mit ECharts)    |
 | `src/i18n`         | Texte Deutsch und Englisch                                                                         |
-| `src/io`           | Szenario laden und speichern                                                                       |
+| `src/io`           | Szenario laden und speichern, CSV-Export, Szenario-Hash                                            |
 | `tests/validation` | Validierungstests gegen analytische Referenzfälle                                                  |
 
 Abhängigkeitsregel: `src/sim` importiert weder React noch PixiJS noch DOM-APIs (per ESLint erzwungen). Der Kern ist deshalb ohne Browser testbar ([ADR-0001](docs/adr/0001-simulationskern-im-web-worker.md)).
 
-**Technologien:** TypeScript (strict), Vite, React, PixiJS, Zustand mit Immer, Zod, Vitest und fast-check. Eine rein clientseitige Anwendung, kein Backend.
+**Technologien:** TypeScript (strict), Vite, React, PixiJS, ECharts (Diagramme), Zustand mit Immer, Zod, Vitest und fast-check. Eine rein clientseitige Anwendung, kein Backend.
 
 Weitere Dokumente:
 
@@ -132,7 +148,7 @@ Weitere Dokumente:
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetischer Datensatz mit Planungsrechnung und Ergebnissen v0 |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter und Annahmen mit Quelle und Status            |
 | [docs/validierung.md](docs/validierung.md)       | Validierungsbericht                                             |
-| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0014)               |
+| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0016)               |
 | [docs/quellen.md](docs/quellen.md)               | Literatur, Normen, Richtlinien                                  |
 
 ## Validierung

@@ -65,7 +65,7 @@ export const en: Record<MessageKey, string> = {
   'kpi.leadTimeMeanMin.def': 'Time from release to completion per unit, mean value.',
   'kpi.stationUtilization': 'Station utilisation (working)',
   'kpi.stationUtilization.def':
-    'Mean share of time in state "working" across all stations in the evaluation period.',
+    'Mean share of available time in state "working" across all stations in the evaluation period (excluding breaks, off-shift time and missing staff; breakdowns count as available).',
   'kpi.wipMean': 'Work in process (WIP)',
   'kpi.wipMean.def': 'Time-weighted mean of units in the line.',
   'kpi.littleDeviation': "Little's law check",

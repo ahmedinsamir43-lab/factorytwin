@@ -64,7 +64,7 @@ export const de = {
     'Zeit von der Einlastung bis zur Fertigmeldung je Einheit, Mittelwert.',
   'kpi.stationUtilization': 'Auslastung Stationen (arbeitet)',
   'kpi.stationUtilization.def':
-    'Mittlerer Zeitanteil „arbeitet“ über alle Stationen im Auswertungszeitraum.',
+    'Mittlerer Zeitanteil „arbeitet“ über alle Stationen an der verfügbaren Zeit im Auswertungszeitraum (ohne Pausen, schichtfreie Zeit und fehlende Besetzung; Störungen zählen als verfügbar).',
   'kpi.wipMean': 'Umlaufbestand (WIP)',
   'kpi.wipMean.def': 'Zeitgewichteter Mittelwert der Einheiten in der Linie.',
   'kpi.littleDeviation': 'Little-Prüfung',

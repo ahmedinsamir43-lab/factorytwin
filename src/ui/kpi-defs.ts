@@ -60,7 +60,7 @@ export const KPI_DEFS: readonly KpiDef[] = [
     better: 'lower',
   },
   { key: 'missingPartEvents', unit: '', format: 'num', digits: 0, rare: true, better: 'lower' },
-  // in der Oberfläche aus den Stationszuständen berechnet; nur im Export als Kennzahl (US-306 M5)
+  // Kennzahl des Simulationskerns, Bezug Betriebszeit (A-11, Prüflauf 19)
   {
     key: 'stationUtilization',
     unit: '%',

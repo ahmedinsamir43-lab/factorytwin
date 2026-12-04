@@ -88,6 +88,15 @@ describe('Welch-Verfahren (US-307)', () => {
     if (r.kind === 'settled') expect(r.t).toBe(t[19]);
   });
 
+  it('Lesehilfe: frühes Durchqueren des Bands zählt nicht (Überschwingen)', () => {
+    const t = Array.from({ length: 40 }, (_x, i) => (i + 1) * 600);
+    // Anlauf schießt über das Ziel 60 hinaus (bis 80) und kehrt erst ab i = 12 in das Band zurück
+    const smooth = t.map((_x, i) => (i < 4 ? 20 * i : i < 12 ? 80 : 60));
+    const r = settleTime({ t, mean: smooth, smooth, replications: 5, window: 1 });
+    expect(r.kind).toBe('settled');
+    if (r.kind === 'settled') expect(r.t).toBe(t[12]);
+  });
+
   it('Lesehilfe entfällt, wenn das Fenster Pauseneinbrüche nicht glättet (Band bis 0)', () => {
     const t = Array.from({ length: 40 }, (_x, i) => (i + 1) * 600);
     const smooth = t.map((_x, i) => (i % 4 === 0 ? 0 : 60));

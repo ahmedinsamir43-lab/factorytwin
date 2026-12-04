@@ -65,19 +65,35 @@ export function WelchCard({
       }),
     [traces, measures],
   );
-  const latest = readings.reduce<{ measure: WelchMeasure; t: number } | undefined>(
-    (acc, r) =>
-      r.reading.kind === 'settled' && (acc === undefined || r.reading.t > acc.t)
-        ? { measure: r.measure, t: r.reading.t }
-        : acc,
-    undefined,
-  );
+  const latestOf = (rs: typeof readings) =>
+    rs.reduce<{ measure: WelchMeasure; t: number } | undefined>(
+      (acc, r) =>
+        r.reading.kind === 'settled' && (acc === undefined || r.reading.t > acc.t)
+          ? { measure: r.measure, t: r.reading.t }
+          : acc,
+      undefined,
+    );
   const measure: WelchMeasure =
-    measures.find((m) => m === ui.measure) ?? latest?.measure ?? measures[0] ?? 'throughput';
+    measures.find((m) => m === ui.measure) ??
+    latestOf(readings)?.measure ??
+    measures[0] ??
+    'throughput';
   // Ohne manuelles useMemo: der React Compiler memoisiert anhand der abgeleiteten Werte
   const series = welch(traces, measure, ui.window);
   const reading = series ? settleTime(series) : undefined;
   const settled = reading?.kind === 'settled' ? reading : undefined;
+  // Urteil: für das angezeigte Merkmal mit dem gewählten Fenster (UI-Nachprüfung US-307 H1)
+  const judged = readings.map((r) => (r.measure === measure && reading ? { measure, reading } : r));
+  const latest = latestOf(judged);
+  const unread = judged.filter((r) => r.reading.kind !== 'settled').map((r) => r.measure);
+  const verdict =
+    latest === undefined
+      ? undefined
+      : latest.t > warmUpS
+        ? 'short'
+        : unread.length > 0
+          ? 'partial'
+          : 'ok';
   const unit = t(`welch.unit.${measure}`);
   const option =
     series &&
@@ -123,14 +139,27 @@ export function WelchCard({
         </p>
       )}
       <p className="muted small">{t('welch.intro')}</p>
-      {latest && (
-        <p className={latest.t <= warmUpS ? 'small welch-ok' : 'warn-note small'} role="status">
-          <span aria-hidden="true">{latest.t <= warmUpS ? '✓ ' : '⚠ '}</span>
-          {t(latest.t <= warmUpS ? 'welch.verdict.ok' : 'welch.verdict.short', {
+      {latest && verdict && (
+        <p
+          className={
+            verdict === 'ok' ? 'small welch-ok' : verdict === 'short' ? 'warn-note small' : 'small'
+          }
+          role="status"
+        >
+          <span aria-hidden="true">
+            {verdict === 'ok' ? '✓ ' : verdict === 'short' ? '⚠ ' : 'ℹ '}
+          </span>
+          {t(verdict === 'short' ? 'welch.verdict.short' : 'welch.verdict.ok', {
             warm,
             h: hours(latest.t),
             measure: t(`welch.measure.${latest.measure}`),
+            k: judged.length - unread.length,
+            n: judged.length,
           })}
+          {unread.length > 0 &&
+            ` ${t('welch.verdict.unread', {
+              list: unread.map((m) => t(`welch.measure.${m}`)).join(', '),
+            })}`}
           {latest.t < MIN_SENSIBLE_WARM_UP_H * 3600 &&
             ` ${t('welch.verdict.min', {
               n: series.replications,

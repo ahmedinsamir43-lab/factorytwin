@@ -2,8 +2,14 @@ import type { TransportRecord } from '../sim/model/factory-model';
 import { cellKey, flowMatrix, type FlowLoad, type FlowMeasure } from './flow-matrix';
 
 /** Mengenmaße des Sankey-Diagramms (US-308); Aufwandsmaße bleiben der Von-Nach-Matrix vorbehalten. */
-export type SankeyMeasure = Extract<FlowMeasure, 'lt' | 'te' | 'trips'>;
-export const SANKEY_MEASURES: readonly SankeyMeasure[] = ['te', 'lt', 'trips'];
+export type SankeyMeasure = Extract<FlowMeasure, 'lt' | 'te'>;
+/**
+ * LT voreingestellt: nur in LT ist das Diagramm an den Knoten mengenerhaltend (Zufluss = Abfluss
+ * bis auf Bestandsänderung, Schmidt 2008, Teil II). In TE gibt ein Knoten mit Vereinzelung
+ * (Supermarkt: Paletten herein, einzelne KLT hinaus) mehr ab, als er aufnimmt. Lastspiele bzw.
+ * Halte beschreiben keinen Materialfluss und bleiben der Matrix vorbehalten (Logistik-Review US-308).
+ */
+export const SANKEY_MEASURES: readonly SankeyMeasure[] = ['lt', 'te'];
 
 /**
  * Spalte je Bereichstyp entlang des Materialflusses für das Sankey-Diagramm: Vollgut vom
@@ -17,7 +23,8 @@ const SANKEY_RANK: Readonly<Record<string, number>> = {
   storage: 1,
   supermarket: 2,
   buffer: 3,
-  stagingArea: 4,
+  // Bereitstellfläche und Linienregal sind parallele Senken am Verbauort, keine Folgestufen
+  stagingArea: 5,
   lineRack: 5,
   station: 6,
   shipping: 7,
@@ -31,6 +38,12 @@ export interface SankeyNode {
   readonly id: string;
   readonly type: string;
   readonly back: boolean;
+  /**
+   * Spalte: fortlaufend nach dem Rang der vorhandenen Bereichstypen, Rückflussknoten in der
+   * letzten Spalte. Ohne feste Spalte ordnete ECharts nach der Graphentiefe, nicht nach dem
+   * Materialfluss (Logistik-Review US-308).
+   */
+  readonly depth: number;
 }
 
 export interface SankeyLink {
@@ -72,7 +85,7 @@ export function sankeyFlows(records: readonly TransportRecord[], o: SankeyOption
   const base = { measure: o.measure, vehicle: o.vehicle, typeOf: o.typeOf, byType: true };
   const loads = o.load === 'all' ? (['full', 'empty'] as const) : [o.load];
   const links = new Map<string, { source: string; target: string; full: number; empty: number }>();
-  const nodes = new Map<string, SankeyNode>();
+  const nodes = new Map<string, Omit<SankeyNode, 'depth'>>();
   const node = (type: string, back: boolean) => {
     const id = back ? backId(type) : type;
     if (!nodes.has(id)) nodes.set(id, { id, type, back });
@@ -96,9 +109,16 @@ export function sankeyFlows(records: readonly TransportRecord[], o: SankeyOption
         else empty += v;
       }
   }
-  const order = (n: SankeyNode) => rank(n.type) + (n.back ? 0.5 : 0);
+  const ranks = [
+    ...new Set([...nodes.values()].filter((n) => !n.back).map((n) => rank(n.type))),
+  ].sort((a, b) => a - b);
+  const depthOf = (n: Omit<SankeyNode, 'depth'>) =>
+    n.back ? ranks.length : ranks.indexOf(rank(n.type));
+  const order = (n: Omit<SankeyNode, 'depth'>) => depthOf(n) * 100 + rank(n.type);
   return {
-    nodes: [...nodes.values()].sort((a, b) => order(a) - order(b) || (a.id < b.id ? -1 : 1)),
+    nodes: [...nodes.values()]
+      .sort((a, b) => order(a) - order(b) || (a.id < b.id ? -1 : 1))
+      .map((n) => ({ ...n, depth: depthOf(n) })),
     links: [...links.values()].map((l) => ({ ...l, value: l.full + l.empty })),
     total: full + empty,
     full,

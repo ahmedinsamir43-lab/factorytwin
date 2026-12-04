@@ -562,7 +562,11 @@ export function welchOption(th: ChartTheme, inp: WelchInput): EChartsCoreOption 
                 silent: true,
                 symbol: 'none',
                 lineStyle: { color: th.text, type: 'dashed', width: 1 },
-                label: { color: th.text, formatter: inp.settleLabel ?? '', position: 'end' },
+                label: {
+                  color: th.text,
+                  formatter: inp.settleLabel ?? '',
+                  position: 'insideEndTop',
+                },
                 data: [{ xAxis: inp.settleT }],
               },
             }
@@ -583,7 +587,11 @@ export function welchOption(th: ChartTheme, inp: WelchInput): EChartsCoreOption 
 }
 
 export interface SankeyInput {
-  readonly nodes: readonly { readonly id: string; readonly label: string }[];
+  readonly nodes: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly depth: number;
+  }[];
   readonly links: readonly {
     readonly source: string;
     readonly target: string;
@@ -595,6 +603,8 @@ export interface SankeyInput {
   readonly fullLabel: string;
   readonly emptyLabel: string;
   readonly formatValue: (v: number) => string;
+  /** Knotentooltip mit Zu- und Abfluss (UI-Review US-308 M4). */
+  readonly nodeText: (id: string, inflow: string, outflow: string) => string;
   /**
    * Schmale Ansicht: Spalten von oben nach unten, Beschriftung über den Knoten, damit sie sich
    * bei geringer Breite nicht überlagern.
@@ -636,7 +646,10 @@ export function sankeyOption(th: ChartTheme, inp: SankeyInput): EChartsCoreOptio
           if ((p.data.empty ?? 0) > 0) parts.push(`${inp.emptyLabel}: ${v(p.data.empty ?? 0)}`);
           return parts.join('<br/>');
         }
-        return `${p.name ?? ''}: ${v(p.value ?? 0)}`;
+        const id = (p.data as { id?: string } | undefined)?.id ?? '';
+        const inflow = inp.links.filter((l) => l.target === id).reduce((a, l) => a + l.value, 0);
+        const outflow = inp.links.filter((l) => l.source === id).reduce((a, l) => a + l.value, 0);
+        return inp.nodeText(id, v(inflow), v(outflow));
       },
     },
     series: [
@@ -646,7 +659,8 @@ export function sankeyOption(th: ChartTheme, inp: SankeyInput): EChartsCoreOptio
           ? { orient: 'vertical', left: 8, right: 8, top: 24, bottom: 8, nodeGap: 24 }
           : { left: 8, right: inp.labelSpace ?? 160, top: 8, bottom: 8, nodeGap: 14 }),
         nodeWidth: 12,
-        nodeAlign: 'justify',
+        // feste Spalten über `depth`; ohne Ausrichtung nach rechts (UI-Review US-308 H1)
+        nodeAlign: 'left',
         layoutIterations: 64,
         draggable: false,
         emphasis: { focus: 'adjacency' },
@@ -654,11 +668,16 @@ export function sankeyOption(th: ChartTheme, inp: SankeyInput): EChartsCoreOptio
         label: {
           color: th.text,
           fontSize: inp.vertical ? 11 : 12,
+          // lange Bezeichnungen kürzen; der volle Name steht im Tooltip und in der Tabelle (M2)
+          width: inp.vertical ? 110 : 150,
+          overflow: 'truncate',
           ...(inp.vertical ? { position: 'top', distance: 4 } : {}),
           formatter: (p: { name: string }) => p.name,
         },
-        lineStyle: { curveness: 0.5, opacity: 0.55 },
-        data: inp.nodes.map((n) => ({ name: n.label, id: n.id })),
+        // Deckkraft 0,8 für ≥ 3 : 1 gegen die Fläche (M1); Werte im Tooltip und in der Tabelle,
+        // Strombeschriftungen überdeckten die Knotennamen
+        lineStyle: { curveness: 0.5, opacity: 0.8 },
+        data: inp.nodes.map((n) => ({ name: n.label, id: n.id, depth: n.depth })),
         // Verbindungen verweisen auf die Knoten-ID (ECharts schlüsselt Knoten mit `id` danach)
         links: inp.links.map((l) => ({
           source: l.source,

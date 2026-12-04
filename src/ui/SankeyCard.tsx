@@ -45,7 +45,7 @@ export function SankeyCard() {
   const theme = useChartTheme();
   const result = useRunStore((s) => s.result);
   const scenario = useScenarioStore((s) => s.scenario);
-  const [measure, setMeasure] = useState<SankeyMeasure>('te');
+  const [measure, setMeasure] = useState<SankeyMeasure>('lt');
   const [load, setLoad] = useState<FlowLoad>('all');
   const [vehicle, setVehicle] = useState('all');
   const narrow = useNarrow();
@@ -70,13 +70,25 @@ export function SankeyCard() {
   const kinds = VEHICLE_KINDS.filter((k) => result.transports.some((r) => r.vehicleKind === k));
   const mixed = flows.links.some((l) => l.full > 0 && l.empty > 0);
   const fmt = (v: number) => num(v, 0);
+  const hours = scenario.experiment.runLengthS / 3600;
+  /** Tabelle und Screenreader: „(Rückfluss)“ statt des Symbols ↩ (UI-Review US-308 M6). */
+  const tableLabel = (id: string) => {
+    const n = flows.nodes.find((x) => x.id === id);
+    return n?.back ? t('sankey.back.sr', { name: typeName(n.type) }) : (labelOf.get(id) ?? id);
+  };
   const option = sankeyOption(theme, {
-    nodes: flows.nodes.map((n) => ({ id: n.id, label: labelOf.get(n.id) ?? n.id })),
+    nodes: flows.nodes.map((n) => ({
+      id: n.id,
+      label: labelOf.get(n.id) ?? n.id,
+      depth: n.depth,
+    })),
     links: flows.links,
     unit,
     fullLabel: t('flow.load.full'),
     emptyLabel: t('flow.load.empty'),
     formatValue: fmt,
+    nodeText: (nid, inflow, outflow) =>
+      t('sankey.node', { name: labelOf.get(nid) ?? nid, in: inflow, out: outflow }),
     vertical: narrow,
     // Beschriftung der letzten Spalte steht rechts neben dem Knoten (etwa 7 px je Zeichen)
     labelSpace: Math.max(
@@ -86,9 +98,10 @@ export function SankeyCard() {
         .map((n) => 16 + 7 * (labelOf.get(n.id) ?? n.id).length),
     ),
   });
-  const columns = new Set(flows.nodes.map((n) => (n.back ? `${n.type}↩` : n.type))).size;
+  const columns = new Set(flows.nodes.map((n) => n.depth)).size;
+  // schmale Ansicht: Höhe unter dem sichtbaren Auswertungsbereich halten (UI-Review US-308 M3)
   const height = narrow
-    ? Math.max(360, Math.min(640, 80 * Math.min(columns, 7)))
+    ? Math.max(360, Math.min(440, 72 * Math.min(columns, 7)))
     : Math.max(260, Math.min(480, 60 + 36 * flows.nodes.length));
 
   const select = <V extends string>(
@@ -142,12 +155,15 @@ export function SankeyCard() {
       ) : (
         <>
           <p className="small">
-            {t('sankey.summary', {
-              total: fmt(flows.total),
-              full: fmt(flows.full),
-              empty: fmt(flows.empty),
-              unit,
-            })}
+            {load === 'all'
+              ? t('sankey.summary', {
+                  total: fmt(flows.total),
+                  full: fmt(flows.full),
+                  empty: fmt(flows.empty),
+                  unit,
+                  h: num(hours, 1),
+                })
+              : t('sankey.summary.one', { total: fmt(flows.total), unit, h: num(hours, 1) })}
           </p>
           <ul className="traffic-legend sankey-legend" aria-label={t('sankey.legend')}>
             {load !== 'empty' && (
@@ -169,6 +185,7 @@ export function SankeyCard() {
               </li>
             )}
             {flows.nodes.some((n) => n.back) && <li className="muted">{t('sankey.backNote')}</li>}
+            {measure === 'te' && <li className="muted">{t('sankey.teNote')}</li>}
           </ul>
           <EChart
             option={option}
@@ -187,7 +204,9 @@ export function SankeyCard() {
                 <thead>
                   <tr>
                     <th scope="col">{t('sankey.col.from')}</th>
-                    <th scope="col">{t('sankey.col.to')}</th>
+                    <th scope="col" className="text-cell">
+                      {t('sankey.col.to')}
+                    </th>
                     <th scope="col">{t('flow.load.full')}</th>
                     <th scope="col">{t('flow.load.empty')}</th>
                     <th scope="col">{t('flow.sum')}</th>
@@ -198,8 +217,8 @@ export function SankeyCard() {
                     .sort((a, b) => b.value - a.value)
                     .map((l) => (
                       <tr key={`${l.source}|${l.target}`}>
-                        <th scope="row">{labelOf.get(l.source)}</th>
-                        <td>{labelOf.get(l.target)}</td>
+                        <th scope="row">{tableLabel(l.source)}</th>
+                        <td className="text-cell">{tableLabel(l.target)}</td>
                         <td>{fmt(l.full)}</td>
                         <td>{fmt(l.empty)}</td>
                         <td>{fmt(l.value)}</td>

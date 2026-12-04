@@ -132,12 +132,12 @@ export function welch(
 export type SettleReading =
   | {
       readonly kind: 'settled';
-      /** Ende des ersten Intervalls, in dem Ȳ_i(w) das Toleranzband erreicht. */
+      /** Ende des Intervalls, ab dem Ȳ_i(w) im Toleranzband bleibt. */
       readonly t: number;
       readonly lo: number;
       readonly hi: number;
     }
-  /** Band zu breit: Fenster glättet periodische Einbrüche (Pausen) nicht (UI-Review H1). */
+  /** Band zu breit: Verlauf schwankt in der zweiten Hälfte zu stark (Pausen, Abholzyklen). */
   | { readonly kind: 'tooNoisy' }
   | { readonly kind: 'none' };
 
@@ -145,8 +145,8 @@ export type SettleReading =
 export const MAX_RELATIVE_BAND = 0.5;
 
 /**
- * Lesehilfe (keine Entscheidungsregel): frühester Zeitpunkt, zu dem Ȳ_i(w) das Toleranzband der
- * zweiten Hälfte des Verlaufs erreicht. Band: Mittel μ der zweiten Hälfte ± max(2 s; 5 % · |μ|)
+ * Lesehilfe (keine Entscheidungsregel): Zeitpunkt, ab dem Ȳ_i(w) im Toleranzband der zweiten
+ * Hälfte des Verlaufs bleibt. Band: Mittel μ der zweiten Hälfte ± max(2 s; 5 % · |μ|)
  * mit der Standardabweichung s der geglätteten Werte dort (UI-Review US-307 H1). Ein Band über
  * [min, max] hinge stark vom Fenster ab (Pauseneinbrüche auf 0 machen jedes Intervall „eingeschwungen“),
  * exakte Gleichheit bei konstantem Verlauf wäre zu streng. Ist das Band breiter als die Hälfte von
@@ -165,7 +165,15 @@ export function settleTime(s: WelchSeries): SettleReading {
   const hi = mu + half;
   if (mu === 0 || (mu > 0 && lo <= 0) || (hi - lo) / Math.abs(mu) > MAX_RELATIVE_BAND)
     return { kind: 'tooNoisy' };
-  const first = s.smooth.findIndex((v) => v >= lo && v <= hi);
-  const t = s.t[first];
+  // Ende: erstes Intervall nach dem letzten Verlassen des Bands in der ersten Hälfte, d. h. der
+  // Verlauf bleibt ab dort im Band (UI-Nachprüfung US-307 M1). Ein frühes Durchqueren des Bands
+  // (Überschwingen, Pegelwechsel) zählt damit nicht; Ausreißer der zweiten Hälfte selbst bleiben
+  // unberücksichtigt, weil sie das Band bestimmen.
+  let lastOut = -1;
+  for (let i = 0; i < Math.floor(n / 2); i++) {
+    const v = s.smooth[i] ?? Number.NaN;
+    if (!(v >= lo && v <= hi)) lastOut = i;
+  }
+  const t = s.t[lastOut + 1];
   return t === undefined ? { kind: 'none' } : { kind: 'settled', t, lo, hi };
 }

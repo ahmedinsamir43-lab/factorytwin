@@ -183,7 +183,7 @@ export const en: Record<MessageKey, string> = {
   'kpi.stopOverrunMin.def': 'Stoppage caused by a processing time above the takt time.',
   'type.station': 'Station',
   'type.lineRack': 'Line rack (KLT)',
-  'type.stagingArea': 'Large load carrier (GLT) staging area',
+  'type.stagingArea': 'Staging area (large containers, JIS)',
   'type.supermarket': 'Supermarket',
   'type.buffer': 'Buffer',
   'type.emptiesArea': 'Empties area',
@@ -353,21 +353,21 @@ export const en: Record<MessageKey, string> = {
   'welch.intro':
     'Mean of the replications per interval from the start of the calendar and moving average. The warm-up period should end where the smoothed curves of all measures level off; the stocks of the kanban loops usually take considerably longer than the paced line. Regular drops at the same time of day are breaks or shift changes of the calendar, not warm-up behaviour.',
   'welch.measure': 'Measure',
-  'welch.measure.throughput': 'Output rate (pcs/h)',
+  'welch.measure.throughput': 'Output rate',
   'welch.measure.wip': 'Line work in process (WIP)',
-  'welch.measure.supermarket': 'Supermarket stock (full LU)',
-  'welch.measure.lineRack': 'Line rack stock (full LU)',
-  'welch.measure.empties': 'Empties at empties areas (LU)',
+  'welch.measure.supermarket': 'Full stock in supermarkets',
+  'welch.measure.lineRack': 'Full stock in line racks',
+  'welch.measure.empties': 'Empties stock at empties areas (large containers)',
   'welch.unit.throughput': 'pcs/h',
   'welch.unit.wip': 'pcs',
-  'welch.unit.supermarket': 'LU',
-  'welch.unit.lineRack': 'LU',
-  'welch.unit.empties': 'LU',
+  'welch.unit.supermarket': 'LC',
+  'welch.unit.lineRack': 'LC',
+  'welch.unit.empties': 'LC',
   'welch.window': 'Window w',
   'welch.window.option': 'w = {w} (≈ {min} min)',
   'welch.mean': 'Mean of replications',
   'welch.smooth': 'moving average (w = {w})',
-  'welch.mark': 'end read off',
+  'welch.mark': 'estimated end of warm-up',
   'welch.aria':
     'Welch plot: {measure} over simulation time, mean of {n} replications and moving average; the experiment warm-up period is shaded.',
   'welch.aria.noWarm':
@@ -375,17 +375,18 @@ export const en: Record<MessageKey, string> = {
   'welch.fewReps':
     'Only {n} replications with a trace: the Welch procedure requires at least {min}, otherwise variability masks the warm-up behaviour.',
   'welch.settle':
-    'Reading aid: about {h} h after the start ({when}) the smoothed curve first enters the tolerance band of its second half ({lo} to {hi} {unit}).',
+    'Reading aid: from about {h} h after the start ({when}) the smoothed curve stays within the tolerance band of its second half ({lo} to {hi} {unit}).',
   'welch.settle.none':
     'Reading aid: too few intervals for an estimate; check run length or window.',
   'welch.settle.noisy':
-    'No reading aid: the window does not smooth out the break drops. Choose a larger window, at least about as long as the longest break.',
+    'No reading aid: the smoothed curve fluctuates too strongly in its second half (band wider than half the mean), e.g. due to breaks or pick-up cycles. Choose a larger window or judge the curve visually.',
   'welch.verdict.ok':
-    'The warm-up period of {warm} h lies after the latest end read off across all measures ({h} h, {measure}).',
+    'The warm-up period of {warm} h lies after the latest end read off for the evaluated measures ({k} of {n}; {h} h, {measure}).',
   'welch.verdict.short':
-    'The warm-up period of {warm} h lies before the latest end read off across all measures ({h} h, {measure}). Extend the warm-up period, e.g. round up to the next full break interval.',
+    'The warm-up period of {warm} h lies before the latest end read off for the evaluated measures ({k} of {n}; {h} h, {measure}). Extend the warm-up period with a margin beyond the end read off, e.g. to the next full half hour.',
+  'welch.verdict.unread': 'No reading aid for: {list} – visual inspection required.',
   'welch.verdict.min':
-    'The reading aid relies on grid values over {n} replications; regardless of it, do not choose a warm-up period below {h} h (JIS lead time, filling the kanban loops).',
+    'The reading aid relies on grid values over {n} replications; regardless of it, do not choose a warm-up period below {h} h (filling the JIS sequence, kanban loops settling from their initial stock).',
   'welch.stale':
     'Experiment out of date: the chart shows the last experiment with a warm-up period of {warm} h; the current input is {now} h.',
   'welch.note':
@@ -423,7 +424,7 @@ export const en: Record<MessageKey, string> = {
   'exp.warmUp': 'Warm-up period',
   'exp.warmUp.hint': '0 to {max} h, in steps of 0.25 h',
   'exp.warmUp.short':
-    'Below about {h} h, start-up effects (JIS lead time, filling the kanban loops) enter the indicators.',
+    'Below about {h} h, start-up effects (filling the JIS sequence, kanban loops settling from their initial stock) enter the indicators.',
   'exp.settingsNote': 'The settings also apply to the single run; undo them in the layout view.',
   'exp.lockedCmp': 'Locked while the variant comparison is running.',
   'exp.locked':
@@ -495,17 +496,23 @@ export const en: Record<MessageKey, string> = {
   'sankey.title': 'Material flow (Sankey diagram)',
   'sankey.back': '{name} ↩',
   'sankey.summary':
-    'Total {total} {unit} in the evaluation period, of which full {full} and empties {empty} {unit}; identical to the from-to matrix by area type.',
+    'Total {total} {unit} per {h} h evaluation period of one run, of which full {full} and empties {empty} {unit}; identical to the from-to matrix by area type with the same filters.',
+  'sankey.summary.one':
+    'Total {total} {unit} per {h} h evaluation period of one run; identical to the from-to matrix by area type with the same filters.',
+  'sankey.back.sr': '{name} (return flow)',
+  'sankey.node': '{name}: inflow {in} · outflow {out}',
   'sankey.legend': 'Flow colour by load type',
   'sankey.mixed': 'Full and empty on the same relation',
   'sankey.backNote': '↩ = return flow against the flow direction or transfer within one area type',
   'sankey.aria':
     'Sankey diagram: {n} flows between area types, {total} {unit} in total; values in the table below.',
+  'sankey.teNote':
+    'TU: not quantity-preserving – nodes that break down loads (supermarket: pallets in, single small containers out) emit more TU than they receive.',
   'sankey.table': 'Table of flows',
-  'sankey.col.from': 'from',
-  'sankey.col.to': 'to',
+  'sankey.col.from': 'From',
+  'sankey.col.to': 'To',
   'sankey.note':
-    'Based on the transport journal of the run in the evaluation period, aggregated by area type like the from-to matrix. The width of a flow is proportional to the quantity. Columns follow the material flow; the empties area is placed after the line. Flows against this direction end in a separate node (↩) so that the diagram stays acyclic.',
+    'Based on the transport journal of the run in the evaluation period, aggregated by area type like the from-to matrix. The width of a flow is proportional to the quantity. Columns follow the material flow; staging area and line rack share the point-of-use column; the empties area is placed after it. Flows against this direction end in a separate node (↩) so that the diagram stays acyclic. Small-container empties leave the model at the supermarket station (A-24) and therefore only appear up to “Supermarket ↩”.',
   'flow.title': 'From-to matrix',
   'flow.load': 'Load',
   'flow.load.all': 'Full and empty',

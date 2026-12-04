@@ -182,7 +182,7 @@ export const de = {
     'Stillstandsdauer, deren Ursache eine Bearbeitungszeit über der Taktzeit war.',
   'type.station': 'Station',
   'type.lineRack': 'Linienregal (KLT)',
-  'type.stagingArea': 'GLT-Bereitstellfläche',
+  'type.stagingArea': 'Bereitstellfläche (GLT, JIS)',
   'type.supermarket': 'Supermarkt',
   'type.buffer': 'Puffer',
   'type.emptiesArea': 'Leergutplatz',
@@ -353,11 +353,11 @@ export const de = {
   'welch.intro':
     'Mittel der Replikationen je Intervall ab Kalenderbeginn und gleitender Mittelwert. Die Einschwingphase sollte dort enden, wo der geglättete Verlauf aller Merkmale flach wird; die Bestände der Kanban-Kreise schwingen meist deutlich länger ein als die getaktete Linie. Regelmäßige Einbrüche zur selben Uhrzeit sind Pausen oder Schichtwechsel des Kalenders, kein Einschwingen.',
   'welch.measure': 'Merkmal',
-  'welch.measure.throughput': 'Ausbringung (Stk/h)',
+  'welch.measure.throughput': 'Ausbringung',
   'welch.measure.wip': 'Umlaufbestand der Linie (WIP)',
-  'welch.measure.supermarket': 'Bestand Supermärkte (Vollgut-LT)',
-  'welch.measure.lineRack': 'Bestand Linienregale (Vollgut-LT)',
-  'welch.measure.empties': 'Leergut auf Leergutplätzen (LT)',
+  'welch.measure.supermarket': 'Vollgutbestand Supermärkte',
+  'welch.measure.lineRack': 'Vollgutbestand Linienregale',
+  'welch.measure.empties': 'Leergutbestand Leergutplätze (GLT)',
   'welch.unit.throughput': 'Stk/h',
   'welch.unit.wip': 'Stk',
   'welch.unit.supermarket': 'LT',
@@ -375,17 +375,18 @@ export const de = {
   'welch.fewReps':
     'Nur {n} Replikationen mit Verlauf: Das Welch-Verfahren setzt mindestens {min} voraus, sonst überdeckt die Streuung den Einschwingvorgang.',
   'welch.settle':
-    'Lesehilfe: Der geglättete Verlauf erreicht etwa {h} h nach Beginn ({when}) erstmals das Toleranzband der zweiten Hälfte ({lo} bis {hi} {unit}).',
+    'Lesehilfe: Der geglättete Verlauf bleibt ab etwa {h} h nach Beginn ({when}) im Toleranzband der zweiten Hälfte ({lo} bis {hi} {unit}).',
   'welch.settle.none':
     'Lesehilfe: zu wenige Intervalle für eine Angabe; Lauflänge oder Fenster prüfen.',
   'welch.settle.noisy':
-    'Lesehilfe entfällt: Das Fenster glättet die Pauseneinbrüche nicht. Ein größeres Fenster wählen, mindestens etwa so lang wie die längste Pause.',
+    'Lesehilfe entfällt: Der geglättete Verlauf schwankt in der zweiten Hälfte zu stark (Band breiter als die Hälfte des Mittels), z. B. durch Pausen oder Abholzyklen. Ein größeres Fenster wählen oder den Verlauf per Sichtprüfung beurteilen.',
   'welch.verdict.ok':
-    'Eingestellte Einschwingphase {warm} h liegt nach dem spätesten abgelesenen Ende über alle Merkmale ({h} h, {measure}).',
+    'Eingestellte Einschwingphase {warm} h liegt nach dem spätesten abgelesenen Ende der ausgewerteten Merkmale ({k} von {n}; {h} h, {measure}).',
   'welch.verdict.short':
-    'Eingestellte Einschwingphase {warm} h liegt vor dem spätesten abgelesenen Ende über alle Merkmale ({h} h, {measure}). Einschwingphase verlängern, z. B. auf das nächste volle Pausenraster aufrunden.',
+    'Eingestellte Einschwingphase {warm} h liegt vor dem spätesten abgelesenen Ende der ausgewerteten Merkmale ({k} von {n}; {h} h, {measure}). Einschwingphase mit Reserve über das abgelesene Ende hinaus verlängern, z. B. auf die nächste volle halbe Stunde.',
+  'welch.verdict.unread': 'Ohne Lesehilfe: {list} – Sichtprüfung nötig.',
   'welch.verdict.min':
-    'Die Lesehilfe beruht auf Rasterwerten über {n} Replikationen; die Einschwingphase unabhängig davon nicht unter {h} h wählen (JIS-Vorlauf, Füllen der Kanban-Kreise).',
+    'Die Lesehilfe beruht auf Rasterwerten über {n} Replikationen; die Einschwingphase unabhängig davon nicht unter {h} h wählen (Füllen der JIS-Perlenkette, Einpendeln der Kanban-Kreise aus dem Anfangsbestand).',
   'welch.stale':
     'Versuch veraltet: Das Diagramm zeigt den letzten Versuch mit Einschwingphase {warm} h; eingegeben sind {now} h.',
   'welch.note':
@@ -423,7 +424,7 @@ export const de = {
   'exp.warmUp': 'Einschwingphase',
   'exp.warmUp.hint': '0 bis {max} h, in Schritten von 0,25 h',
   'exp.warmUp.short':
-    'Unter etwa {h} h fließen Anlaufeffekte (JIS-Vorlauf, Füllen der Kanban-Kreise) in die Kennzahlen ein.',
+    'Unter etwa {h} h fließen Anlaufeffekte (Füllen der JIS-Perlenkette, Einpendeln der Kanban-Kreise aus dem Anfangsbestand) in die Kennzahlen ein.',
   'exp.settingsNote':
     'Die Einstellungen gelten auch für den Einzellauf; rückgängig machen in der Layout-Ansicht.',
   'exp.lockedCmp': 'Gesperrt, solange der Variantenvergleich läuft.',
@@ -495,18 +496,24 @@ export const de = {
   'sankey.title': 'Materialfluss (Sankey-Diagramm)',
   'sankey.back': '{name} ↩',
   'sankey.summary':
-    'Summe {total} {unit} im Auswertungszeitraum, davon Vollgut {full} und Leergut {empty} {unit}; identisch mit der Von-Nach-Matrix nach Bereichstyp.',
+    'Summe {total} {unit} je {h} h Auswertungszeitraum eines Laufs, davon Vollgut {full} und Leergut {empty} {unit}; bei gleichen Filtern identisch mit der Von-Nach-Matrix nach Bereichstyp.',
+  'sankey.summary.one':
+    'Summe {total} {unit} je {h} h Auswertungszeitraum eines Laufs; bei gleichen Filtern identisch mit der Von-Nach-Matrix nach Bereichstyp.',
+  'sankey.back.sr': '{name} (Rückfluss)',
+  'sankey.node': '{name}: Zufluss {in} · Abfluss {out}',
   'sankey.legend': 'Farbe der Ströme nach Ladungsart',
   'sankey.mixed': 'Voll- und Leergut auf derselben Beziehung',
   'sankey.backNote':
     '↩ = Rückfluss entgegen der Flussrichtung oder Umlagerung innerhalb eines Bereichstyps',
   'sankey.aria':
     'Sankey-Diagramm: {n} Mengenströme zwischen Bereichstypen, zusammen {total} {unit}; Werte in der Tabelle darunter.',
+  'sankey.teNote':
+    'TE: nicht mengenerhaltend – Knoten mit Vereinzelung (Supermarkt: Paletten herein, einzelne KLT hinaus) geben mehr TE ab, als sie aufnehmen.',
   'sankey.table': 'Tabelle der Mengenströme',
-  'sankey.col.from': 'von',
-  'sankey.col.to': 'nach',
+  'sankey.col.from': 'Von',
+  'sankey.col.to': 'Nach',
   'sankey.note':
-    'Grundlage ist das Transportjournal des Laufs im Auswertungszeitraum, verdichtet nach Bereichstyp wie die Von-Nach-Matrix. Die Breite eines Stroms ist proportional zur Menge. Spalten folgen dem Materialfluss; der Leergutplatz steht hinter der Linie. Ströme gegen diese Richtung enden in einem eigenen Knoten (↩), damit das Diagramm kreisfrei bleibt.',
+    'Grundlage ist das Transportjournal des Laufs im Auswertungszeitraum, verdichtet nach Bereichstyp wie die Von-Nach-Matrix. Die Breite eines Stroms ist proportional zur Menge. Spalten folgen dem Materialfluss; der Leergutplatz steht hinter der Linie. Ströme gegen diese Richtung enden in einem eigenen Knoten (↩), damit das Diagramm kreisfrei bleibt. KLT-Leergut verlässt das Modell am Supermarkt-Bahnhof (A-24) und erscheint deshalb nur bis „Supermarkt ↩“.',
   'flow.title': 'Von-Nach-Matrix',
   'flow.load': 'Ladung',
   'flow.load.all': 'Voll- und Leergut',

@@ -1388,6 +1388,10 @@ button.primary[aria-disabled='true'] {
   opacity: 0.8;
 }
 
+.dash-table .text-cell {
+  text-align: left;
+}
+
 .sankey-full {
   background: var(--series-1);
 }

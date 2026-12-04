@@ -66,6 +66,15 @@ describe('Sankey-Diagramm (US-308)', () => {
     const s = sankeyFlows(journal, { measure: 'lt', load: 'all', vehicle: 'all', typeOf });
     const ids = s.nodes.map((n) => n.id);
     expect(ids.indexOf('emptiesArea')).toBeGreaterThan(ids.indexOf('lineRack'));
+    // feste Spalten nach dem Materialfluss; Rückflüsse in der letzten Spalte
+    const depth = new Map(s.nodes.map((n) => [n.id, n.depth] as const));
+    expect(depth.get('dock')).toBe(0);
+    expect(depth.get('storage')).toBe(1);
+    expect(depth.get('supermarket')).toBe(2);
+    expect(depth.get('lineRack')).toBe(3);
+    expect(depth.get('emptiesArea')).toBe(4);
+    expect(depth.get(backId('dock'))).toBe(5);
+    expect(depth.get(backId('supermarket'))).toBe(5);
     // Leergut vom Leergutplatz zum Wareneingang und von der Linie zum Supermarkt: Rückfluss
     expect(s.links.some((l) => l.source === 'emptiesArea' && l.target === backId('dock'))).toBe(
       true,
@@ -80,9 +89,23 @@ describe('Sankey-Diagramm (US-308)', () => {
     for (const n of s.nodes.filter((x) => x.back))
       expect(s.links.some((l) => l.source === n.id)).toBe(false);
     const pos = new Map(s.nodes.map((n, i) => [n.id, i] as const));
-    for (const l of s.links)
+    for (const l of s.links) {
       if (!l.target.endsWith('↩'))
         expect(pos.get(l.target) ?? -1).toBeGreaterThan(pos.get(l.source) ?? 99);
+      expect(depth.get(l.target) ?? -1).toBeGreaterThan(depth.get(l.source) ?? 99);
+    }
+  });
+
+  it('Bereitstellfläche und Linienregal teilen sich die Spalte am Verbauort', () => {
+    const types = { ...TYPES, BF: 'stagingArea' };
+    const s = sankeyFlows([...journal, rec('LAGER', 'BF', 'full', 6, 'forklift', 6)], {
+      measure: 'lt',
+      load: 'all',
+      vehicle: 'all',
+      typeOf: (id) => types[id as keyof typeof types],
+    });
+    const depth = new Map(s.nodes.map((n) => [n.id, n.depth] as const));
+    expect(depth.get('stagingArea')).toBe(depth.get('lineRack'));
   });
 
   it('leeres Journal ergibt keinen Strom', () => {

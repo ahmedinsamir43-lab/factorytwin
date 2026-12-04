@@ -209,6 +209,8 @@ export interface RunResult {
   readonly stockMean: Readonly<Record<string, number>>;
   /** Exaktes Minimum des Bestands je Regalplatz in Stück über den Auswertungszeitraum (K2). */
   readonly stockMin: Readonly<Record<string, number>>;
+  /** Exakte Leerzeit je Regalplatz in s über den Auswertungszeitraum (Kalenderzeit, K2). */
+  readonly stockEmptyS: Readonly<Record<string, number>>;
   readonly edgePasses: Readonly<Record<string, number>>;
   /** Abgeschlossene Wartezeit vor belegten Kanten im Auswertungszeitraum, s je Kante (US-204). */
   readonly edgeWaitS: Readonly<Record<string, number>>;
@@ -304,7 +306,7 @@ export class FactoryModel {
   private readonly lines: LineRt[] = [];
   private readonly tuggers: TuggerRt[] = [];
   private readonly slots = new Map<string, SlotState>();
-  /** Regalplätze an Linienregalen: Reichweite je Sachnummer in Ladungsträgern (`slot:`, US-301, K2). */
+  /** Regalplätze an Linienregalen: Bestand je Sachnummer in LT-Äquivalenten (`slot:`, US-301, K2). */
   private readonly lineRackSlots: string[] = [];
   private readonly slotKeys = new Map<SlotState, string>();
   private readonly slotStation = new Map<string, { line: number; station: number }>();
@@ -333,6 +335,8 @@ export class FactoryModel {
   private readonly pickersBusy: TimeWeighted;
   private readonly shifts: ShiftController;
   private readonly stockStats = new Map<string, TimeWeighted>();
+  /** Indikator „Platz leer“ (0/1) je Regalplatz: Integral = exakte Leerzeit (US-301, K2). */
+  private readonly emptyStats = new Map<string, TimeWeighted>();
   private readonly missingEvents = new Map<string, number>();
   private readonly pendingMissing: string[] = [];
   private readonly routes: Map<string, RouteTable> = new Map();
@@ -536,6 +540,10 @@ export class FactoryModel {
         this.slotKeys.set(slot, key);
         if (o.type === 'lineRack' && !slot.unlimited) this.lineRackSlots.push(key);
         this.stockStats.set(key, this.stats.register(new TimeWeighted(0, onHandPcs(slot))));
+        this.emptyStats.set(
+          key,
+          this.stats.register(new TimeWeighted(0, onHandPcs(slot) <= 0 ? 1 : 0)),
+        );
       }
     }
     for (const p of s.supply) {
@@ -1124,10 +1132,17 @@ export class FactoryModel {
     st.bd.setOperating(true);
   }
 
+  /** Bestandsstatistik und Leerzeit eines Platzes nach einer Bestandsänderung fortschreiben. */
+  private recordStock(key: string, slot: SlotState): void {
+    const pcs = onHandPcs(slot);
+    this.stockStats.get(key)?.update(this.sim.now, pcs);
+    this.emptyStats.get(key)?.update(this.sim.now, pcs <= 0 ? 1 : 0);
+  }
+
   private withdraw(slot: SlotState, qty: number): void {
     const key = this.keyOfSlot(slot);
     const events = consume(slot, qty);
-    this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
+    this.recordStock(key, slot);
     for (const e of events) this.onContainerEvent(key, e);
     this.logistics.checkReorder(key);
   }
@@ -1139,7 +1154,7 @@ export class FactoryModel {
   private stockChanged(key: string): void {
     const slot = this.slots.get(key);
     if (!slot) return;
-    this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
+    this.recordStock(key, slot);
     this.onReplenished(key);
     if (slot.fullLT > 0) {
       if (this.tuggers.some((t) => t.blockedCards.size > 0)) this.startPicking();
@@ -1475,7 +1490,7 @@ export class FactoryModel {
           const slot = this.slots.get(c.slotKey);
           if (!slot) continue;
           receiveFull(slot, 1);
-          this.stockStats.get(c.slotKey)?.update(this.sim.now, onHandPcs(slot));
+          this.recordStock(c.slotKey, slot);
         }
         let empties = 0;
         for (const [key, slot] of this.slots) {
@@ -1883,6 +1898,8 @@ export class FactoryModel {
       stockMean[key] = tw.mean(now);
       stockMin[key] = tw.min;
     }
+    const stockEmptyS: Record<string, number> = {};
+    for (const [key, tw] of this.emptyStats) stockEmptyS[key] = tw.integral(now);
     const conservation: ConservationRecord[] = [...this.slots].map(([slotKey, s]) => ({
       slotKey,
       initialPcs: s.initialPcs,
@@ -1905,6 +1922,7 @@ export class FactoryModel {
       missingPartEvents: Object.fromEntries(this.missingEvents),
       stockMean,
       stockMin,
+      stockEmptyS,
       edgePasses,
       edgeWaitS,
       deadlocks: [...this.traffic.deadlocks],

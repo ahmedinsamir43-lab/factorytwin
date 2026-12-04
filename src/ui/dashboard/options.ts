@@ -8,6 +8,7 @@ import {
 } from '../../render/palette';
 import type { StopRecord } from '../../sim/model/factory-model';
 import type { TimeSeriesResult } from '../../sim/model/series';
+import { REACH_LEVELS, type ReachLevel } from '../../domain/planning/slot-planning';
 
 /** Farben des Diagrammrahmens aus den CSS-Tokens des aktiven Schemas (ADR-0015). */
 export interface ChartTheme {
@@ -372,28 +373,17 @@ export function partSeriesKeys(
     .sort();
 }
 
-/**
- * Bestandsstufen der Heatmap in Ladungsträger-Äquivalenten einschließlich Anbruch. Die Grenzen
- * folgen dem Zweibehälterprinzip am Verbauort: ≤ 1 heißt, der Reservebehälter ist angebrochen.
- */
-export type ReachLevel = 'empty' | 'last' | 'low' | 'ok';
-
-export function reachLevel(lt: number): ReachLevel {
-  if (lt <= 0) return 'empty';
-  if (lt <= 1) return 'last';
-  if (lt <= 2) return 'low';
-  return 'ok';
-}
-
 export interface PartHeatmapInput {
   readonly series: TimeSeriesResult;
   readonly keys: readonly string[];
   readonly name: (key: string) => string;
+  /** Reichweitenstufe einer Zelle aus dem Rasterwert (LT-Äquivalente) des Platzes. */
+  readonly levelOf: (key: string, ltEq: number) => ReachLevel;
   readonly levelLabel: (l: ReachLevel) => string;
-  readonly unit: string;
+  /** Tooltiptext einer Zelle (Stück, LT-Äquivalente, Reichweite). */
+  readonly describe: (key: string, ltEq: number) => string;
   readonly timeAxis: string;
   readonly formatTime: (s: number) => string;
-  readonly formatValue: (v: number) => string;
 }
 
 /** Hängt einen Deckkraftwert (0–1) als Hex-Alpha an eine Tokenfarbe `#rrggbb` an. */
@@ -405,29 +395,30 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 /**
- * Bestand je Sachnummer als Heatmap (Zeile = Regalplatz, Spalte = Rasterpunkt). Leere Plätze und
- * der letzte Ladungsträger tragen die reservierten Zustandsfarben mit Beschriftung in der
- * Legende; ausreichende Bestände sind eine Stufe desselben Farbtons (UI-Review US-301, K2/H4).
+ * Reichweite je Sachnummer als Heatmap (Zeile = Regalplatz, Spalte = Rasterpunkt). „Leer“ und
+ * „kritisch“ tragen die reservierten Zustandsfarben mit Beschriftung in der Legende; „knapp“ und
+ * „ausreichend“ sind zwei Stufen desselben Farbtons (UI-Review US-301, K2/H4; A-61).
  */
 export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChartsCoreOption {
   const { t, values, intervalS } = inp.series;
   const start = t[0] ?? 0;
   const end = t[t.length - 1] ?? 0;
   const labelEvery = Math.max(1, Math.round(timeAxisInterval(end - start) / intervalS));
-  const levels: readonly ReachLevel[] = ['empty', 'last', 'low', 'ok'];
   const base = th.series[0] ?? th.text;
   const color: Record<ReachLevel, string> = {
     empty: th.critical,
-    last: th.warn,
+    critical: th.warn,
     low: withAlpha(base, 0.45),
     ok: base,
   };
+  // Wert der Zelle = Index der Stufe; die Stufe hängt über T_Z und WBZ vom Platz ab (A-61)
   const data: [number, number, number][] = [];
   inp.keys.forEach((k, row) => {
     const v = values[k] ?? [];
     t.forEach((_x, col) => {
       const x = v[col];
-      if (x !== undefined && Number.isFinite(x)) data.push([col, row, x]);
+      if (x !== undefined && Number.isFinite(x))
+        data.push([col, row, REACH_LEVELS.indexOf(inp.levelOf(k, x))]);
     });
   });
   return {
@@ -446,9 +437,10 @@ export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChart
       trigger: 'item',
       ...tooltipCommon(th),
       formatter: (p: { value: [number, number, number] }) => {
-        const [col, row, x] = p.value;
+        const [col, row, level] = p.value;
         const k = inp.keys[row] ?? '';
-        return `${inp.name(k)}<br/>${inp.formatTime(t[col] ?? 0)}: ${inp.formatValue(x)} ${inp.unit} · ${inp.levelLabel(reachLevel(x))}`;
+        const x = values[k]?.[col] ?? Number.NaN;
+        return `${inp.name(k)} · ${inp.formatTime(t[col] ?? 0)}<br/>${inp.describe(k, x)}<br/>${inp.levelLabel(REACH_LEVELS[level] ?? 'ok')}`;
       },
     },
     visualMap: {
@@ -459,17 +451,7 @@ export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChart
       left: 'center',
       itemSymbol: 'rect',
       textStyle: { color: th.text },
-      pieces: levels.map((l) => ({
-        label: inp.levelLabel(l),
-        color: color[l],
-        ...(l === 'empty'
-          ? { lte: 0 }
-          : l === 'last'
-            ? { gt: 0, lte: 1 }
-            : l === 'low'
-              ? { gt: 1, lte: 2 }
-              : { gt: 2 }),
-      })),
+      pieces: REACH_LEVELS.map((l, i) => ({ value: i, label: inp.levelLabel(l), color: color[l] })),
     },
     xAxis: {
       type: 'category',

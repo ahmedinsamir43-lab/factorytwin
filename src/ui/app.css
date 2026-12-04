@@ -876,6 +876,15 @@ h3.small {
   text-align: left;
 }
 
+/* Regalplatz und Sachnummer nicht trennen; breite Tabellen scrollen in der Karte */
+.dash-table th[scope='row'] {
+  white-space: nowrap;
+}
+
+.dash-card details {
+  overflow-x: auto;
+}
+
 .dash-table caption {
   text-align: left;
   caption-side: top;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { MessageKey } from '../i18n';
 import type { StopRecord } from '../sim/model/factory-model';
+import { reachLevel, reachMin, slotPlanning } from '../domain/planning/slot-planning';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useChartTheme } from './dashboard/chart-theme';
@@ -14,7 +15,6 @@ import {
   paretoOption,
   partHeatmapOption,
   partSeriesKeys,
-  reachLevel,
   paretoRows,
   stateShareOption,
   type InventoryGroup,
@@ -34,7 +34,12 @@ export default function Dashboard() {
   const result = useRunStore((s) => s.result);
   const warmUpS = useRunStore((s) => s.warmUpS);
   const endTime = useRunStore((s) => s.endTime);
-  const objects = useScenarioStore((s) => s.scenario?.layout.objects);
+  const scenario = useScenarioStore((s) => s.scenario);
+  const objects = scenario?.layout.objects;
+  const planning = useMemo(
+    () => (scenario ? slotPlanning(scenario) : new Map<string, never>()),
+    [scenario],
+  );
   const [group, setGroup] = useState<InventoryGroup>('lineRack');
   const [kind, setKind] = useState<'station' | 'vehicle'>('station');
 
@@ -76,28 +81,41 @@ export default function Dashboard() {
   const evalIdx = result.series.t.flatMap((x, i) => (x >= warmUpS ? [i] : []));
   const partKeys = partSeriesKeys(result.series, objects ?? []);
   const slotOf = (key: string) => key.slice(key.indexOf(':') + 1);
+  const levelOf = (k: string, ltEq: number) => {
+    const pl = planning.get(slotOf(k));
+    if (!pl) return ltEq <= 0 ? 'empty' : 'ok';
+    return reachLevel(ltEq * pl.qtyPerContainer, pl);
+  };
   const heat = partHeatmapOption(theme, {
     series: result.series,
     keys: partKeys,
     name: (k) => slotOf(k).replace('/', ' · '),
+    levelOf,
     levelLabel: (l) => t(`dash.reach.${l}`),
-    unit: t('dash.unit.ltEq'),
+    describe: (k, ltEq) => {
+      const pl = planning.get(slotOf(k));
+      const pcs = ltEq * (pl?.qtyPerContainer ?? 1);
+      return t('dash.parts.cell', {
+        pcs: num(pcs, 0),
+        lt: num(ltEq, 1),
+        reach: pl ? num(reachMin(pcs, pl), 0) : '–',
+      });
+    },
     timeAxis: t('dash.time'),
     formatTime: when,
-    formatValue: (v) => num(v, 1),
   });
   const partStats = partKeys.map((k) => {
     const slot = slotOf(k);
-    const v = evalIdx
-      .map((i) => result.series.values[k]?.[i] ?? Number.NaN)
-      .filter(Number.isFinite);
-    const empty = v.filter((x) => reachLevel(x) === 'empty').length;
+    const pl = planning.get(slot);
+    const minPcs = result.stockMin[slot];
     return {
       key: k,
       slot,
-      minPcs: result.stockMin[slot],
+      plan: pl,
+      minPcs,
+      minReach: pl && minPcs !== undefined ? reachMin(minPcs, pl) : undefined,
+      emptyMin: (result.stockEmptyS[slot] ?? 0) / 60,
       missing: result.missingPartEvents[slot.slice(slot.indexOf('/') + 1)] ?? 0,
-      emptyPct: v.length > 0 ? (empty / v.length) * 100 : 0,
     };
   });
   const states = kind === 'station' ? result.stationStates : result.tuggerStates;
@@ -108,6 +126,9 @@ export default function Dashboard() {
     formatPct: (v) => num(v, 1),
     formatH: (h) => num(h, 1),
   });
+  const ongoingMin = Object.entries(result.kpis)
+    .filter(([k]) => k.endsWith('stopOngoingMin'))
+    .reduce((acc, [, v]) => acc + v, 0);
   const rows = paretoRows(result.stopsByStation, causeLabel, t('dash.pareto.other'));
   const pareto = paretoOption(theme, rows, {
     minutes: (v) => num(v, 1),
@@ -200,7 +221,7 @@ export default function Dashboard() {
           <EChart
             option={heat}
             height={90 + 18 * partKeys.length}
-            label={`${t('dash.parts.title')}, ${t('dash.unit.ltEq')}`}
+            label={`${t('dash.parts.title')}, ${t('dash.unit.min')}`}
           />
           <p className="muted small">{t('dash.parts.note', { m: result.series.intervalS / 60 })}</p>
           <details>
@@ -209,18 +230,26 @@ export default function Dashboard() {
               <thead>
                 <tr>
                   <th scope="col">{t('dash.col.slot')}</th>
+                  <th scope="col">{t('dash.col.planRate')}</th>
+                  <th scope="col">{t('dash.col.limits')}</th>
                   <th scope="col">{t('dash.col.minPcs')}</th>
+                  <th scope="col">{t('dash.col.minReach')}</th>
+                  <th scope="col">{t('dash.col.emptyMin')}</th>
                   <th scope="col">{t('dash.col.missingEvents')}</th>
-                  <th scope="col">{t('dash.col.emptyShare')}</th>
                 </tr>
               </thead>
               <tbody>
                 {partStats.map((p) => (
                   <tr key={p.key}>
                     <th scope="row">{p.slot.replace('/', ' · ')}</th>
+                    <td>{p.plan ? num(p.plan.planPcsPerMin * 60, 0) : '–'}</td>
+                    <td>
+                      {p.plan ? `${num(p.plan.cycleMin, 0)} / ${num(p.plan.wbzMin, 0)}` : '–'}
+                    </td>
                     <td>{p.minPcs === undefined ? '–' : num(p.minPcs, 0)}</td>
+                    <td>{p.minReach === undefined ? '–' : num(p.minReach, 0)}</td>
+                    <td>{num(p.emptyMin, 1)}</td>
                     <td>{p.missing}</td>
-                    <td>{num(p.emptyPct, 1)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -302,13 +331,8 @@ export default function Dashboard() {
                 rows.reduce((acc, r) => acc + r.minutes, 0),
                 1,
               ),
-              ongoing: num(
-                Object.entries(result.kpis)
-                  .filter(([k]) => k.endsWith('stopOngoingMin'))
-                  .reduce((acc, [, v]) => acc + v, 0),
-                1,
-              ),
             })}
+            {ongoingMin > 0 && ` ${t('dash.pareto.ongoing', { ongoing: num(ongoingMin, 1) })}`}
           </p>
         )}
         <p className="muted small">{t('dash.pareto.note')}</p>

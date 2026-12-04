@@ -8,7 +8,6 @@ import {
   paretoRows,
   partHeatmapOption,
   partSeriesKeys,
-  reachLevel,
   stateShareOption,
   timeAxisInterval,
   type ChartTheme,
@@ -175,35 +174,31 @@ describe('Dashboard: Bestand je Sachnummer (K2/H4)', () => {
   it('nur Plätze an Linienregalen, sortiert', () => {
     expect(partSeriesKeys(ps, objects)).toEqual(['slot:LR-1/A-1', 'slot:LR-1/A-2']);
   });
-  it('Stufen in LT-Äquivalenten (Zweibehälterprinzip): leer, ≤ 1, ≤ 2, > 2', () => {
-    expect([0, 0.2, 1, 1.5, 2, 2.01, 10].map(reachLevel)).toEqual([
-      'empty',
-      'last',
-      'last',
-      'low',
-      'low',
-      'ok',
-      'ok',
-    ]);
-  });
-  it('eine Zelle je Platz und Rasterpunkt, Lücken entfallen; Zustandsfarben für leer/letzter LT', () => {
+  it('eine Zelle je Platz und Rasterpunkt, Lücken entfallen; Zustandsfarben für leer/kritisch', () => {
     const keys = partSeriesKeys(ps, objects);
     const o = partHeatmapOption(th, {
       series: ps,
       keys,
       name: (k) => k.slice(5),
+      levelOf: (_k, x) => (x <= 0 ? 'empty' : x < 2 ? 'critical' : x < 4 ? 'low' : 'ok'),
       levelLabel: (l) => l,
-      unit: 'LT',
+      describe: (_k, x) => String(x),
       timeAxis: 'Zeit',
       formatTime: String,
-      formatValue: String,
     }) as {
       series: { data: number[][] }[];
       visualMap: { pieces: { color: string; label: string }[] };
       yAxis: { data: string[] };
     };
     expect(o.series[0]?.data).toHaveLength(5);
-    expect(o.series[0]?.data).toContainEqual([1, 0, 0]);
+    // Zellwert = Stufenindex: 3 LT → knapp (2), 0 → leer (0), 5 → ausreichend (3)
+    expect(o.series[0]?.data).toEqual([
+      [0, 0, 2],
+      [1, 0, 0],
+      [2, 0, 3],
+      [0, 1, 1],
+      [2, 1, 2],
+    ]);
     expect(o.yAxis.data).toEqual(['LR-1/A-1', 'LR-1/A-2']);
     expect(o.visualMap.pieces.map((p) => p.color)).toEqual([
       th.critical,

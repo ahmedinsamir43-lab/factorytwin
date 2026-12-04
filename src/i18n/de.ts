@@ -767,8 +767,7 @@ export const de = {
   'import.kind.bom': 'Stückliste (Verbaumengen je Station)',
   'import.file': 'Datei',
   'import.template': 'Vorlage herunterladen',
-  'import.readError': 'Datei konnte nicht gelesen werden: {msg}',
-  'import.fileInfo': '{name}: {rows} Datenzeilen, {cols} Spalten',
+  'import.fileInfo': '{name}: Datenzeilen {rows}, Spalten {cols}, Kodierung {enc}',
   'import.mapping': 'Zuordnung der Spalten',
   'import.unmapped': '– nicht zugeordnet –',
   'import.column': 'Spalte {n}',
@@ -783,7 +782,7 @@ export const de = {
   'import.yes': 'ja',
   'import.no': 'nein',
   'import.preview': 'Vorschau der gültigen Zeilen (höchstens {n})',
-  'import.summary': '{ok} gültige Zeilen, {errors} Fehler',
+  'import.summary': 'Gültige Zeilen: {ok} · Fehler: {errors}',
   'import.errors': 'Fehlerbericht',
   'import.col.line': 'Zeile',
   'import.col.field': 'Feld',
@@ -796,11 +795,11 @@ export const de = {
   'import.replaceBlocked':
     'Vollständiges Ersetzen ist nur mit fehlerfreier Datei möglich; bitte Fehler beheben oder „Ergänzen“ wählen.',
   'import.schemaError':
-    'Das Szenario wäre nach der Übernahme ungültig (z. B. Regelkreise oder Stücklistenzeilen auf entfernte Sachnummern):',
+    'Nach der Übernahme wäre das Szenario ungültig: {n} Verweise auf fehlende Einträge (z. B. Regelkreise oder Stücklistenzeilen auf entfernte Sachnummern).',
   'import.apply': 'Übernehmen',
-  'import.applyValid': '{n} gültige Zeilen übernehmen',
+  'import.applyValid': 'Gültige Zeilen übernehmen ({n})',
   'import.done':
-    '{n} Datensätze übernommen, {skipped} fehlerhafte Zeilen übersprungen. Rückgängig mit Strg+Z in der Layoutansicht.',
+    'Übernommen: {n} Datensätze; übersprungen: {skipped} fehlerhafte Zeilen. Rückgängig mit Strg+Z in der Layoutansicht.',
   // Überarbeitung nach UI-Review US-402
   'mission.kpi.forklift.utilization': 'Auslastung Stapler',
   'mission.kpi.tugger.utilization': 'Auslastung Routenzug',
@@ -860,6 +859,32 @@ export const de = {
   'tour.flow.text':
     'Nach einem Lauf zeigen Verkehrs-Heatmap, Spaghetti-Diagramm, Von-Nach-Matrix und Sankey-Diagramm die Schwerpunkte des innerbetrieblichen Verkehrs. Die Little-Prüfung im Dashboard und der Validierungsbericht (docs/validierung.md) belegen die Modellgüte; das Projekt ist ein digitales Modell, kein digitaler Zwilling.',
   'tour.flow.action': 'Zur Layoutansicht',
+  // Missionen mit Störereignissen (US-403)
+  'mission.tugger-outage.title': 'Robust bei Routenzugausfall',
+  'mission.tugger-outage.brief':
+    'Am Montag um 17:30 fällt der Routenzug für 60 min aus; einen Ersatzzug gibt es nicht. Halte den Bandstillstand durch Fehlteile trotzdem bei höchstens 25 min je Tag und steigere die Ausbringung um 10 %. Der Bestand am Verbauort darf höchstens um 50 % wachsen, das Budget für Ladungsträger beträgt 800 €.',
+  'mission.disruptions': 'Störereignisse',
+  'mission.disruption.vehicleDown': '{kind} {id} fällt am {at} für {min} min aus',
+  'mission.disruption.stationDown': 'Station {id} fällt am {at} für {min} min aus',
+  'mission.disruption.supplierDelay': 'Anlieferung {id} (Nr. {n}) verspätet sich um {min} min',
+  'import.missionLocked':
+    'Während einer Mission sind Teilestamm und Stückliste fest; Übernahme gesperrt.',
+  'import.replaceOrder':
+    'Vollständiger Stammdatenwechsel: zuerst Teilestamm ergänzen, dann Stückliste ersetzen, zuletzt Teilestamm ersetzen.',
+  'import.schemaDetails': 'Einzelne Verweise anzeigen',
+  'import.rejected': 'Nicht übernommen: Die Änderung verletzt eine Restriktion der Mission.',
+  'import.err.unmapped': 'Spalte nicht zugeordnet',
+  'import.err.empty': 'Pflichtfeld leer',
+  'import.err.notInt': 'keine ganze Zahl: „{value}“',
+  'import.err.notPositive': 'muss größer als 0 sein: „{value}“',
+  'import.err.notBool': 'erwartet ja oder nein: „{value}“',
+  'import.err.unknownContainer': 'Ladungsträger „{value}“ unbekannt',
+  'import.err.unknownVariant': 'Variante „{value}“ unbekannt',
+  'import.err.unknownStation': 'Station „{value}“ unbekannt',
+  'import.err.notInParts': 'Sachnummer „{value}“ nicht im Teilestamm',
+  'import.err.duplicate': 'doppelt (zuerst in Zeile {value})',
+  'import.err.jsonSyntax': 'Datei ist kein gültiges JSON ({detail})',
+  'import.err.jsonShape': 'JSON muss ein Feld von Objekten enthalten',
 } as const;
 
 export type MessageKey = keyof typeof de;

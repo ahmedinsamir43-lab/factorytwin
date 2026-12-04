@@ -60,7 +60,8 @@ export interface ScenarioState {
   setGuard(guard: EditGuard | undefined): void;
   dismissRejection(): void;
   load(scenario: Scenario): void;
-  apply(label: EditLabel, recipe: (draft: Scenario) => void): void;
+  /** Übernimmt die Änderung; `false`, wenn eine Missionsrestriktion sie abgelehnt hat. */
+  apply(label: EditLabel, recipe: (draft: Scenario) => void): boolean;
   undo(): void;
   redo(): void;
   moveObject(id: string, x: number, y: number): void;
@@ -122,13 +123,13 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
     const label = typeof edit === 'string' ? edit : edit.text;
     const action = typeof edit === 'string' ? undefined : edit.action;
     const current = get().scenario;
-    if (!current) return;
+    if (!current) return false;
     const [next, patches, inverse] = produceWithPatches(current, recipe);
-    if (patches.length === 0) return;
+    if (patches.length === 0) return true;
     const reasons = get().guard?.(current, next) ?? [];
     if (reasons.length > 0) {
       set((s) => ({ rejection: { label, action, reasons, seq: (s.rejection?.seq ?? 0) + 1 } }));
-      return;
+      return false;
     }
     set((s) => ({
       rejection: undefined,
@@ -138,6 +139,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
       future: [],
       revision: s.revision + 1,
     }));
+    return true;
   },
 
   undo() {

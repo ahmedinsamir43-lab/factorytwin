@@ -765,8 +765,7 @@ export const en: Record<MessageKey, string> = {
   'import.kind.bom': 'Bill of materials (quantities per station)',
   'import.file': 'File',
   'import.template': 'Download template',
-  'import.readError': 'File could not be read: {msg}',
-  'import.fileInfo': '{name}: {rows} data rows, {cols} columns',
+  'import.fileInfo': '{name}: data rows {rows}, columns {cols}, encoding {enc}',
   'import.mapping': 'Column mapping',
   'import.unmapped': '– not mapped –',
   'import.column': 'Column {n}',
@@ -781,7 +780,7 @@ export const en: Record<MessageKey, string> = {
   'import.yes': 'yes',
   'import.no': 'no',
   'import.preview': 'Preview of valid rows (at most {n})',
-  'import.summary': '{ok} valid rows, {errors} errors',
+  'import.summary': 'Valid rows: {ok} · errors: {errors}',
   'import.errors': 'Error report',
   'import.col.line': 'Line',
   'import.col.field': 'Field',
@@ -794,11 +793,11 @@ export const en: Record<MessageKey, string> = {
   'import.replaceBlocked':
     'Full replacement requires an error-free file; fix the errors or choose “Merge”.',
   'import.schemaError':
-    'The scenario would be invalid after applying (e.g. kanban loops or BOM lines referring to removed part numbers):',
+    'The scenario would be invalid after applying: {n} references to missing entries (e.g. kanban loops or BOM lines referring to removed part numbers).',
   'import.apply': 'Apply',
-  'import.applyValid': 'Apply {n} valid rows',
+  'import.applyValid': 'Apply valid rows ({n})',
   'import.done':
-    '{n} records applied, {skipped} faulty rows skipped. Undo with Ctrl+Z in the layout view.',
+    'Applied: {n} records; skipped: {skipped} faulty rows. Undo with Ctrl+Z in the layout view.',
   // Revision after UI review US-402
   'mission.kpi.forklift.utilization': 'Forklift utilisation',
   'mission.kpi.tugger.utilization': 'Tugger train utilisation',
@@ -858,4 +857,30 @@ export const en: Record<MessageKey, string> = {
   'tour.flow.text':
     'After a run, traffic heat map, spaghetti diagram, from-to matrix and Sankey diagram show where in-plant traffic concentrates. The Little check in the dashboard and the validation report (docs/validierung.md) document model quality; the project is a digital model, not a digital twin.',
   'tour.flow.action': 'Back to layout',
+  // Missions with disruptions (US-403)
+  'mission.tugger-outage.title': 'Robust against tugger train breakdown',
+  'mission.tugger-outage.brief':
+    'On Monday at 17:30 the tugger train breaks down for 60 min; there is no replacement. Keep line stoppage from missing parts at no more than 25 min per day all the same and raise output by 10 %. Point-of-use stock may grow by at most 50 %; the budget for load carriers is 800 €.',
+  'mission.disruptions': 'Disruptions',
+  'mission.disruption.vehicleDown': '{kind} {id} breaks down on {at} for {min} min',
+  'mission.disruption.stationDown': 'Station {id} breaks down on {at} for {min} min',
+  'mission.disruption.supplierDelay': 'Delivery {id} (no. {n}) is delayed by {min} min',
+  'import.missionLocked':
+    'During a mission the parts master and bill of materials are fixed; applying is locked.',
+  'import.replaceOrder':
+    'Full master-data change: first merge the parts master, then replace the bill of materials, finally replace the parts master.',
+  'import.schemaDetails': 'Show individual references',
+  'import.rejected': 'Not applied: the change violates a mission constraint.',
+  'import.err.unmapped': 'column not mapped',
+  'import.err.empty': 'required field empty',
+  'import.err.notInt': 'not a whole number: “{value}”',
+  'import.err.notPositive': 'must be greater than 0: “{value}”',
+  'import.err.notBool': 'expected yes or no: “{value}”',
+  'import.err.unknownContainer': 'unknown container type “{value}”',
+  'import.err.unknownVariant': 'unknown variant “{value}”',
+  'import.err.unknownStation': 'unknown station “{value}”',
+  'import.err.notInParts': 'part no. “{value}” not in the parts master',
+  'import.err.duplicate': 'duplicate (first in line {value})',
+  'import.err.jsonSyntax': 'file is not valid JSON ({detail})',
+  'import.err.jsonShape': 'JSON must contain an array of objects',
 };

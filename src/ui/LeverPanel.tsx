@@ -125,7 +125,14 @@ export function LeverPanel({ open = false }: { open?: boolean }) {
                   e.target.value = String((now ?? r).cycle.intervalS / 60);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur();
+                  // Übernehmen ohne Fokusverlust (UI-Review US-404 M5)
+                  if (e.key !== 'Enter') return;
+                  const el = e.currentTarget;
+                  const v = intOf(el.value);
+                  if (v !== undefined && v * 60 !== r.cycle.intervalS) st().setTuggerCycle(r.id, v);
+                  const now = current()?.tuggerRoutes.find((x) => x.id === r.id);
+                  el.value = String((now ?? r).cycle.intervalS / 60);
+                  el.select();
                 }}
               />
             </label>
@@ -193,7 +200,16 @@ export function LeverPanel({ open = false }: { open?: boolean }) {
                             );
                           }}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') e.currentTarget.blur();
+                            // Übernehmen ohne Fokusverlust (UI-Review US-404 M5)
+                            if (e.key !== 'Enter') return;
+                            const el = e.currentTarget;
+                            const v = intOf(el.value);
+                            if (v !== undefined && v !== p.cards)
+                              st().setKanbanCards(p.pointOfUseId, p.partNo, v);
+                            el.value = String(
+                              cardsOf(current(), p.pointOfUseId, p.partNo) ?? p.cards,
+                            );
+                            el.select();
                           }}
                         />
                       </td>

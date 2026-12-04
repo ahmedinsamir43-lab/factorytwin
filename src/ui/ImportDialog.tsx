@@ -4,6 +4,7 @@ import {
   IMPORT_FIELDS,
   applyRecords,
   autoMapping,
+  decodeText,
   importTemplate,
   parseRecords,
   readTable,
@@ -14,6 +15,7 @@ import {
 } from '../io/master-data';
 import type { ValidationIssue } from '../io/scenario-json';
 import type { MessageKey } from '../i18n';
+import { useMissionStore } from '../store/mission-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { downloadText } from './download';
@@ -33,11 +35,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const scenario = useScenarioStore((s) => s.scenario);
   const runIdle = useRunStore((s) => s.status === 'idle');
+  // Stammdaten sind in Missionen fest, sonst verlöre der Score seine Aussage (UI-Review H2)
+  const inMission = useMissionStore((s) => s.mission !== undefined);
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [kind, setKind] = useState<ImportKind>('parts');
   const [mode, setMode] = useState<ImportMode>('merge');
-  const [file, setFile] = useState<{ name: string; table: CsvTable }>();
+  const [file, setFile] = useState<{ name: string; table: CsvTable; encoding: string }>();
+  const [rejected, setRejected] = useState(false);
   const [readError, setReadError] = useState<string>();
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [issues, setIssues] = useState<readonly ValidationIssue[]>();
@@ -45,7 +50,12 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const d = ref.current;
+    // Fokus nach dem Schließen an den auslösenden Knopf zurückgeben (UI-Review H5)
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (d && !d.open) d.showModal();
+    return () => {
+      opener?.focus();
+    };
   }, []);
 
   const result = useMemo(
@@ -53,24 +63,34 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     [file, kind, mapping, scenario],
   );
 
-  const chooseKind = (k: ImportKind) => {
-    setKind(k);
+  const resetOutcome = () => {
     setIssues(undefined);
     setDone(undefined);
+    setRejected(false);
+  };
+
+  const chooseKind = (k: ImportKind) => {
+    setKind(k);
+    resetOutcome();
     if (file) setMapping(autoMapping(k, file.table.header));
   };
 
   const readFile = async (f: File) => {
-    setIssues(undefined);
-    setDone(undefined);
-    const table = readTable(await f.text(), f.name);
+    resetOutcome();
+    // Excel speichert CSV in Windows-1252 (UI-Review H4)
+    const { text, encoding } = decodeText(await f.arrayBuffer());
+    const table = readTable(text, f.name);
     if ('error' in table) {
       setFile(undefined);
-      setReadError(table.error);
+      setReadError(
+        t(table.error === 'jsonSyntax' ? 'import.err.jsonSyntax' : 'import.err.jsonShape', {
+          detail: table.detail ?? '',
+        }),
+      );
       return;
     }
     setReadError(undefined);
-    setFile({ name: f.name, table });
+    setFile({ name: f.name, table, encoding: encoding === 'utf-8' ? 'UTF-8' : 'Windows-1252' });
     setMapping(autoMapping(kind, table.header));
   };
 
@@ -78,7 +98,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const records = result?.records ?? [];
   // Ersetzen nur mit fehlerfreier Datei: sonst fielen die fehlerhaften Zeilen stillschweigend weg
   const blocked = mode === 'replace' && errors.length > 0;
-  const canApply = runIdle && !!scenario && records.length > 0 && !blocked;
+  const canApply = runIdle && !inMission && !!scenario && records.length > 0 && !blocked && !done;
 
   const take = () => {
     if (!scenario || !canApply) return;
@@ -89,12 +109,17 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     }
     setIssues(undefined);
     const label = t(kind === 'parts' ? 'import.kind.parts' : 'import.kind.bom');
-    useScenarioStore
+    const accepted = useScenarioStore
       .getState()
       .apply({ text: `Import ${label}`, action: { kind: 'import' } }, (d) => {
         d.parts = r.scenario.parts;
         d.bom = r.scenario.bom;
       });
+    // Ablehnung nicht als Erfolg melden (UI-Review K1)
+    if (!accepted) {
+      setRejected(true);
+      return;
+    }
     const skipped = new Set(errors.filter((e) => e.line > 0).map((e) => e.line)).size;
     setDone(t('import.done', { n: records.length, skipped }));
   };
@@ -107,8 +132,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       ref={ref}
       className="import-dialog"
       aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-intro`}
       onClose={onClose}
-      onCancel={onClose}
     >
       <form method="dialog" className="import-head">
         <h2 id={`${id}-title`}>{t('import.title')}</h2>
@@ -116,13 +141,18 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           ×
         </button>
       </form>
-      <p className="muted small">{t('import.intro')}</p>
+      <p className="muted small" id={`${id}-intro`}>
+        {t('import.intro')}
+      </p>
+      {inMission && <p className="warn-note small">{t('import.missionLocked')}</p>}
+      {!runIdle && <p className="muted small">{t('lever.locked')}</p>}
 
       <div className="import-row">
         <label>
           <span>{t('import.kind')}</span>
           <select
             value={kind}
+            autoFocus
             onChange={(e) => {
               chooseKind(e.target.value as ImportKind);
             }}
@@ -139,6 +169,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void readFile(f);
+              // dieselbe Datei nach Korrektur erneut einlesbar (UI-Review M1)
+              e.target.value = '';
             }}
           />
         </label>
@@ -158,7 +190,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       </div>
       {readError && (
         <p className="error" role="alert">
-          {t('import.readError', { msg: readError })}
+          {readError}
         </p>
       )}
 
@@ -169,6 +201,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               name: file.name,
               rows: file.table.rows.length,
               cols: header.length,
+              enc: file.encoding,
             })}
           </p>
           <fieldset className="import-mapping">
@@ -181,8 +214,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                   aria-invalid={mapping[f] === undefined}
                   onChange={(e) => {
                     const v = e.target.value;
-                    setIssues(undefined);
-                    setDone(undefined);
+                    resetOutcome();
                     setMapping((m) => ({ ...m, [f]: v === '' ? undefined : Number(v) }));
                   }}
                 >
@@ -233,7 +265,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           )}
 
           <div className="import-report" aria-live="polite">
-            <p className={errors.length > 0 ? 'error' : 'ok'}>
+            <p className={records.length === 0 ? 'error' : 'small'}>
               {t('import.summary', { ok: records.length, errors: errors.length })}
             </p>
             {errors.length > 0 && (
@@ -252,7 +284,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                       <tr key={i}>
                         <td className="num">{e.line > 0 ? e.line : '–'}</td>
                         <td>{e.field ? t(fieldLabel(e.field)) : '–'}</td>
-                        <td>{e.message}</td>
+                        <td>{t(`import.err.${e.code}`, { value: e.value })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -274,6 +306,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                 name={`${id}-mode`}
                 checked={mode === 'merge'}
                 onChange={() => {
+                  resetOutcome();
                   setMode('merge');
                 }}
               />
@@ -285,6 +318,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                 name={`${id}-mode`}
                 checked={mode === 'replace'}
                 onChange={() => {
+                  resetOutcome();
                   setMode('replace');
                 }}
               />
@@ -292,18 +326,26 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             </label>
           </fieldset>
           {blocked && <p className="error">{t('import.replaceBlocked')}</p>}
-          {!runIdle && <p className="muted small">{t('lever.locked')}</p>}
+          {mode === 'replace' && <p className="muted small">{t('import.replaceOrder')}</p>}
           {issues && (
             <div className="error" role="alert">
-              <p>{t('import.schemaError')}</p>
-              <ul>
-                {issues.slice(0, MAX_ERRORS).map((i, k) => (
-                  <li key={k}>
-                    {i.path}: {i.message}
-                  </li>
-                ))}
-              </ul>
+              <p>{t('import.schemaError', { n: issues.length })}</p>
+              <details>
+                <summary>{t('import.schemaDetails')}</summary>
+                <ul>
+                  {issues.slice(0, MAX_ERRORS).map((i, k) => (
+                    <li key={k}>
+                      {i.path}: {i.message}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </div>
+          )}
+          {rejected && (
+            <p className="error" role="alert">
+              {t('import.rejected')}
+            </p>
           )}
           {done && (
             <p className="ok" role="status">

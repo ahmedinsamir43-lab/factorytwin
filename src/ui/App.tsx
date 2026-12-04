@@ -94,6 +94,9 @@ export function App() {
       // Von Bedienelementen bereits verarbeitete Tasten (z. B. Reiter) nicht erneut auswerten (K1)
       if (e.defaultPrevented) return;
       const target = e.target;
+      // Hinter einem modalen Dialog und in der Einführung keine Layoutkürzel (UI-Review US-404 H1)
+      if (document.querySelector('dialog[open]')) return;
+      if (target instanceof Element && target.closest('.tour-card')) return;
       if (
         target instanceof HTMLInputElement ||
         target instanceof HTMLSelectElement ||

@@ -16,6 +16,7 @@ import {
   constraintActual,
   constraintText,
   deltaText,
+  disruptionText,
   eur,
   formatGoalValue,
   goalFormat,
@@ -196,6 +197,20 @@ export function MissionPanel() {
           n: reps,
         })}
       </p>
+
+      {mission.disruptions && mission.disruptions.length > 0 && scenario && (
+        <>
+          <h3 className="mission-h">{t('mission.disruptions')}</h3>
+          <ul className="small mission-disruptions">
+            {mission.disruptions.map((d, i) => (
+              <li key={i}>
+                <span aria-hidden="true">⚡ </span>
+                {disruptionText(t, num, d, scenario)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h3 className="mission-h">{t('mission.constraints')}</h3>
       <ul className="mission-constraints">

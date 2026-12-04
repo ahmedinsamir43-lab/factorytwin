@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { scenarioSchema, type Scenario } from '../domain/schema/scenario';
 import { detectDelimiter, readCsv } from './csv-read';
-import { applyRecords, autoMapping, importTemplate, parseRecords, readTable } from './master-data';
+import {
+  applyRecords,
+  autoMapping,
+  decodeText,
+  importTemplate,
+  parseRecords,
+  readTable,
+} from './master-data';
 
 const demo = (): Scenario =>
   scenarioSchema.parse(
@@ -77,7 +84,12 @@ describe('Teilestamm importieren (US-404)', () => {
     expect(at(4).sort()).toEqual(['description', 'qtyPerContainer', 'variantSpecific'].sort());
     expect(r.errors.find((e) => e.line === 5)).toMatchObject({
       field: 'partNo',
-      message: expect.stringContaining('Zeile 2') as unknown,
+      code: 'duplicate',
+      value: '2',
+    });
+    expect(r.errors.find((e) => e.line === 4 && e.field === 'variantSpecific')).toMatchObject({
+      code: 'notBool',
+      value: 'vielleicht',
     });
   });
 
@@ -167,5 +179,18 @@ describe('Importvorlage (US-404)', () => {
     const t = readCsv(importTemplate('parts'));
     const r = parseRecords('parts', t, autoMapping('parts', t.header), demo());
     expect(r.errors).toEqual([]);
+  });
+});
+
+describe('Zeichenkodierung (US-404)', () => {
+  it('UTF-8 bleibt, Windows-1252 aus Excel wird erkannt', () => {
+    const header = 'Sachnummer;Ladungsträger;Füllmenge';
+    const utf8 = new TextEncoder().encode(header).buffer;
+    expect(decodeText(utf8)).toEqual({ text: header, encoding: 'utf-8' });
+    // „ä“ = 0xE4 und „ü“ = 0xFC in Windows-1252
+    const ansi = Uint8Array.from(
+      Array.from({ length: header.length }, (_, i) => header.charCodeAt(i)),
+    ).buffer;
+    expect(decodeText(ansi)).toEqual({ text: header, encoding: 'windows-1252' });
   });
 });

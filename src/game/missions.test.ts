@@ -41,7 +41,7 @@ const airbag14 = (d: Scenario) => {
 
 describe('Missionen (US-402): Ausgangslage verfehlt, Lösungsweg erreicht die Ziele', () => {
   it('drei gültige Missionen mit Zielen, Restriktionen und Budget', () => {
-    expect(MISSIONS).toHaveLength(3);
+    expect(MISSIONS).toHaveLength(4);
     for (const m of MISSIONS) {
       expect(m.goals.length).toBeGreaterThan(0);
       expect(m.constraints.some((c) => c.kind === 'maxBudget')).toBe(true);
@@ -128,5 +128,34 @@ describe('Missionen (US-402): Ausgangslage verfehlt, Lösungsweg erreicht die Zi
     const stock = evaluation.goals.find((g) => g.goal.kpi === 'stock.lineSideLtMean');
     expect(stock?.met).toBe(false);
     expect(stock?.mean).toBeGreaterThan(stock?.baselineMean ?? Infinity);
+  }, 60_000);
+
+  // Karten nach ADR-0010 für T_WBZ = 1,5 h: Wiederbeschaffungszeit zuzüglich halber Ausfalldauer
+  const cards90: readonly [string, string, number][] = [
+    ['LR-020', '07-0812', 3],
+    ['LR-040', '81-5001-L', 21],
+    ['LR-040', '81-5001-R', 5],
+    ['LR-050', '81-6001', 7],
+    ['LR-050', '81-6002', 12],
+    ['LR-050', '81-6101', 9],
+    ['LR-050', '81-6102', 13],
+    ['LR-050', '81-6103', 7],
+    ['LR-060', '81-7001', 10],
+  ];
+
+  it('Routenzugausfall (US-403): Puffer nach Formel für 1,5 h überbrücken den Ausfall', () => {
+    const { baselineEval, evaluation } = check('tugger-outage', (d) => {
+      for (const [pou, part, n] of cards90) setKanbanCards(d, pou, part, n);
+    });
+    expect(baselineEval.passed).toBe(false);
+    expect(evaluation.passed).toBe(true);
+    expect(evaluation.investmentEur).toBeLessThanOrEqual(800);
+  }, 60_000);
+
+  it('Routenzugausfall: nur S-1 beheben reicht nicht, der Ausfall stoppt das Band', () => {
+    const { evaluation } = check('tugger-outage', airbag14);
+    const stop = evaluation.goals.find((g) => g.goal.kpi === 'stopMissingPartMin');
+    expect(stop?.met).toBe(false);
+    expect(evaluation.passed).toBe(false);
   }, 60_000);
 });

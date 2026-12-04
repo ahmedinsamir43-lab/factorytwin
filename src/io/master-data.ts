@@ -69,27 +69,43 @@ export function autoMapping(kind: ImportKind, header: readonly string[]): Column
   return out;
 }
 
+/** Fehlerart; die Oberfläche übersetzt sie mit `import.err.<code>` (UI-Review US-404 H3). */
+export type RowErrorCode =
+  | 'unmapped'
+  | 'empty'
+  | 'notInt'
+  | 'notPositive'
+  | 'notBool'
+  | 'unknownContainer'
+  | 'unknownVariant'
+  | 'unknownStation'
+  | 'notInParts'
+  | 'duplicate';
+
 export interface RowError {
-  /** Zeilennummer in der Datei (CSV) bzw. Position im Feld (JSON, 1-basiert). */
+  /** Zeilennummer in der Datei (CSV) bzw. Position im Feld (JSON, 1-basiert); 0 = Datei. */
   readonly line: number;
   readonly field: ImportField | undefined;
-  readonly message: string;
+  readonly code: RowErrorCode;
+  /** Eingelesener Wert bzw. Zeile des ersten Vorkommens (`duplicate`). */
+  readonly value: string;
 }
 
+// Zod-Meldungen sind hier Fehlercodes (RowErrorCode)
 const intText = z
   .string()
   .trim()
-  .regex(/^\d+$/, 'keine ganze Zahl')
+  .regex(/^\d+$/, 'notInt')
   .transform(Number)
-  .pipe(z.number().int().positive('muss größer als 0 sein'));
-const text = z.string().trim().min(1, 'leer');
+  .pipe(z.number().int().positive('notPositive'));
+const text = z.string().trim().min(1, 'empty');
 const TRUE = ['ja', 'j', 'x', 'true', 'wahr', '1', 'yes', 'y'];
 const FALSE = ['nein', 'n', '', 'false', 'falsch', '0', 'no', '-'];
 const bool = z
   .string()
   .trim()
   .toLowerCase()
-  .refine((v) => TRUE.includes(v) || FALSE.includes(v), 'erwartet ja/nein')
+  .refine((v) => TRUE.includes(v) || FALSE.includes(v), 'notBool')
   .transform((v) => TRUE.includes(v));
 
 const FIELD_SCHEMA: Readonly<Record<ImportField, z.ZodType>> = {
@@ -112,14 +128,17 @@ export interface ImportResult<R> {
 }
 
 /** Datensätze als Tabelle: CSV direkt, JSON als Feld von Objekten (Schlüssel = Kopfzeile). */
-export function readTable(text: string, fileName: string): CsvTable | { error: string } {
+export function readTable(
+  text: string,
+  fileName: string,
+): CsvTable | { error: 'jsonSyntax' | 'jsonShape'; detail?: string } {
   const json = /\.json$/i.test(fileName) || /^\s*[[{]/.test(text);
   if (!json) return readCsv(text);
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) };
+    return { error: 'jsonSyntax', detail: e instanceof Error ? e.message : String(e) };
   }
   const list: unknown = Array.isArray(data)
     ? data
@@ -127,7 +146,7 @@ export function readTable(text: string, fileName: string): CsvTable | { error: s
       ? (Object.values(data).find(Array.isArray) ?? [])
       : [];
   if (!Array.isArray(list) || list.some((x) => !x || typeof x !== 'object' || Array.isArray(x)))
-    return { error: 'erwartet ein Feld von Objekten' };
+    return { error: 'jsonShape' };
   const objects = list as Record<string, unknown>[];
   const header = [...new Set(objects.flatMap((o) => Object.keys(o)))];
   return {
@@ -160,8 +179,7 @@ export function parseRecords(
   const parsed: { rec: PartRecord | BomRecord; line: number }[] = [];
   const fields = IMPORT_FIELDS[kind];
   for (const f of fields)
-    if (mapping[f] === undefined)
-      errors.push({ line: 0, field: f, message: 'Spalte nicht zugeordnet' });
+    if (mapping[f] === undefined) errors.push({ line: 0, field: f, code: 'unmapped', value: '' });
   if (errors.length > 0) return { records: [], errors };
 
   const byIdOrName = <T extends { id: string }>(list: readonly T[], name: (x: T) => string) => {
@@ -191,25 +209,30 @@ export function parseRecords(
         errors.push({
           line: row.line,
           field: f,
-          message: `${r.error.issues[0]?.message ?? 'ungültig'}: „${raw}“`,
+          code: (r.error.issues[0]?.message ?? 'empty') as RowErrorCode,
+          value: raw,
         });
       } else values[f] = r.data;
     }
     if (!ok) continue;
     const before = errors.length;
-    const ref = (f: ImportField, map: Map<string, string>, what: string, wildcard = false) => {
+    const ref = (
+      f: ImportField,
+      map: Map<string, string>,
+      code: RowErrorCode,
+      wildcard = false,
+    ) => {
       const v = String(values[f]);
       if (wildcard && v === '*') return v;
       const id = map.get(norm(v));
-      if (id === undefined)
-        errors.push({ line: row.line, field: f, message: `${what} „${v}“ unbekannt` });
+      if (id === undefined) errors.push({ line: row.line, field: f, code, value: v });
       return id ?? v;
     };
     if (kind === 'parts') {
       const rec: PartRecord = {
         partNo: String(values.partNo),
         description: String(values.description),
-        containerTypeId: ref('containerTypeId', containers, 'Ladungsträger'),
+        containerTypeId: ref('containerTypeId', containers, 'unknownContainer'),
         qtyPerContainer: Number(values.qtyPerContainer),
         variantSpecific: Boolean(values.variantSpecific),
       };
@@ -217,15 +240,11 @@ export function parseRecords(
     } else {
       const partNo = String(values.partNo);
       if (!parts.has(partNo)) {
-        errors.push({
-          line: row.line,
-          field: 'partNo',
-          message: `Sachnummer „${partNo}“ nicht im Teilestamm`,
-        });
+        errors.push({ line: row.line, field: 'partNo', code: 'notInParts', value: partNo });
       }
       const rec: BomRecord = {
-        productVariantId: ref('productVariantId', variants, 'Variante', true),
-        stationId: ref('stationId', stations, 'Station'),
+        productVariantId: ref('productVariantId', variants, 'unknownVariant', true),
+        stationId: ref('stationId', stations, 'unknownStation'),
         partNo,
         qtyPerUnit: Number(values.qtyPerUnit),
       };
@@ -243,7 +262,8 @@ export function parseRecords(
       errors.push({
         line,
         field: kind === 'parts' ? 'partNo' : undefined,
-        message: `doppelt (zuerst in Zeile ${String(first)})`,
+        code: 'duplicate',
+        value: String(first),
       });
     else {
       seen.set(keyOf(rec), line);
@@ -299,4 +319,19 @@ export function importTemplate(kind: ImportKind): string {
           ['*', 'ST-010', '81-9001', '1'],
         ];
   return `\uFEFF${rows.map((r) => r.join(';')).join('\r\n')}\r\n`;
+}
+
+/**
+ * Text einer Datei: UTF-8 (mit oder ohne BOM), sonst Windows-1252, wie es deutsches Excel als
+ * „CSV (Trennzeichen-getrennt)“ speichert (UI-Review US-404 H4).
+ */
+export function decodeText(bytes: ArrayBuffer): {
+  text: string;
+  encoding: 'utf-8' | 'windows-1252';
+} {
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'utf-8' };
+  } catch {
+    return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'windows-1252' };
+  }
 }

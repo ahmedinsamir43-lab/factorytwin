@@ -17,7 +17,7 @@ const FIXED = { kind: 'fixedObjects', objectIds: [...STATIONS, 'STO-1', 'DOCK-1'
 const SCORING = { goalPoints: 600, costPoints: 300, costSpan: 0.1, budgetPoints: 100 } as const;
 
 /**
- * Drei Missionen auf dem Demo-Szenario (US-402, A-75). Zielwerte sind mit 10 Replikationen
+ * Vier Missionen auf dem Demo-Szenario (US-402, A-75; Störereignis US-403, A-78). Zielwerte sind mit 10 Replikationen
  * kalibriert: Die Ausgangslage verfehlt jedes Ziel, mindestens ein Lösungsweg erreicht alle
  * (Prüfung in `missions.test.ts`).
  */
@@ -77,6 +77,27 @@ export const MISSIONS: readonly Mission[] = [
       { kind: 'maxVehicles', vehicleKind: 'tugger', count: 1 },
       { kind: 'maxHeadcount', role: 'tuggerDriver', count: 1 },
       { kind: 'maxHeadcount', role: 'picker', count: 1 },
+      { kind: 'shiftPlanFixed' },
+      FIXED,
+    ],
+    scoring: SCORING,
+  },
+  {
+    // US-403: Routenzugausfall von 60 min nach 8 h Auswertung (Mo 17:30). Robustheit verlangt
+    // gezielte Puffer an den Schnelldrehern, nicht pauschal mehr Karten (A-78)
+    id: 'tugger-outage',
+    baselineScenarioId: 'demo-cockpit',
+    vehicleCosts: VEHICLE_COSTS,
+    disruptions: [{ kind: 'vehicleDown', vehicleId: 'RZ-1', atS: 41_400, durationS: 3_600 }],
+    goals: [
+      { kpi: 'stopMissingPartMin', op: '<=', target: 25, relativeToBaseline: false },
+      { kpi: 'throughputPerH', op: '>=', target: 1.1, relativeToBaseline: true },
+      { kpi: 'stock.lineSideLtMean', op: '<=', target: 1.5, relativeToBaseline: true },
+    ],
+    constraints: [
+      { kind: 'maxBudget', eur: 800 },
+      { kind: 'maxVehicles', vehicleKind: 'tugger', count: 1 },
+      { kind: 'maxHeadcount', role: 'tuggerDriver', count: 1 },
       { kind: 'shiftPlanFixed' },
       FIXED,
     ],

@@ -3,6 +3,8 @@ import type { ConstraintStatus } from '../game/constraints';
 import type { InvestmentItem } from '../game/costs';
 import type { MissionGoal } from '../game/mission';
 import type { MessageKey } from '../i18n';
+import { formatCalendarClock } from '../render/interpolation';
+import type { Disruption } from '../domain/schema/scenario';
 import type { EditAction } from '../store/scenario-store';
 import { isKnownType } from './flow-matrix';
 import { KPI_DEFS } from './kpi-defs';
@@ -172,4 +174,38 @@ export function deltaText(
   if (base === 0) return abs;
   const rel = d / Math.abs(base);
   return `${abs} / ${sign(rel)}${num(Math.abs(rel) * 100, 1)} %`;
+}
+
+/** Störereignis einer Mission als Satz mit Uhrzeit des Kalenders (US-403). */
+export function disruptionText(t: T, num: Num, d: Disruption, s: Scenario): string {
+  const clock = (atS: number) =>
+    formatCalendarClock(
+      atS,
+      s.calendar?.startWeekday ?? 1,
+      s.calendar?.startTime ?? '00:00',
+      t('run.weekdays').split(','),
+    );
+  switch (d.kind) {
+    case 'vehicleDown': {
+      const typeId = s.fleet.find((v) => v.id === d.vehicleId)?.typeId ?? d.vehicleId;
+      return t('mission.disruption.vehicleDown', {
+        kind: vehicleKindOf(t, s, typeId),
+        id: d.vehicleId,
+        at: clock(d.atS),
+        min: num(d.durationS / 60, 0),
+      });
+    }
+    case 'stationDown':
+      return t('mission.disruption.stationDown', {
+        id: d.stationId,
+        at: clock(d.atS),
+        min: num(d.durationS / 60, 0),
+      });
+    case 'supplierDelay':
+      return t('mission.disruption.supplierDelay', {
+        id: d.inboundWindowId,
+        n: d.occurrence,
+        min: num(d.extraDelayS / 60, 0),
+      });
+  }
 }

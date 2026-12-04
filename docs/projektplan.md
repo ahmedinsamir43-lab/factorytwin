@@ -13,14 +13,14 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
 | M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR #3 offen   | 100 %       |
-| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | in Arbeit     | ≈ 92 %      |
+| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | PR offen      | 100 %       |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
-| **Gesamt**  |                                                                                  |               | **≈ 81 %**  |
+| **Gesamt**  |                                                                                  |               | **≈ 83 %**  |
 
-**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M3 ≈ 0,5 Arbeitstage (Reviews US-308, `docs-writer`, PR), M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 2,5–3 Arbeitstage.
+**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 2–2,5 Arbeitstage.
 
-**Nächster Schritt:** Befunde aus UI- und Logistik-Review zu US-308 (und zur Einschwingphase des Demo-Szenarios) einarbeiten, dann `docs-writer` und PR für M3. Review und Merge der PRs #2 und #3 durch den Autor stehen aus.
+**Nächster Schritt:** M4 auf Branch `claude/m4-missionen` beginnen, zuerst US-402 (Must). Review und Merge der PRs #2, #3 und des M3-PR durch den Autor stehen aus.
 
 ## 2 M2 – Abschluss (100 %, Pull Request offen)
 
@@ -85,7 +85,7 @@ Neuer Branch auf Basis des M2-Stands. Reihenfolge nach Backlog; US-310 (Farbsche
 | US-306 | CSV-Export der Kennzahlen                                                                   | Must                     | 1   | erledigt (`617429b`, `7ae647e`, A-67); UI-Befunde H1/H2 behoben, Nachprüfung läuft                                                                         |
 | US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)                                      | Must                     | 5   | erledigt (`ac14697`, `f76cb97`, `ba8b0f7`, ADR-0016, A-68); UI-Review und Nachprüfung: Hoch behoben, Rest in ADR-0016 dokumentiert                         |
 | US-307 | Einschwingphase grafisch bestimmen (Welch)                                                  | Should (Rang 5)          | 1   | erledigt (`b58189b`, `2c94203`, A-69); Prüflauf 20/20a bestanden (V-29 behoben); UI-Review K1/H1–H3 behoben                                                |
-| US-308 | Sankey-Diagramm der Mengenströme                                                            | Should (Rang 6)          | 1   | umgesetzt (`5f75264`, A-70); Summen identisch mit der Matrix (Tests); UI- und Logistik-Review laufen                                                       |
+| US-308 | Sankey-Diagramm der Mengenströme                                                            | Should (Rang 6)          | 1   | erledigt (`5f75264`, `f4cba1d`, A-70); Summen identisch mit der Matrix (Tests); UI- und Logistik-Review eingearbeitet                                      |
 
 Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer` bei Änderungen unter
 `src/ui/`; am Ende `docs-writer` und Pull Request. Aus M2 übernommen: offene UI-Punkte mittlerer Stufe
@@ -148,3 +148,4 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | 2026-12-04 | US-305 nach Reviews überarbeitet (TE, Fahrten, gemeinsame Achse; Prüflauf 18 bestanden); US-306 CSV-Export (A-67)               |
 | 2026-12-04 | US-309 Isometrie abgeschlossen (ADR-0016, A-68); US-307 Welch-Verfahren mit Beständen der Kanban-Kreise (A-69, Prüflauf 20/20a) |
 | 2026-12-04 | US-308 Sankey-Diagramm umgesetzt (A-70); Einschwingphase Demo (3,5 h) liegt vor dem Einschwingen des Supermarktbestands (≈ 4 h) |
+| 2026-12-04 | M3 abgeschlossen: `docs-writer` (README, CHANGELOG, Modellannahmen, Validierung, ADR-Status), PR für M3 erstellt                |

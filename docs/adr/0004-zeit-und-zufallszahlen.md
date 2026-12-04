@@ -1,6 +1,6 @@
 # ADR-0004: Zeitdarstellung, Ereignisordnung und Zufallszahlenströme
 
-Status: vorgeschlagen (M0) · Datum: 2026-11-27
+Status: angenommen (M0) · Datum: 2026-11-27
 
 ## Kontext
 

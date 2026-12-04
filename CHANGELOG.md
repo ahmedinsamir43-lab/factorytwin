@@ -2,6 +2,28 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – M3
+
+### Neu
+
+- US-310: Farbschema System, Hell und Dunkel für Oberfläche, Zeichenfläche und Diagramme (ADR-0015).
+- US-301: Kennzahlen-Dashboard mit Bestandsverläufen, Zustandsanteilen je Station, Stillstands-Pareto und Reichweite
+  je Sachnummer (A-59 bis A-61).
+- US-302: Replikationsversuch im Worker-Pool mit Einschwingphase und t-Konfidenzintervall je Kennzahl (A-62).
+- US-303: Variantenvergleich A/B mit gemeinsamen Zufallszahlen und gepaartem Konfidenzintervall; Bestandskennzahlen
+  je Versorgungsbereich (A-63, A-64).
+- US-304: Verkehrs-Heatmap, Verkehrsfluss nach Fahrzeugart und Wartezeiten je Wegabschnitt (A-65).
+- US-305: Von-Nach-Matrix in LT, TE, Fahrten und Transportaufwand (A-66).
+- US-306: CSV-Export für Einzellauf, Versuchszusammenfassung und Replikationen; Stationsauslastung als Kennzahl
+  (A-67, ADR-0014).
+- US-309: Isometrische Ansicht als reiner Ansichtsmodus (ADR-0016, A-68).
+- US-307: Welch-Diagramm zur Einschwingphase mit Beständen der Kanban-Kreise, Lesehilfe und Urteil (A-69).
+- US-308: Sankey-Diagramm der Mengenströme nach Bereichstyp einschließlich Leergut (A-70).
+
+### Behoben
+
+- V-25 bis V-29 aus den Prüfläufen 13 bis 20a (`docs/validierung.md`).
+
 ## [Unreleased] – M2
 
 ### Neu

@@ -1,6 +1,23 @@
 # FactoryTwin – Verifikation und Validierung
 
-Stand: Prüflauf 18 (2026-12-04, Commit `9398a74`, Branch `claude/m3-dashboard`), Gesamturteil **bestanden**. Alle Befunde bis V-27 sind behoben und durch Folgeläufe bestätigt. Offen bleibt V-9. Prüfläufe 1 bis 5 gehören zu M1, die Prüfläufe 6 bis 12 zu M2, ab Prüflauf 13 zu M3.
+Stand: Prüflauf 20a (2026-12-04, geprüfter Code `2c94203`, Branch `claude/m3-dashboard`), Gesamturteil **bestanden**. Alle Befunde der Klasse V bis V-29 sind behoben und durch Folgeläufe bestätigt. Offen bleiben V-9 und Hinweise ohne Einfluss auf die Richtigkeit (Abschnitt „Offene Hinweise“). Prüfläufe 1 bis 5 gehören zu M1, die Prüfläufe 6 bis 12 zu M2, die Prüfläufe 13 bis 20a zu M3.
+
+**Übersicht der Prüfläufe:**
+
+- **M1, Prüfläufe 1 bis 5** (Simulationskern, Wegfindung, Fabrikmodell; US-102 bis US-115): bestanden; Befunde V-1 bis V-8 behoben, V-9 offen.
+- **M2, Prüfläufe 6 bis 12** (Wareneingang, Lager, Stapler, Bestellpunkt, Verkehrssteuerung, Störungen, Schichten, Personal, JIS, FTS, Leergut; US-201 bis US-213): bestanden; Befunde V-10 bis V-24 behoben.
+- **M3, Prüfläufe 13 bis 20a:**
+  - Lauf 13 – Zeitreihen und Stillstands-Pareto (US-301): Erstlauf nicht bestanden (V-25), Nachlauf bestanden.
+  - Lauf 14 – Leerzeit je Regalplatz und Planverbrauch (US-301, A-61): bestanden; V-26 im Nachlauf behoben.
+  - Lauf 15 – Replikationsversuch im Worker-Pool (US-302): Erstlauf nicht bestanden (V-27), Nachlauf bestanden.
+  - Lauf 16 – Variantenvergleich mit gemeinsamen Zufallszahlen (US-303): bestanden.
+  - Lauf 17 – Verkehrsauswertung (US-304) und Bestandskennzahlen (A-64): bestanden.
+  - Lauf 18 – Von-Nach-Matrix (US-305, A-66): bestanden.
+  - Lauf 19 – Stationsauslastung als Kennzahl des Kerns (US-306): Erstlauf nicht bestanden (V-28), Nachtrag bestanden.
+  - Lauf 20 – Kumulierte Ausbringung und Welch-Verfahren (US-307): nicht bestanden (V-29).
+  - Lauf 20a – Nachprüfung V-29, H-32 und Bestände im Trace (US-307): bestanden.
+
+Der CSV-Export (US-306), das Sankey-Diagramm (US-308), die isometrische Ansicht (US-309) und das Farbschema (US-310) ändern den Simulationskern nicht oder bauen auf geprüften Kennzahlen auf (Sankey: Matrix aus Lauf 18). Ihre Tests liegen unter `src/` (z. B. `src/ui/sankey.test.ts`, `src/render/projection.test.ts`, `src/ui/theme-contrast.test.ts`) und nicht unter `tests/validation/`.
 
 Vorgehen in Anlehnung an VDI 3633 Blatt 1 und Rabe, Spieckermann und Wenzel (2008). Die Prüfungen nimmt der Subagent `sim-validator` vor. Die Tests liegen unter `tests/validation/` und laufen in der CI bei jedem Push mit.
 
@@ -944,6 +961,8 @@ Die Korrektur ist rückwirkungsfrei. Sie ändert nur die Kennzahl, nicht den Sti
 
 ## Offene Befunde nach Prüflauf 20a
 
+Die Tabelle listet V-9 und die Befunde mit Schwere ab M2 samt Status. Offen ist nur V-9; alle übrigen Befunde sind behoben und bestätigt. Die Befunde V-1 bis V-8 stehen in den Prüfläufen 1 bis 5, V-10 bis V-24 in den Prüfläufen 6 bis 12.
+
 | Nr.  | Schwere | Gegenstand                                                                                                                                                       | Status                                                     |
 | ---- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | V-9  | gering  | Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen sind nicht öffentlich ausgegeben; die Validierungstests lesen interne Felder nur lesend      | offen; Little für Puffer und Supermarkt ungeprüft          |
@@ -954,3 +973,18 @@ Die Korrektur ist rückwirkungsfrei. Sie ändert nur die Kennzahl, nicht den Sti
 | V-27 | mittel  | Stillstand, der über eine Pause mit dem Einschwingende andauert, wurde um W − Pausenbeginn zu kurz oder gar nicht gezählt (`onWarmUpEnd`)                        | behoben in `1cc51f8`, bestätigt im Nachlauf zu Prüflauf 15 |
 | V-28 | mittel  | `stationUtilization` bezog sich auf die Kalenderzeit statt auf die verfügbare Zeit (A-11, ADR-0014)                                                              | behoben in `3c874aa`, bestätigt im Nachtrag zu Prüflauf 19 |
 | V-29 | gering  | Welch-Beobachtung im letzten Intervall um die Fertigmeldungen genau bei Laufende E zu klein, wenn E auf dem Raster liegt (`observations()` in `src/ui/welch.ts`) | behoben in `2c94203`, bestätigt in Prüflauf 20a            |
+
+## Offene Hinweise nach Prüflauf 20a
+
+Hinweise (H-Nummern) sind Beobachtungen ohne Einfluss auf die Richtigkeit der Rechnung. Die Tabelle nennt die Hinweise aus den Prüfläufen 19 bis 20a mit ihrem Status; die Beschreibung steht im jeweiligen Prüflauf. Hinweise aus früheren Läufen (z. B. H-15 bis H-19 in Prüflauf 16 und H-23 bis H-25 in Prüflauf 18) stehen in den jeweiligen Läufen; mehrere davon sind in A-63 und A-66 als Limitation geführt.
+
+| Nr.  | Gegenstand                                                                                                                      | Prüflauf | Status                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------ |
+| H-28 | Stationsauslastung nur als ungewichtetes Mittel über alle Stationen, kein Wert je Linie                                         | 19       | offen, ohne Einfluss auf die Richtigkeit               |
+| H-29 | Stationsauslastung ist bei Auswertungsdauer 0 gleich 0 statt nicht definiert (wie `vehicleUtilization`)                         | 19       | offen, ohne Einfluss auf die Richtigkeit               |
+| H-31 | Rasterwert bei W enthält Fertigmeldungen genau bei W; Kennzahlen aus der Reihe brauchen done(W−); in A-69 ergänzt               | 20       | offen, in A-69 dokumentiert                            |
+| H-32 | `welch()` setzte bei m < 4 Intervallen w = 1 entgegen w ≤ m/4                                                                   | 20       | umgesetzt in `2c94203`, bestätigt in Prüflauf 20a      |
+| H-33 | Umlaufbestand als Momentanwert am Intervallende statt Intervallmittel, größere Streuung im Welch-Diagramm                       | 20       | offen, in A-69 beschrieben (Lesbarkeit)                |
+| H-34 | Referenz der Lesehilfe im Test nur bis i = w + 1 richtig                                                                        | 20a      | behoben im Test, bestätigt in Prüflauf 20a             |
+| H-35 | `lineRack` zählt nur volle LT in Linienregalen, `stock.lineSideLtMean` LT-Äquivalente einschließlich Anbruch und Bereitstellung | 20a      | offen, entspricht A-69 und A-64 (Lesart des Diagramms) |
+| H-36 | `settleTime()` meldet bei Mittel 0 der zweiten Hälfte „zu unruhig“, auch wenn der Verlauf konstant 0 ist                        | 20a      | offen, kein Einfluss auf Simulation oder Kennzahlen    |

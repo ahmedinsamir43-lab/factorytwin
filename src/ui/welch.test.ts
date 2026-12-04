@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ReplicationTrace } from '../sim/experiment/batch';
-import { defaultWindow, observations, settleTime, welch, welchMovingAverage } from './welch';
+import {
+  availableMeasures,
+  defaultWindow,
+  observations,
+  settleTime,
+  welch,
+  welchMovingAverage,
+} from './welch';
 
 const trace = (done: number[], wip: number[], intervalS = 600): ReplicationTrace => ({
   intervalS,
@@ -20,8 +27,9 @@ describe('Welch-Verfahren (US-307)', () => {
 
   it('Beobachtungen: Ausbringung je Stunde aus der kumulierten Menge, Bestand am Intervallende', () => {
     const tr = trace([0, 5, 15, 25], [0, 3, 4, 4]);
-    expect(observations(tr, 'throughput')).toEqual({ t: [600, 1200, 1800], y: [30, 60, 60] });
-    expect(observations(tr, 'wip').y).toEqual([3, 4, 4]);
+    // Intervall bis zum letzten Rasterpunkt entfällt: dessen Wert ist done(E−) (V-29)
+    expect(observations(tr, 'throughput')).toEqual({ t: [600, 1200], y: [30, 60] });
+    expect(observations(tr, 'wip').y).toEqual([3, 4]);
   });
 
   it('verkürztes letztes Intervall entfällt', () => {
@@ -35,8 +43,8 @@ describe('Welch-Verfahren (US-307)', () => {
   });
 
   it('Mittel über Replikationen; Replikationen ohne Verlauf entfallen', () => {
-    const a = trace([0, 10, 20, 30, 40], [0, 0, 0, 0, 0]);
-    const b = trace([0, 0, 10, 20, 30], [0, 0, 0, 0, 0]);
+    const a = trace([0, 10, 20, 30, 40, 50], [0, 0, 0, 0, 0, 0]);
+    const b = trace([0, 0, 10, 20, 30, 40], [0, 0, 0, 0, 0, 0]);
     const r = welch([a, undefined, b], 'throughput', 1);
     expect(r?.replications).toBe(2);
     expect(r?.mean).toEqual([30, 60, 60, 60]);
@@ -62,13 +70,44 @@ describe('Welch-Verfahren (US-307)', () => {
     expect(r?.smooth[0]).toBeLessThan(10);
   });
 
-  it('Lesehilfe: wann der Verlauf den Schwankungsbereich der zweiten Hälfte erreicht', () => {
+  it('Lesehilfe: Toleranzband μ ± max(2s; 5 %) der zweiten Hälfte, erster Eintritt', () => {
     const t = Array.from({ length: 20 }, (_x, i) => (i + 1) * 600);
-    // Anlauf 0 … 40, danach 60 mit periodischem Einbruch auf 50 (Pause)
-    const smooth = t.map((_x, i) => (i < 5 ? 10 * i : i % 6 === 0 ? 50 : 60));
+    // Anlauf 0 … 40, danach konstant 60
+    const smooth = t.map((_x, i) => (i < 5 ? 10 * i : 60));
     const s = { t, mean: smooth, smooth, replications: 5, window: 1 };
-    expect(settleTime(s)).toEqual({ t: t[5], lo: 50, hi: 60 });
-    expect(settleTime({ ...s, smooth: [1, 2, 3] })).toBeUndefined();
+    expect(settleTime(s)).toEqual({ kind: 'settled', t: t[5], lo: 57, hi: 63 });
+    expect(settleTime({ ...s, smooth: [1, 2, 3] })).toEqual({ kind: 'none' });
+  });
+
+  it('Lesehilfe: abfallender Bestand (Supermarkt) wird von oben erreicht', () => {
+    const t = Array.from({ length: 40 }, (_x, i) => (i + 1) * 600);
+    const smooth = t.map((_x, i) => Math.max(100, 180 - 4 * i));
+    const r = settleTime({ t, mean: smooth, smooth, replications: 5, window: 1 });
+    expect(r.kind).toBe('settled');
+    // Band 95 … 105: erster Wert ≤ 105 bei 180 − 4i ≤ 105 → i = 19
+    if (r.kind === 'settled') expect(r.t).toBe(t[19]);
+  });
+
+  it('Lesehilfe entfällt, wenn das Fenster Pauseneinbrüche nicht glättet (Band bis 0)', () => {
+    const t = Array.from({ length: 40 }, (_x, i) => (i + 1) * 600);
+    const smooth = t.map((_x, i) => (i % 4 === 0 ? 0 : 60));
+    expect(settleTime({ t, mean: smooth, smooth, replications: 5, window: 1 })).toEqual({
+      kind: 'tooNoisy',
+    });
+  });
+
+  it('Bestandsmerkmale aus dem Verlauf; Merkmale ohne Werte entfallen', () => {
+    const tr: ReplicationTrace = {
+      ...trace([0, 5, 10], [0, 1, 1]),
+      stocks: { supermarket: [180, 150, 120], empties: [0, 0, 0] },
+    };
+    const longer: ReplicationTrace = {
+      ...trace([0, 5, 10, 15], [0, 1, 1, 1]),
+      stocks: { supermarket: [180, 150, 120, 110] },
+    };
+    expect(availableMeasures([tr, undefined])).toEqual(['throughput', 'wip', 'supermarket']);
+    expect(observations(longer, 'supermarket').y).toEqual([150, 120]);
+    expect(observations(longer, 'lineRack').y).toEqual([]);
   });
 
   it('Fensterbreite: etwa 2,5 % der Intervalle, höchstens m/4, mindestens 1', () => {
@@ -76,5 +115,7 @@ describe('Welch-Verfahren (US-307)', () => {
     expect(defaultWindow(8)).toBe(1);
     expect(defaultWindow(3)).toBe(1);
     expect(welch([trace([0, 1], [0, 1])], 'wip')).toBeUndefined();
+    // m < 4: keine Glättung mit w ≤ m/4 möglich (H-32)
+    expect(welch([trace([0, 1, 2, 3, 4], [0, 1, 1, 1, 1])], 'wip')).toBeUndefined();
   });
 });

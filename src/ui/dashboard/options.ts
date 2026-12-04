@@ -486,6 +486,9 @@ export interface WelchInput {
   readonly timeAxis: string;
   readonly warmUpS: number;
   readonly warmUpLabel: string;
+  /** Abgelesenes Ende der Einschwingphase (Lesehilfe) als beschriftete Linie (UI-Review H3). */
+  readonly settleT?: number;
+  readonly settleLabel?: string;
   readonly formatTime: (s: number) => string;
   readonly formatValue: (v: number) => string;
 }
@@ -532,6 +535,8 @@ export function welchOption(th: ChartTheme, inp: WelchInput): EChartsCoreOption 
         color: th.muted,
         formatter: (v: number) => inp.formatTime(v),
         hideOverlap: true,
+        // Beginn des Kalenders bleibt sichtbar, damit das Band einen Zeitbezug hat (H3)
+        showMinLabel: true,
       },
       axisPointer: { label: { formatter: (p: { value: number }) => inp.formatTime(p.value) } },
     },
@@ -541,15 +546,27 @@ export function welchOption(th: ChartTheme, inp: WelchInput): EChartsCoreOption 
         type: 'line',
         name: inp.meanLabel,
         showSymbol: false,
-        lineStyle: { width: 1, opacity: 0.6 },
+        // volle Deckkraft für ≥ 3 : 1; Hervorhebung des gleitenden Mittels über die Breite (M1)
+        lineStyle: { width: 1 },
         data: inp.t.map((x, i) => [x, inp.mean[i] ?? null]),
       },
       {
         type: 'line',
         name: inp.smoothLabel,
         showSymbol: false,
-        lineStyle: { width: 2 },
+        lineStyle: { width: 3 },
         data: inp.smooth.map((v, i) => [inp.t[i] ?? 0, v]),
+        ...(inp.settleT !== undefined
+          ? {
+              markLine: {
+                silent: true,
+                symbol: 'none',
+                lineStyle: { color: th.text, type: 'dashed', width: 1 },
+                label: { color: th.text, formatter: inp.settleLabel ?? '', position: 'end' },
+                data: [{ xAxis: inp.settleT }],
+              },
+            }
+          : {}),
         ...(inp.warmUpS > 0
           ? {
               markArea: {

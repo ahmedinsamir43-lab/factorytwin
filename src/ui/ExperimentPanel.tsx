@@ -22,7 +22,7 @@ import {
   spread,
 } from './experiment-input';
 import { CsvExport } from './CsvExport';
-import { WelchCard } from './WelchCard';
+import { WELCH_CARD_ID, WelchCard } from './WelchCard';
 import { experimentRunsCsv, experimentSummaryCsv, kpiCsvFileName } from './kpi-csv';
 import { KPI_DEFS, type KpiDef } from './kpi-defs';
 import { useNumberFormat, useT } from './useT';
@@ -217,6 +217,26 @@ export default function ExperimentPanel() {
           {t('exp.runLength', {
             h: formatHours(scenario.experiment.runLengthS / 3600, locale),
           })}
+          {done && exp.runs.some((r) => r.trace) && (
+            <>
+              {' · '}
+              {/* Sprung zur Welch-Karte: öffnet sie und setzt den Fokus (UI-Review US-307 H2) */}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  useUiStore.getState().setWelch({ open: true });
+                  requestAnimationFrame(() => {
+                    const el = document.getElementById(WELCH_CARD_ID);
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    el?.querySelector('summary')?.focus();
+                  });
+                }}
+              >
+                {t('welch.jump')}
+              </button>
+            </>
+          )}
         </p>
         <div className="exp-actions">
           {/* Getrennte, stabile Schaltflächen ohne Formular-Submit (K1) */}
@@ -394,6 +414,14 @@ export default function ExperimentPanel() {
           {missing.length > 0 && (
             <p className="muted small">{t('exp.notShown', { keys: missing.join(', ') })}</p>
           )}
+          {/* Welch-Karte direkt nach dem Ergebnis, vor dem Export (UI-Review US-307 H2) */}
+          <WelchCard
+            runs={exp.runs}
+            warmUpS={cfg.warmUpS}
+            scenario={cfg.scenario}
+            stale={stale}
+            currentWarmUpS={warmUpS}
+          />
           <CsvExport
             scenario={cfg.scenario}
             {...(stale ? { note: t('csv.stale') } : {})}
@@ -427,7 +455,6 @@ export default function ExperimentPanel() {
               },
             ]}
           />
-          <WelchCard runs={exp.runs} warmUpS={cfg.warmUpS} />
         </div>
       )}
     </article>

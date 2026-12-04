@@ -351,26 +351,46 @@ export const de = {
   'csv.label.stopOverrunMin': 'Bandstillstand durch Taktüberschreitung',
   'welch.title': 'Einschwingphase prüfen (Welch-Verfahren)',
   'welch.intro':
-    'Mittel der Replikationen je Intervall ab Kalenderbeginn und gleitender Mittelwert. Die Einschwingphase sollte dort enden, wo der geglättete Verlauf flach wird. Regelmäßige Einbrüche zur selben Uhrzeit sind Pausen oder Schichtwechsel des Kalenders, kein Einschwingen.',
+    'Mittel der Replikationen je Intervall ab Kalenderbeginn und gleitender Mittelwert. Die Einschwingphase sollte dort enden, wo der geglättete Verlauf aller Merkmale flach wird; die Bestände der Kanban-Kreise schwingen meist deutlich länger ein als die getaktete Linie. Regelmäßige Einbrüche zur selben Uhrzeit sind Pausen oder Schichtwechsel des Kalenders, kein Einschwingen.',
   'welch.measure': 'Merkmal',
-  'welch.measure.throughput': 'Ausbringung je Intervall',
-  'welch.measure.wip': 'Umlaufbestand (WIP)',
+  'welch.measure.throughput': 'Ausbringung (Stk/h)',
+  'welch.measure.wip': 'Umlaufbestand der Linie (WIP)',
+  'welch.measure.supermarket': 'Bestand Supermärkte (Vollgut-LT)',
+  'welch.measure.lineRack': 'Bestand Linienregale (Vollgut-LT)',
+  'welch.measure.empties': 'Leergut auf Leergutplätzen (LT)',
   'welch.unit.throughput': 'Stk/h',
   'welch.unit.wip': 'Stk',
+  'welch.unit.supermarket': 'LT',
+  'welch.unit.lineRack': 'LT',
+  'welch.unit.empties': 'LT',
   'welch.window': 'Fenster w',
   'welch.window.option': 'w = {w} (≈ {min} min)',
   'welch.mean': 'Mittel der Replikationen',
   'welch.smooth': 'gleitender Mittelwert (w = {w})',
+  'welch.mark': 'abgelesenes Ende',
   'welch.aria':
     'Welch-Diagramm: {measure} über die Simulationszeit, Mittel aus {n} Replikationen und gleitender Mittelwert; die Einschwingphase des Versuchs ist hinterlegt.',
+  'welch.aria.noWarm':
+    'Welch-Diagramm: {measure} über die Simulationszeit, Mittel aus {n} Replikationen und gleitender Mittelwert; im Versuch ist keine Einschwingphase eingestellt.',
   'welch.fewReps':
-    'Nur {n} Replikationen: Das Welch-Verfahren setzt mindestens {min} voraus, sonst überdeckt die Streuung den Einschwingvorgang.',
+    'Nur {n} Replikationen mit Verlauf: Das Welch-Verfahren setzt mindestens {min} voraus, sonst überdeckt die Streuung den Einschwingvorgang.',
   'welch.settle':
-    'Lesehilfe: Der geglättete Verlauf erreicht etwa {h} h nach Beginn erstmals den Schwankungsbereich der zweiten Hälfte ({lo} bis {hi} {unit}); im Versuch eingestellt: {warm} h. Eine Sicherheitsreserve ist üblich.',
+    'Lesehilfe: Der geglättete Verlauf erreicht etwa {h} h nach Beginn ({when}) erstmals das Toleranzband der zweiten Hälfte ({lo} bis {hi} {unit}).',
   'welch.settle.none':
     'Lesehilfe: zu wenige Intervalle für eine Angabe; Lauflänge oder Fenster prüfen.',
+  'welch.settle.noisy':
+    'Lesehilfe entfällt: Das Fenster glättet die Pauseneinbrüche nicht. Ein größeres Fenster wählen, mindestens etwa so lang wie die längste Pause.',
+  'welch.verdict.ok':
+    'Eingestellte Einschwingphase {warm} h liegt nach dem spätesten abgelesenen Ende über alle Merkmale ({h} h, {measure}).',
+  'welch.verdict.short':
+    'Eingestellte Einschwingphase {warm} h liegt vor dem spätesten abgelesenen Ende über alle Merkmale ({h} h, {measure}). Einschwingphase verlängern, z. B. auf das nächste volle Pausenraster aufrunden.',
+  'welch.verdict.min':
+    'Die Lesehilfe beruht auf Rasterwerten über {n} Replikationen; die Einschwingphase unabhängig davon nicht unter {h} h wählen (JIS-Vorlauf, Füllen der Kanban-Kreise).',
+  'welch.stale':
+    'Versuch veraltet: Das Diagramm zeigt den letzten Versuch mit Einschwingphase {warm} h; eingegeben sind {now} h.',
   'welch.note':
-    '{n} Replikationen, {m} Intervalle à {min} min, Hauptlinie. Verfahren nach Welch (1983), Law (2015), Abschn. 9.5.1. Die Lesehilfe ersetzt nicht die Sichtprüfung; die Einschwingphase wird oben unter „Einschwingphase“ eingestellt.',
+    '{n} Replikationen, {m} Intervalle à {min} min; Ausbringung und WIP der Linie {line}, Bestände summiert über alle Objekte des Bereichs. Verfahren nach Welch (1983), Law (2015), Abschn. 9.5.1. Die Lesehilfe ersetzt nicht die Sichtprüfung.',
+  'welch.jump': 'Mit Welch-Diagramm prüfen',
   'csv.afterRun': 'CSV-Export nach Laufende verfügbar.',
   'csv.stale':
     '⚠ Szenario oder Versuchseinstellungen wurden seit dem Versuch geändert. Der Export bezieht sich auf den Stand beim Versuchsstart.',

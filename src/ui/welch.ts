@@ -1,4 +1,4 @@
-import type { ReplicationTrace } from '../sim/experiment/batch';
+import type { ReplicationTrace, TraceStock } from '../sim/experiment/batch';
 
 /**
  * Welch-Verfahren zur grafischen Bestimmung der Einschwingphase (US-307; Welch 1983, nach Law
@@ -11,9 +11,41 @@ import type { ReplicationTrace } from '../sim/experiment/batch';
  *    Ȳ_i(w) = Σ_{s=−(i−1)..i−1} Ȳ_{i+s} / (2i − 1)    für i = 1 … w.
  * 4. Die Einschwingphase endet dort, wo Ȳ_i(w) in einen flachen Verlauf übergeht.
  */
-export type WelchMeasure = 'throughput' | 'wip';
+export type WelchMeasure = 'throughput' | 'wip' | TraceStock;
 
-export const WELCH_MEASURES: readonly WelchMeasure[] = ['throughput', 'wip'];
+/**
+ * Merkmale: Ausbringung und Umlaufbestand der Hauptlinie sowie die Bestände der Kanban-Kreise.
+ * Letztere schwingen aus dem Anfangsbestand deutlich langsamer ein als die getaktete Linie und
+ * bestimmen deshalb in der Regel die Einschwingphase (UI-Review US-307 K1).
+ */
+export const WELCH_MEASURES: readonly WelchMeasure[] = [
+  'throughput',
+  'wip',
+  'supermarket',
+  'lineRack',
+  'empties',
+];
+
+/** Rohreihe eines Merkmals; leer, wenn der Verlauf das Merkmal nicht enthält. */
+function source(trace: ReplicationTrace, measure: WelchMeasure): readonly number[] {
+  switch (measure) {
+    case 'throughput':
+      return trace.done;
+    case 'wip':
+      return trace.wip;
+    default:
+      return trace.stocks?.[measure] ?? [];
+  }
+}
+
+/** Merkmale, die in mindestens einem Verlauf vorkommen und nicht durchgehend 0 sind. */
+export function availableMeasures(
+  traces: readonly (ReplicationTrace | undefined)[],
+): WelchMeasure[] {
+  return WELCH_MEASURES.filter((m) =>
+    traces.some((tr) => tr !== undefined && source(tr, m).some((v) => v !== 0)),
+  );
+}
 
 export interface WelchSeries {
   /** Ende des Intervalls i in s ab Kalenderbeginn. */
@@ -28,8 +60,9 @@ export interface WelchSeries {
 
 /**
  * Beobachtungen einer Replikation je Rasterintervall: Ausbringung je Stunde aus der Differenz der
- * kumulierten Ausbringung bzw. Umlaufbestand am Intervallende. Intervalle mit abweichender Länge
- * (letztes, verkürztes Intervall am Laufende) entfallen, damit alle Y_ji gleich gewichtet sind.
+ * kumulierten Ausbringung bzw. Bestand am Intervallende. Intervalle mit abweichender Länge
+ * (verkürztes Intervall am Laufende) entfallen, damit alle Y_ji gleich gewichtet sind; ebenso das
+ * Intervall, das am letzten Rasterpunkt endet, weil dessen Wert Ereignisse bei E ausschließt (V-29).
  */
 export function observations(
   trace: ReplicationTrace,
@@ -37,7 +70,7 @@ export function observations(
 ): { t: number[]; y: number[] } {
   const t: number[] = [];
   const y: number[] = [];
-  const src = measure === 'throughput' ? trace.done : trace.wip;
+  const src = source(trace, measure);
   for (let i = 1; i < trace.t.length; i++) {
     const t0 = trace.t[i - 1];
     const t1 = trace.t[i];
@@ -45,6 +78,9 @@ export function observations(
     const v0 = src[i - 1];
     if (t0 === undefined || t1 === undefined || v1 === undefined || v0 === undefined) continue;
     if (Math.abs(t1 - t0 - trace.intervalS) > 1e-9) continue;
+    // Der letzte Rasterwert ist done(E−) (Halboffenheit, A-59), alle übrigen schließen Ereignisse
+    // bei t = g ein; das letzte Intervall wäre (E−Δ, E) statt (g−Δ, g] und entfällt (V-29).
+    if (i === trace.t.length - 1) continue;
     t.push(t1);
     y.push(measure === 'throughput' ? ((v1 - v0) / (t1 - t0)) * 3600 : v1);
   }
@@ -86,25 +122,50 @@ export function welch(
     for (const o of obs) s += o.y[i] ?? 0;
     return s / obs.length;
   });
+  // w ≤ m/4 nach Law (2015); unter vier Intervallen ist keine Glättung möglich (H-32)
+  if (m < 4) return undefined;
   const w = Math.max(1, Math.min(Math.floor(m / 4), window ?? defaultWindow(m)));
   return { t, mean, smooth: welchMovingAverage(mean, w), replications: obs.length, window: w };
 }
 
+/** Ergebnis der Lesehilfe. */
+export type SettleReading =
+  | {
+      readonly kind: 'settled';
+      /** Ende des ersten Intervalls, in dem Ȳ_i(w) das Toleranzband erreicht. */
+      readonly t: number;
+      readonly lo: number;
+      readonly hi: number;
+    }
+  /** Band zu breit: Fenster glättet periodische Einbrüche (Pausen) nicht (UI-Review H1). */
+  | { readonly kind: 'tooNoisy' }
+  | { readonly kind: 'none' };
+
+/** Höchste relative Bandbreite (hi − lo)/|μ|, bis zu der die Lesehilfe ausgegeben wird. */
+export const MAX_RELATIVE_BAND = 0.5;
+
 /**
- * Lesehilfe (keine Entscheidungsregel): frühester Zeitpunkt, zu dem Ȳ_i(w) den Schwankungsbereich
- * [min, max] der zweiten Hälfte des Verlaufs erreicht, d. h. das Ende des Anlaufs aus dem leeren
- * Anfangszustand. Der Bereich schließt periodische Einbrüche (Pausen, Schichtwechsel) ein; eine
- * Forderung „dauerhaft im Bereich“ wäre bei Schichtkalendern mit unterschiedlich tiefen
- * Einbrüchen irreführend. Die Festlegung bleibt eine Sichtprüfung (Law 2015, Abschn. 9.5.1).
+ * Lesehilfe (keine Entscheidungsregel): frühester Zeitpunkt, zu dem Ȳ_i(w) das Toleranzband der
+ * zweiten Hälfte des Verlaufs erreicht. Band: Mittel μ der zweiten Hälfte ± max(2 s; 5 % · |μ|)
+ * mit der Standardabweichung s der geglätteten Werte dort (UI-Review US-307 H1). Ein Band über
+ * [min, max] hinge stark vom Fenster ab (Pauseneinbrüche auf 0 machen jedes Intervall „eingeschwungen“),
+ * exakte Gleichheit bei konstantem Verlauf wäre zu streng. Ist das Band breiter als die Hälfte von
+ * |μ| oder reicht es bis 0, glättet das Fenster die Pauseneinbrüche nicht; dann entfällt die
+ * Lesehilfe. Die Festlegung bleibt eine Sichtprüfung (Law 2015, Abschn. 9.5.1).
  */
-export function settleTime(s: WelchSeries): { t: number; lo: number; hi: number } | undefined {
+export function settleTime(s: WelchSeries): SettleReading {
   const n = s.smooth.length;
-  if (n < 4) return undefined;
+  if (n < 4) return { kind: 'none' };
   const tail = s.smooth.slice(Math.floor(n / 2));
-  const lo = Math.min(...tail);
-  const hi = Math.max(...tail);
-  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return undefined;
+  const mu = tail.reduce((a, b) => a + b, 0) / tail.length;
+  const sd = Math.sqrt(tail.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, tail.length - 1));
+  if (!Number.isFinite(mu) || !Number.isFinite(sd)) return { kind: 'none' };
+  const half = Math.max(2 * sd, 0.05 * Math.abs(mu));
+  const lo = mu - half;
+  const hi = mu + half;
+  if (mu === 0 || (mu > 0 && lo <= 0) || (hi - lo) / Math.abs(mu) > MAX_RELATIVE_BAND)
+    return { kind: 'tooNoisy' };
   const first = s.smooth.findIndex((v) => v >= lo && v <= hi);
   const t = s.t[first];
-  return t === undefined ? undefined : { t, lo, hi };
+  return t === undefined ? { kind: 'none' } : { kind: 'settled', t, lo, hi };
 }

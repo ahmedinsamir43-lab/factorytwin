@@ -53,6 +53,11 @@ export interface UiState {
   csvFormat: CsvFormat | undefined;
   /** Ansicht der Zeichenfläche: Draufsicht oder Isometrie (US-309). */
   viewMode: ViewMode;
+  /**
+   * Zustand der Welch-Karte (US-307) über Versuchsneustarts hinweg: aufgeklappt, Merkmal und
+   * Fenster (UI-Review H2); `undefined` heißt Voreinstellung.
+   */
+  welch: { open: boolean; measure: string | undefined; window: number | undefined };
   select(sel: Selection | undefined): void;
   setTool(tool: Tool): void;
   setLocale(locale: Locale): void;
@@ -62,6 +67,7 @@ export interface UiState {
   setRestoredNotice(v: boolean): void;
   setCsvFormat(format: CsvFormat): void;
   setViewMode(mode: ViewMode): void;
+  setWelch(patch: Partial<UiState['welch']>): void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -74,6 +80,10 @@ export const useUiStore = create<UiState>()((set) => ({
   restoredNotice: false,
   csvFormat: undefined,
   viewMode: 'top',
+  welch: { open: false, measure: undefined, window: undefined },
+  setWelch: (patch) => {
+    set((s) => ({ welch: { ...s.welch, ...patch } }));
+  },
   setViewMode: (viewMode) => {
     // Die Isometrie ist ein Ansichtsmodus: Zeichenwerkzeuge auf Auswahl zurücksetzen
     set(viewMode === 'iso' ? { viewMode, tool: 'select' } : { viewMode });

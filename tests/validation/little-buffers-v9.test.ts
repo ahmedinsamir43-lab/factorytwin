@@ -11,11 +11,11 @@ import { loadDemoV1 } from './support/logistics-reference';
  *   (abgegangene und am Ende vorhandene Stücke); deterministische Toleranz.
  * - Asymptotisch: L = λ · W; das 95-%-Konfidenzintervall der relativen Abweichung (L − λW)/L über
  *   10 Replikationen enthält 0. Little gilt für T → ∞; der Randfehler des Fensters ist von der
- *   Ordnung W/T. Bei W ≈ 6,5 h im Supermarkt reicht das Auswertungsfenster des Demos (≈ 20,6 h)
+ *   Ordnung W/T. Bei W ≈ 6,5 h im Supermarkt reicht das Auswertungsfenster des Demos (24 h)
  *   dafür nicht aus (gemessen −2,1 %, KI ohne 0). Der asymptotische Fall läuft daher mit 24 h
- *   Einschwingphase und einer vollen Kalenderwoche Auswertung (T ≥ 20 · W). Die volle Woche ist
- *   nötig, weil der Schichtkalender (Mo–Fr) den Prozess wochenperiodisch macht; ein Fenster mit
- *   angebrochenem Wochenende ist nicht stationär.
+ *   Einschwingphase und zwei vollen Kalenderwochen Auswertung (T ≥ 20 · W). Volle Wochen sind
+ *   nötig, weil der Schichtkalender (Mo–Fr) den Prozess wochenperiodisch macht: Anfang und Ende des
+ *   Fensters liegen in derselben Wochenphase, die Randterme heben sich im Erwartungswert auf.
  */
 const AREAS = ['lineSide', 'supermarket'] as const;
 
@@ -30,16 +30,24 @@ describe('Little für Puffer und Supermarkt (V-9)', () => {
     }
   });
 
+  // `runLengthS` ist die Länge des Auswertungsfensters (Ende = warmUpS + runLengthS). Prüflauf 22:
+  // vorher warmUpS + 7 d, also 8 Tage mit ungleicher Wochenphase an Anfang und Ende. Eine Woche
+  // verfehlt die Horizontbedingung T ≥ 20 · W knapp (W bis ≈ 504 min); daher zwei volle Wochen.
+  const WEEKS = 2;
+  const WINDOW_S = WEEKS * 7 * 24 * 3600;
   const long = loadDemoV1();
   long.experiment.warmUpS = 24 * 3600;
-  long.experiment.runLengthS = long.experiment.warmUpS + 7 * 24 * 3600;
+  long.experiment.runLengthS = WINDOW_S;
   const longRuns = Array.from({ length: 10 }, (_, rep) => runModel(long, 2026, rep));
 
-  it.each(AREAS)('%s: L = λ · W im Konfidenzintervall (eine Woche)', (area) => {
+  it.each(AREAS)('%s: L = λ · W im Konfidenzintervall (zwei Kalenderwochen)', (area) => {
     const dev = longRuns.map((r) => kpi(r, `${area}.littleDeviation`));
-    // Horizontbedingung T ≥ 20 · W
-    for (const r of longRuns)
-      expect((7 * 24 * 60) / kpi(r, `${area}.sojournMeanMin`)).toBeGreaterThanOrEqual(20);
+    for (const r of longRuns) {
+      // Fenster aus vollen Kalenderwochen: je Woche 5 Tage × 3 Schichten × 7,5 h Betriebszeit
+      expect(kpi(r, 'operatingH')).toBe(WEEKS * 5 * 3 * 7.5);
+      // Horizontbedingung T ≥ 20 · W
+      expect(WINDOW_S / 60 / kpi(r, `${area}.sojournMeanMin`)).toBeGreaterThanOrEqual(20);
+    }
     const ci = ci95(dev);
     console.info(
       `[V-9 ${area}] (L − λW)/L = ${fmt(ci, 4)}; L = ${fmt(ci95(longRuns.map((r) => kpi(r, `${area}.stockPcsMean`))))} Stk; ` +

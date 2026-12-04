@@ -9,6 +9,7 @@ import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore, type MainView, type ThemePref } from '../store/ui-store';
 import { CanvasView } from './CanvasView';
+import { downloadText } from './download';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
 import { RunControls } from './RunControls';
@@ -136,12 +137,7 @@ export function App() {
   };
   const save = () => {
     if (!scenario) return;
-    const blob = new Blob([serializeScenario(scenario)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = exportFileName(scenario);
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadText(exportFileName(scenario), serializeScenario(scenario), 'application/json');
   };
   const open = async (file: File) => {
     const r = parseScenarioJson(await file.text());

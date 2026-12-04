@@ -70,6 +70,7 @@ describe('Experiment-Store (US-302)', () => {
       warmUpS: 3600,
       runLengthS: 14400,
       revision: 7,
+      scenario: short,
     });
     const ci = s.summary['throughputPerH'];
     expect(ci?.n).toBe(3);

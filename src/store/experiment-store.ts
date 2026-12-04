@@ -29,6 +29,8 @@ export interface ExperimentConfig {
   readonly runLengthS: number;
   /** Revision des Szenarios beim Start; weicht sie ab, sind die Ergebnisse veraltet. */
   readonly revision: number;
+  /** Szenario beim Start, für die Metadaten des CSV-Exports (US-306). */
+  readonly scenario: Scenario;
 }
 
 export interface ExperimentState {
@@ -102,7 +104,7 @@ export const useExperimentStore = create<ExperimentState>()((set) => ({
       status: 'running',
       total: replications,
       workers: size,
-      config: { seed, replications, warmUpS, runLengthS, revision },
+      config: { seed, replications, warmUpS, runLengthS, revision, scenario },
     });
     const h = runPool({
       scenario,

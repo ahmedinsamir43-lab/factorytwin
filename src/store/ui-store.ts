@@ -1,3 +1,4 @@
+import type { CsvFormat } from '../io/csv';
 import type { TrafficOverlay } from '../render/traffic';
 import { create } from 'zustand';
 import type { Locale } from '../i18n';
@@ -47,6 +48,8 @@ export interface UiState {
   trafficOverlay: TrafficOverlay;
   /** Hinweis, dass ein automatisch gespeicherter Stand wiederhergestellt wurde (Befund K3). */
   restoredNotice: boolean;
+  /** Gewähltes CSV-Format (US-306); ohne Wahl gilt die Voreinstellung der Sprache. */
+  csvFormat: CsvFormat | undefined;
   select(sel: Selection | undefined): void;
   setTool(tool: Tool): void;
   setLocale(locale: Locale): void;
@@ -54,6 +57,7 @@ export interface UiState {
   setView(view: MainView): void;
   setTrafficOverlay(overlay: TrafficOverlay): void;
   setRestoredNotice(v: boolean): void;
+  setCsvFormat(format: CsvFormat): void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -64,6 +68,10 @@ export const useUiStore = create<UiState>()((set) => ({
   view: 'layout',
   trafficOverlay: 'off',
   restoredNotice: false,
+  csvFormat: undefined,
+  setCsvFormat: (csvFormat) => {
+    set({ csvFormat });
+  },
   setTrafficOverlay: (trafficOverlay) => {
     set({ trafficOverlay });
   },

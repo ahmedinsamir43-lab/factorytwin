@@ -52,6 +52,8 @@ export interface RunState {
   /** Wanduhrzeit (performance.now) beim Eintreffen des letzten Snapshots, für die Interpolation. */
   snapshotWallMs: number;
   result: RunResult | undefined;
+  /** Szenario, mit dem der aktuelle Lauf gestartet wurde (Metadaten des CSV-Exports, US-306). */
+  scenario: Scenario | undefined;
   error: string | undefined;
   stopInfo: StopInfo | undefined;
   stopInfoUntil: number;
@@ -119,6 +121,7 @@ export const useRunStore = create<RunState>()((set, get) => {
     snapshot: undefined,
     snapshotWallMs: 0,
     result: undefined,
+    scenario: undefined,
     error: undefined,
     stopInfo: undefined,
     stopInfoUntil: 0,
@@ -135,6 +138,7 @@ export const useRunStore = create<RunState>()((set, get) => {
         status: 'idle',
         snapshot: undefined,
         result: undefined,
+        scenario,
         error: undefined,
         stopInfo: undefined,
       });
@@ -163,6 +167,7 @@ export const useRunStore = create<RunState>()((set, get) => {
         status: 'idle',
         snapshot: undefined,
         result: undefined,
+        scenario: undefined,
         error: undefined,
         actualSpeed: 0,
         stopInfo: undefined,

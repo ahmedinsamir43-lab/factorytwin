@@ -1228,3 +1228,33 @@ button.primary[aria-disabled='true'] {
 .flow-total {
   font-weight: 600;
 }
+
+/* CSV-Export der Kennzahlen (US-306) */
+.csv-export {
+  margin-top: 0.75rem;
+}
+
+.csv-export summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.csv-fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 12rem);
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.csv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.csv-actions button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}

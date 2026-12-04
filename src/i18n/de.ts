@@ -316,6 +316,23 @@ export const de = {
   'dash.col.part': 'Benennung',
   'dash.col.worst': 'ungünstigste Stufe',
   'dash.warmUp': 'Einschwingphase',
+  'csv.title': 'Export als CSV',
+  'csv.delimiter': 'Trennzeichen',
+  'csv.delimiter.semicolon': 'Semikolon (;)',
+  'csv.delimiter.comma': 'Komma (,)',
+  'csv.delimiter.tab': 'Tabulator',
+  'csv.decimal': 'Dezimalzeichen',
+  'csv.decimal.comma': 'Komma (1,5)',
+  'csv.decimal.point': 'Punkt (1.5)',
+  'csv.sameChar':
+    'Trennzeichen und Dezimalzeichen sind gleich; Zahlen werden deshalb in Anführungszeichen gesetzt.',
+  'csv.single': 'Kennzahlen des Laufs (CSV)',
+  'csv.summary': 'Zusammenfassung mit Konfidenzintervallen (CSV)',
+  'csv.runs': 'Werte je Replikation (CSV)',
+  'csv.done': '{file} erstellt ({n} Zeilen).',
+  'csv.error': 'Export fehlgeschlagen: {message}',
+  'csv.note':
+    'Kopfzeilen mit # enthalten Szenario-Hash (SHA-256), Seed, Replikationen und Auswertungszeitraum. Anteile in %, übrige Werte in der angegebenen Einheit, ohne Rundung.',
   'exp.title': 'Replikationsversuch',
   'exp.note':
     'Wiederholt den Lauf mehrfach unabhängig und zeigt je Kennzahl Mittelwert und {level}-%-Konfidenzintervall.',

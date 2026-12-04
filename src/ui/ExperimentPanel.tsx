@@ -21,6 +21,8 @@ import {
   parseWarmUpH,
   spread,
 } from './experiment-input';
+import { CsvExport } from './CsvExport';
+import { experimentRunsCsv, experimentSummaryCsv, kpiCsvFileName } from './kpi-csv';
 import { KPI_DEFS, type KpiDef } from './kpi-defs';
 import { useNumberFormat, useT } from './useT';
 
@@ -391,6 +393,24 @@ export default function ExperimentPanel() {
           {missing.length > 0 && (
             <p className="muted small">{t('exp.notShown', { keys: missing.join(', ') })}</p>
           )}
+          <CsvExport
+            scenario={cfg.scenario}
+            actions={[
+              {
+                id: 'summary',
+                label: t('csv.summary'),
+                fileName: kpiCsvFileName(cfg.scenario, 'experiment_summary', cfg.seed),
+                build: (ctx) =>
+                  experimentSummaryCsv(ctx, cfg, exp.runs, exp.summary, EXPERIMENT_CONFIDENCE),
+              },
+              {
+                id: 'runs',
+                label: t('csv.runs'),
+                fileName: kpiCsvFileName(cfg.scenario, 'experiment_replications', cfg.seed),
+                build: (ctx) => experimentRunsCsv(ctx, cfg, exp.runs),
+              },
+            ]}
+          />
         </div>
       )}
     </article>

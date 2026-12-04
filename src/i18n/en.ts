@@ -315,6 +315,23 @@ export const en: Record<MessageKey, string> = {
   'dash.col.part': 'Description',
   'dash.col.worst': 'Worst level',
   'dash.warmUp': 'Warm-up',
+  'csv.title': 'Export as CSV',
+  'csv.delimiter': 'Delimiter',
+  'csv.delimiter.semicolon': 'Semicolon (;)',
+  'csv.delimiter.comma': 'Comma (,)',
+  'csv.delimiter.tab': 'Tab',
+  'csv.decimal': 'Decimal separator',
+  'csv.decimal.comma': 'Comma (1,5)',
+  'csv.decimal.point': 'Point (1.5)',
+  'csv.sameChar':
+    'Delimiter and decimal separator are identical, so numbers are enclosed in quotation marks.',
+  'csv.single': 'KPIs of this run (CSV)',
+  'csv.summary': 'Summary with confidence intervals (CSV)',
+  'csv.runs': 'Values per replication (CSV)',
+  'csv.done': '{file} created ({n} rows).',
+  'csv.error': 'Export failed: {message}',
+  'csv.note':
+    'Header lines starting with # contain the scenario hash (SHA-256), seed, replications and evaluation period. Shares in %, other values in the stated unit, unrounded.',
   'exp.title': 'Replication experiment',
   'exp.note':
     'Repeats the run several times independently and shows the mean and {level} % confidence interval for each indicator.',

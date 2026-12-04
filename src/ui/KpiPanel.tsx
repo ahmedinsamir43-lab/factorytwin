@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { MessageKey } from '../i18n';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
+import { CsvExport } from './CsvExport';
+import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
 import { KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
@@ -57,6 +59,7 @@ export function KpiPanel() {
   const t = useT();
   const fmt = useNumberFormat();
   const result = useRunStore((s) => s.result);
+  const runScenario = useRunStore((s) => s.scenario);
   const snapshot = useRunStore((s) => s.snapshot);
   const warmUp = useRunStore((s) => s.warmUpS);
   const scenario = useScenarioStore((s) => s.scenario);
@@ -117,6 +120,19 @@ export function KpiPanel() {
             ))}
           </dl>
         </>
+      )}
+      {result && runScenario && (
+        <CsvExport
+          scenario={runScenario}
+          actions={[
+            {
+              id: 'single',
+              label: t('csv.single'),
+              fileName: kpiCsvFileName(runScenario, 'single_run', runScenario.experiment.seed),
+              build: (ctx) => singleRunCsv(ctx, runScenario.experiment, result),
+            },
+          ]}
+        />
       )}
       {result && Object.keys(result.missingPartEvents).length > 0 && (
         <table className="small">

@@ -330,6 +330,7 @@ export const en: Record<MessageKey, string> = {
   'exp.warmUp.short':
     'Below about {h} h, start-up effects (JIS lead time, filling the kanban loops) enter the indicators.',
   'exp.settingsNote': 'The settings also apply to the single run; undo them in the layout view.',
+  'exp.lockedCmp': 'Locked while the variant comparison is running.',
   'exp.locked': 'Locked during a single run; “Reset” releases the lock.',
   'exp.runLength': 'Evaluation period per replication: {h} h',
   'exp.invalid': 'Invalid value; permitted: {range}.',
@@ -368,13 +369,18 @@ export const en: Record<MessageKey, string> = {
     'Indicators of rare events (missing parts, failures, deadlocks) are skewed; the t interval is of limited validity there. More informative is in how many replications the event occurred. * Lower limit negative by calculation, limited to 0.',
   'exp.notShown': 'Not listed because undefined in at least one replication: {keys}.',
   'cmp.title': 'Variant comparison',
+  'cmp.actions': 'Variant comparison actions',
+  'cmp.blocked':
+    'Comparison locked: variant A violates {a}, variant B {b} layout rules. The rule check in the layout view lists them.',
+  'cmp.toLayout': 'Go to layout view',
   'cmp.note':
     'Keep the current state as variant A, then change the layout or control (variant B) and compare both with the same random numbers.',
   'cmp.method': 'Method',
   'cmp.method.text':
     'Both variants run with the frame of the replication experiment (seed, number of replications, warm-up period and evaluation period of B). Replication r of both variants uses the same random number streams (common random numbers), which reduces the variance of the difference. For each indicator the paired t confidence interval of the difference B − A is computed (Law 2015, sect. 10.2.1). Significant means: the interval excludes 0; the level applies to each indicator individually. The relative difference refers to the mean of A (approximation ignoring the variance of the reference). Variant A is kept in memory only.',
-  'cmp.capture': 'Keep current state as variant A',
-  'cmp.recapture': 'Keep variant A again',
+  'cmp.capture': 'Set current state as variant A (baseline)',
+  'cmp.recapture': 'Replace variant A with current state',
+  'cmp.confirmDiscard': 'Variant A and the comparison results will be discarded. Continue?',
   'cmp.clear': 'Discard variant A',
   'cmp.baseline': 'Variant A kept at {time}.',
   'cmp.noBaseline': 'No variant A kept yet.',
@@ -386,20 +392,27 @@ export const en: Record<MessageKey, string> = {
   'cmp.frame': 'Experiment frame: n = {n} replications per variant · warm-up period {warmUp} h',
   'cmp.start': 'Start comparison',
   'cmp.cancel': 'Cancel',
-  'cmp.busy': 'Locked while another experiment or a single run is active.',
+  'cmp.busy': 'Locked while a replication experiment is running or a single run is playing.',
   'cmp.progress': 'Comparison progress',
   'cmp.progress.text': '{done} of {total} replications finished (A, then B)',
   'cmp.running':
     'Comparison running: {n} replications per variant, in parallel on {workers} processor cores.',
   'cmp.done': 'Comparison with {n} replications per variant computed in {s} s.',
   'cmp.cancelled': 'Comparison cancelled; no results are available.',
-  'cmp.error': 'Comparison failed: {message}',
-  'cmp.stale': 'Outdated: variant A or B was changed after the comparison. Please start again.',
-  'cmp.summary':
-    'Main indicators (without “of which” rows): {better} favourable, {worse} unfavourable, {other} different without target direction, {none} without detectable difference. One effect often shows in several indicators at once; please do not count rows.',
+  'cmp.error':
+    'Comparison failed in variant {variant}: {message}. Check the variant in the layout view or undo the last change (Ctrl+Z).',
+  'cmp.error.plain': 'Comparison failed: {message}',
+  'cmp.stale':
+    'Outdated: variant B (current state) or the experiment settings changed after the comparison. Please start again.',
+  'cmp.summary.better': 'B favourable: {list}',
+  'cmp.summary.worse': 'B unfavourable: {list}',
+  'cmp.summary.different': 'Different (no target direction): {list}',
+  'cmp.summary.none': '{n} further main KPIs without detectable difference.',
+  'cmp.summary.note':
+    'Without “of which” rows. One effect often shows in several KPIs at once. With about 20 KPIs at 95 % confidence each, roughly one chance finding is to be expected.',
   'cmp.caption':
     'Paired comparison over {n} replications per variant; {level} % confidence interval of the difference B − A per indicator',
-  'cmp.col.kpi': 'Indicator [unit]',
+  'cmp.col.kpi': 'KPI [unit]',
   'cmp.col.a': 'Mean A',
   'cmp.col.b': 'Mean B',
   'cmp.col.diff': 'Difference B − A',

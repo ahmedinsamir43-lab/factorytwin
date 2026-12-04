@@ -41,6 +41,8 @@ export interface ComparisonState {
   result: Readonly<Record<string, PairedKpi>>;
   config: ComparisonConfig | undefined;
   error: string | undefined;
+  /** Variante, in der der Fehler auftrat; die Oberfläche formatiert die Meldung (UI-Review M2). */
+  errorVariant: 'A' | 'B' | undefined;
   elapsedMs: number;
   /** Hält den aktuellen Stand als Variante A fest (Kopie); verwirft frühere Ergebnisse. */
   capture(scenario: Scenario): void;
@@ -89,6 +91,7 @@ const initialRun = {
   result: {},
   config: undefined,
   error: undefined,
+  errorVariant: undefined,
   elapsedMs: 0,
 };
 
@@ -105,6 +108,16 @@ function stopRunning() {
  * Einschwingphase, Auswertungszeitraum von B), sodass Replikation r beider Varianten dieselben
  * Zufallszahlenströme (seed, r) nutzt (gemeinsame Zufallszahlen, Law 2015, Kap. 11).
  */
+/** Fehler einer Replikation, der Variante A oder B zugeordnet. */
+class VariantError extends Error {
+  constructor(
+    readonly variant: 'A' | 'B',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export const useComparisonStore = create<ComparisonState>()((set, get) => ({
   baseline: undefined,
   ...initialRun,
@@ -157,7 +170,7 @@ export const useComparisonStore = create<ComparisonState>()((set, get) => ({
       // Fehlermeldung der betroffenen Variante zuordnen (z. B. nicht angebundener Andienpunkt in B)
       return h.done.catch((e: unknown) => {
         if (e instanceof PoolCancelled || !(e instanceof Error)) throw e;
-        throw new Error(`Variante ${label}: ${e.message}`);
+        throw new VariantError(label, e.message);
       });
     };
     runVariant(scenarioA, 0, 'A')
@@ -186,6 +199,7 @@ export const useComparisonStore = create<ComparisonState>()((set, get) => ({
             status: cancelled ? 'cancelled' : 'error',
             runsA: [],
             error: cancelled ? undefined : e instanceof Error ? e.message : String(e),
+            errorVariant: e instanceof VariantError ? e.variant : undefined,
             elapsedMs: clock() - t0,
           });
         },

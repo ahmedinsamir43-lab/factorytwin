@@ -332,6 +332,7 @@ export const de = {
     'Unter etwa {h} h fließen Anlaufeffekte (JIS-Vorlauf, Füllen der Kanban-Kreise) in die Kennzahlen ein.',
   'exp.settingsNote':
     'Die Einstellungen gelten auch für den Einzellauf; rückgängig machen in der Layout-Ansicht.',
+  'exp.lockedCmp': 'Gesperrt, solange der Variantenvergleich läuft.',
   'exp.locked': 'Während eines Einzellaufs gesperrt; „Zurücksetzen“ hebt die Sperre auf.',
   'exp.runLength': 'Auswertungszeitraum je Replikation: {h} h',
   'exp.invalid': 'Ungültiger Wert; zulässig: {range}.',
@@ -370,13 +371,18 @@ export const de = {
     'Kennzahlen seltener Ereignisse (Fehlteile, Störungen, Verklemmungen) sind schief verteilt; das t-Intervall ist dort nur eingeschränkt aussagekräftig. Aussagekräftiger ist, in wie vielen Replikationen das Ereignis auftrat. * Untergrenze rechnerisch negativ, auf 0 begrenzt.',
   'exp.notShown': 'Nicht aufgeführt, weil in mindestens einer Replikation nicht definiert: {keys}.',
   'cmp.title': 'Variantenvergleich',
+  'cmp.actions': 'Aktionen Variantenvergleich',
+  'cmp.blocked':
+    'Vergleich gesperrt: Variante A verletzt {a}, Variante B {b} Layoutregeln. Die Regelprüfung in der Layoutansicht nennt die Verstöße.',
+  'cmp.toLayout': 'Zur Layoutansicht',
   'cmp.note':
     'Aktuellen Stand als Variante A festhalten, dann Layout oder Steuerung ändern (Variante B) und beide mit denselben Zufallszahlen vergleichen.',
   'cmp.method': 'Verfahren',
   'cmp.method.text':
     'Beide Varianten laufen mit dem Versuchsrahmen des Replikationsversuchs (Startwert, Zahl der Replikationen, Einschwingphase, Auswertungszeitraum von B). Replikation r beider Varianten nutzt dieselben Zufallszahlenströme (gemeinsame Zufallszahlen); das senkt die Streuung der Differenz. Je Kennzahl wird das gepaarte t-Konfidenzintervall der Differenz B − A gebildet (Law 2015, Abschn. 10.2.1). Signifikant heißt: Das Intervall schließt 0 aus; das Niveau gilt je Kennzahl einzeln. Die relative Differenz bezieht sich auf den Mittelwert von A (Näherung ohne Streuung des Bezugswerts). Variante A wird nur im Arbeitsspeicher gehalten.',
   'cmp.capture': 'Aktuellen Stand als Variante A festhalten',
-  'cmp.recapture': 'Variante A neu festhalten',
+  'cmp.recapture': 'Aktuellen Stand als neue Variante A übernehmen',
+  'cmp.confirmDiscard': 'Variante A und die Vergleichsergebnisse werden verworfen. Fortfahren?',
   'cmp.clear': 'Variante A verwerfen',
   'cmp.baseline': 'Variante A festgehalten um {time}.',
   'cmp.noBaseline': 'Noch keine Variante A festgehalten.',
@@ -388,22 +394,30 @@ export const de = {
   'cmp.frame': 'Versuchsrahmen: n = {n} Replikationen je Variante · Einschwingphase {warmUp} h',
   'cmp.start': 'Vergleich starten',
   'cmp.cancel': 'Abbrechen',
-  'cmp.busy': 'Gesperrt, solange ein anderer Versuch oder ein Einzellauf aktiv ist.',
+  'cmp.busy':
+    'Gesperrt, solange ein Replikationsversuch läuft oder ein Einzellauf abgespielt wird.',
   'cmp.progress': 'Fortschritt des Vergleichs',
   'cmp.progress.text': '{done} von {total} Replikationen fertig (A, dann B)',
   'cmp.running':
     'Vergleich läuft: {n} Replikationen je Variante, parallel auf {workers} Prozessorkernen.',
   'cmp.done': 'Vergleich mit {n} Replikationen je Variante in {s} s gerechnet.',
   'cmp.cancelled': 'Vergleich abgebrochen; es liegen keine Ergebnisse vor.',
-  'cmp.error': 'Vergleich fehlgeschlagen: {message}',
-  'cmp.stale': 'Veraltet: Variante A oder B wurde seit dem Vergleich geändert. Bitte neu starten.',
-  'cmp.summary':
-    'Hauptkennzahlen (ohne „davon“-Zeilen): {better} günstiger, {worse} ungünstiger, {other} verschieden ohne Zielrichtung, {none} ohne nachweisbaren Unterschied. Eine Wirkung zeigt sich oft in mehreren Kennzahlen zugleich; Zeilen bitte nicht auszählen.',
+  'cmp.error':
+    'Vergleich fehlgeschlagen in Variante {variant}: {message}. Prüfen Sie die Variante in der Layoutansicht oder machen Sie die letzte Änderung rückgängig (Strg+Z).',
+  'cmp.error.plain': 'Vergleich fehlgeschlagen: {message}',
+  'cmp.stale':
+    'Veraltet: Variante B (aktueller Stand) oder der Versuchsrahmen wurde seit dem Vergleich geändert. Bitte neu starten.',
+  'cmp.summary.better': 'B günstiger: {list}',
+  'cmp.summary.worse': 'B ungünstiger: {list}',
+  'cmp.summary.different': 'Verschieden (ohne Zielrichtung): {list}',
+  'cmp.summary.none': '{n} weitere Hauptkennzahlen ohne nachweisbaren Unterschied.',
+  'cmp.summary.note':
+    'Ohne „davon“-Zeilen. Eine Wirkung zeigt sich oft in mehreren Kennzahlen zugleich. Bei rund 20 Kennzahlen mit je 95 % Vertrauen ist etwa ein Zufallsbefund zu erwarten.',
   'cmp.caption':
     'Gepaarter Vergleich über {n} Replikationen je Variante; {level}-%-Konfidenzintervall der Differenz B − A je Kennzahl',
   'cmp.col.kpi': 'Kennzahl [Einheit]',
-  'cmp.col.a': 'Mittel A',
-  'cmp.col.b': 'Mittel B',
+  'cmp.col.a': 'Mittelwert A',
+  'cmp.col.b': 'Mittelwert B',
   'cmp.col.diff': 'Differenz B − A',
   'cmp.col.ci': 'KI der Differenz',
   'cmp.col.rel': 'relativ',

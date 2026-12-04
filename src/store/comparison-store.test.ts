@@ -121,6 +121,7 @@ describe('Vergleichs-Store (US-303)', () => {
     await done;
     const s = useComparisonStore.getState();
     expect(s.status).toBe('error');
-    expect(s.error).toMatch(/^Variante B: /);
+    expect(s.errorVariant).toBe('B');
+    expect(s.error).not.toMatch(/^Variante/);
   });
 });

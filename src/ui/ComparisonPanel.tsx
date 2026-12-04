@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { MessageKey } from '../i18n';
 import { describeChanges } from '../domain/compare/scenario-diff';
+import { checkLayout } from '../domain/layout-rules/collisions';
 import { useComparisonStore } from '../store/comparison-store';
 import { EXPERIMENT_CONFIDENCE, useExperimentStore } from '../store/experiment-store';
 import { useRunStore } from '../store/run-store';
@@ -16,16 +17,20 @@ import {
   verdictOf,
   type Verdict,
 } from './comparison-view';
+import { BLOCKING_KINDS } from './editing';
 import { ciDigits, formatHours } from './experiment-input';
 import { KPI_DEFS, type KpiDef } from './kpi-defs';
 import { useNumberFormat, useT } from './useT';
 
+// Richtungsneutrale Symbole: ▲/▼ würden als „gestiegen/gesunken“ gelesen (UI-Review M1)
 const VERDICT_ICON: Record<Verdict, string> = {
-  better: '▲',
-  worse: '▼',
-  different: '◆',
-  none: '≈',
+  better: '✓',
+  worse: '✗',
+  different: '≠',
+  none: '–',
 };
+
+const DIRECTION_ICON = { higher: '↑', lower: '↓' } as const;
 
 /**
  * Variantenvergleich (US-303): Variante A festhalten, Szenario ändern (Variante B), beide mit
@@ -41,6 +46,9 @@ export default function ComparisonPanel() {
   const runStatus = useRunStore((s) => s.status);
   const expRunning = useExperimentStore((s) => s.status === 'running');
   const cmp = useComparisonStore();
+  const blockingB = useScenarioStore(
+    (s) => s.violations.filter((v) => BLOCKING_KINDS.has(v.kind)).length,
+  );
   const startRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const focusCancel = useRef(false);
@@ -62,10 +70,20 @@ export default function ComparisonPanel() {
     () => (baseline && scenario ? describeChanges(baseline.scenario, scenario) : []),
     [baseline, scenario],
   );
+  // Regelverstöße der festgehaltenen Variante A; ein ungültiges Layout darf nicht verglichen werden (UI-Review K1)
+  const blockingA = useMemo(
+    () =>
+      baseline
+        ? checkLayout(baseline.scenario).filter((v) => BLOCKING_KINDS.has(v.kind)).length
+        : 0,
+    [baseline],
+  );
 
   if (!scenario) return null;
-  const busy = expRunning || runStatus !== 'idle';
-  const canStart = baseline !== undefined && changes.length > 0 && !busy && !running;
+  // Nur ein laufender Einzellauf sperrt; pausiert oder beendet konkurriert er nicht (UI-Review H1)
+  const busy = expRunning || runStatus === 'running';
+  const blocked = blockingA > 0 || blockingB > 0;
+  const canStart = baseline !== undefined && changes.length > 0 && !busy && !running && !blocked;
   const level = num(EXPERIMENT_CONFIDENCE * 100, 0);
   const cfg = cmp.config;
   const done = cmp.status === 'done' && cfg !== undefined;
@@ -77,10 +95,23 @@ export default function ComparisonPanel() {
   });
   const identical =
     done &&
+    !blocked &&
     cmp.runsA.length > 0 &&
     cmp.runsA.every((r, i) => r.eventLogHash === cmp.runsB[i]?.eventLogHash);
   // Teilzeilen zählen nicht mit, sonst zählt eine Wirkung mehrfach (Logistik-Review US-303)
-  const count = (v: Verdict) => verdicts.filter((x, i) => x === v && !rows[i]?.sub).length;
+  const mainOf = (v: Verdict) => rows.filter((d, i) => verdicts[i] === v && !d.sub);
+  const kpiName = (d: KpiDef) => t(`kpi.${d.key}` as MessageKey);
+  const listOf = (v: Verdict) => {
+    const ds = mainOf(v);
+    if (ds.length === 0) return '–';
+    return ds
+      .map((d) => {
+        const k = cmp.result[d.key];
+        const rel = d.format !== 'pct' && !d.rare ? k?.rel : undefined;
+        return rel !== undefined ? `${kpiName(d)} (${signedPct(rel)})` : kpiName(d);
+      })
+      .join(', ');
+  };
   const deadA = cmp.runsA.filter((r) => (r.kpis['traffic.deadlocksOpen'] ?? 0) > 0).length;
   const deadB = cmp.runsB.filter((r) => (r.kpis['traffic.deadlocksOpen'] ?? 0) > 0).length;
   const onlyIn = KPI_DEFS.filter(
@@ -93,6 +124,12 @@ export default function ComparisonPanel() {
   const resA = baseline ? resourcesOf(baseline.scenario) : undefined;
   const resB = resourcesOf(scenario);
   const vehicleTypes = [...new Set([...(resA?.vehicles.keys() ?? []), ...resB.vehicles.keys()])];
+  // Einheitlich U+2212; eine auf null gerundete Zahl ohne Vorzeichen (UI-Review N1)
+  const signed = (v: number, digits: number) =>
+    `${Math.abs(v) < 0.5 * 10 ** -digits ? '' : v > 0 ? '+' : '−'}${num(Math.abs(v), digits)}`;
+  const plain = (v: number, digits: number) =>
+    `${v < 0 && Math.abs(v) >= 0.5 * 10 ** -digits ? '−' : ''}${num(Math.abs(v), digits)}`;
+  const signedPct = (v: number) => `${signed(v * 100, 1)} %`;
   const warnP = (def: KpiDef) => num((def.warnHigh ?? 0) * 100, 0);
   const unitOf = (def: KpiDef) =>
     def.unit === '' ? t('exp.count') : def.unit === '%' ? '%' : t(def.unit);
@@ -102,6 +139,8 @@ export default function ComparisonPanel() {
       minute: '2-digit',
       second: '2-digit',
     });
+  // A liegt nur im Arbeitsspeicher: vor dem Verwerfen von Ergebnissen nachfragen (UI-Review M4)
+  const confirmDiscard = () => cmp.status !== 'done' || window.confirm(t('cmp.confirmDiscard'));
   const start = () => {
     if (!canStart) return;
     focusCancel.current = true;
@@ -157,17 +196,7 @@ export default function ComparisonPanel() {
         })}
       </p>
 
-      <div className="exp-actions cmp-actions" role="group" aria-labelledby="cmp-title">
-        <button
-          type="button"
-          className={baseline ? undefined : 'primary'}
-          aria-disabled={running}
-          onClick={() => {
-            if (!running) useComparisonStore.getState().capture(scenario);
-          }}
-        >
-          {baseline ? t('cmp.recapture') : t('cmp.capture')}
-        </button>
+      <div className="exp-actions cmp-actions" role="group" aria-label={t('cmp.actions')}>
         {baseline && (
           <>
             <button
@@ -200,18 +229,45 @@ export default function ComparisonPanel() {
                 {t('cmp.cancel')}
               </button>
             )}
-            <button
-              type="button"
-              aria-disabled={running}
-              onClick={() => {
-                if (!running) useComparisonStore.getState().clearBaseline();
-              }}
-            >
-              {t('cmp.clear')}
-            </button>
           </>
         )}
+        <button
+          type="button"
+          className={baseline ? undefined : 'primary'}
+          aria-disabled={running}
+          onClick={() => {
+            if (!running && confirmDiscard()) useComparisonStore.getState().capture(scenario);
+          }}
+        >
+          {baseline ? t('cmp.recapture') : t('cmp.capture')}
+        </button>
+        {baseline && (
+          <button
+            type="button"
+            aria-disabled={running}
+            onClick={() => {
+              if (!running && confirmDiscard()) useComparisonStore.getState().clearBaseline();
+            }}
+          >
+            {t('cmp.clear')}
+          </button>
+        )}
       </div>
+      {baseline && !running && blocked && (
+        <p className="warn-note small" role="status">
+          <span aria-hidden="true">⚠ </span>
+          {t('cmp.blocked', { a: blockingA, b: blockingB })}{' '}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              useUiStore.getState().setView('layout');
+            }}
+          >
+            {t('cmp.toLayout')}
+          </button>
+        </p>
+      )}
       {busy && baseline && !running && <p className="muted small">{t('cmp.busy')}</p>}
 
       {running && (
@@ -234,7 +290,9 @@ export default function ComparisonPanel() {
       </p>
       {cmp.status === 'error' && (
         <p className="error" role="alert">
-          {t('cmp.error', { message: cmp.error ?? '' })}
+          {cmp.errorVariant
+            ? t('cmp.error', { variant: cmp.errorVariant, message: cmp.error ?? '' })
+            : t('cmp.error.plain', { message: cmp.error ?? '' })}
         </p>
       )}
 
@@ -252,30 +310,40 @@ export default function ComparisonPanel() {
             </p>
           )}
           {identical && <p className="small">{t('cmp.identical')}</p>}
-          <p className="small">
-            {t('cmp.summary', {
-              better: count('better'),
-              worse: count('worse'),
-              other: count('different'),
-              none: count('none'),
-            })}
+          <ul className="small cmp-summary">
+            <li className="cmp-verdict better">
+              <span aria-hidden="true">{VERDICT_ICON.better} </span>
+              {t('cmp.summary.better', { list: listOf('better') })}
+            </li>
+            <li className="cmp-verdict worse">
+              <span aria-hidden="true">{VERDICT_ICON.worse} </span>
+              {t('cmp.summary.worse', { list: listOf('worse') })}
+            </li>
+            {mainOf('different').length > 0 && (
+              <li>
+                <span aria-hidden="true">{VERDICT_ICON.different} </span>
+                {t('cmp.summary.different', { list: listOf('different') })}
+              </li>
+            )}
+            <li className="muted">{t('cmp.summary.none', { n: mainOf('none').length })}</li>
+          </ul>
+          <p className="muted small">{t('cmp.summary.note')}</p>
+          <p id="cmp-caption" className="muted small">
+            {t('cmp.caption', { n: cfg.replications, level })}
           </p>
-          <div className="exp-table-wrap" role="region" aria-labelledby="cmp-title" tabIndex={0}>
-            <table className="dash-table exp-table">
-              <caption className="muted small">
-                {t('cmp.caption', { n: cfg.replications, level })}
-              </caption>
+          <div className="exp-table-wrap" role="region" aria-labelledby="cmp-caption" tabIndex={0}>
+            <table className="dash-table exp-table" aria-labelledby="cmp-caption">
               <thead>
                 <tr>
                   <th scope="col">{t('cmp.col.kpi')}</th>
-                  <th scope="col">{t('cmp.col.a')}</th>
-                  <th scope="col">{t('cmp.col.b')}</th>
-                  <th scope="col">{t('cmp.col.diff')}</th>
-                  <th scope="col">{t('cmp.col.ci')}</th>
-                  <th scope="col">{t('cmp.col.rel')}</th>
                   <th scope="col" className="text">
                     {t('cmp.col.verdict')}
                   </th>
+                  <th scope="col">{t('cmp.col.diff')}</th>
+                  <th scope="col">{t('cmp.col.ci')}</th>
+                  <th scope="col">{t('cmp.col.rel')}</th>
+                  <th scope="col">{t('cmp.col.a')}</th>
+                  <th scope="col">{t('cmp.col.b')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -286,8 +354,6 @@ export default function ComparisonPanel() {
                   const sc = pct ? 100 : 1;
                   const digits = ciDigits(k.diff.halfWidth * sc, def.digits, k.meanA * sc);
                   const f = (v: number) => num(v * sc, digits);
-                  const signed = (v: number) =>
-                    `${v > 0 ? '+' : v < 0 ? '−' : '±'}${f(Math.abs(v))}`;
                   const v = verdicts[i] ?? 'none';
                   const direction = t(
                     def.better ? `cmp.direction.${def.better}` : 'cmp.direction.neutral',
@@ -297,7 +363,34 @@ export default function ComparisonPanel() {
                       <th scope="row">
                         {t(`kpi.${def.key}` as MessageKey)}{' '}
                         <span className="muted">[{unitOf(def)}]</span>
+                        {def.better && (
+                          <span className="muted cmp-dir">
+                            <span aria-hidden="true">{DIRECTION_ICON[def.better]} </span>
+                            {direction}
+                          </span>
+                        )}
                       </th>
+                      <td className={`text cmp-verdict ${v}`} title={direction}>
+                        <span aria-hidden="true">{VERDICT_ICON[v]} </span>
+                        {t(`cmp.verdict.${v}`)}
+                        {(v === 'better' || v === 'worse' || v === 'different') &&
+                          isMinor(k, def) &&
+                          ` (${t('cmp.minor')})`}
+                      </td>
+                      <td>
+                        {signed(k.diff.mean * sc, digits)}
+                        {pct && ` ${t('exp.pp')}`}
+                      </td>
+                      <td>
+                        [{plain(k.diff.low * sc, digits)}; {plain(k.diff.high * sc, digits)}]
+                        {pct && ` ${t('exp.pp')}`}
+                      </td>
+                      <td>
+                        {/* relativ nur für Mengen und Zeiten; nicht für Anteile (Pp.) und seltene Ereignisse */}
+                        {pct || def.rare || k.rel === undefined || k.relHalfWidth === undefined
+                          ? '–'
+                          : `${signedPct(k.rel)} ± ${num(k.relHalfWidth * 100, 1)} %`}
+                      </td>
                       {([k.meanA, k.meanB] as const).map((m, j) => {
                         const runs = j === 0 ? cmp.runsA : cmp.runsB;
                         const high = def.warnHigh !== undefined && m > def.warnHigh;
@@ -326,27 +419,6 @@ export default function ComparisonPanel() {
                           </td>
                         );
                       })}
-                      <td>
-                        {signed(k.diff.mean)}
-                        {pct && ` ${t('exp.pp')}`}
-                      </td>
-                      <td>
-                        [{f(k.diff.low)}; {f(k.diff.high)}]
-                      </td>
-                      <td>
-                        {/* relativ nur für Mengen und Zeiten; nicht für Anteile (Pp.) und seltene Ereignisse */}
-                        {pct || def.rare || k.rel === undefined || k.relHalfWidth === undefined
-                          ? '–'
-                          : `${k.rel > 0 ? '+' : k.rel < 0 ? '−' : '±'}${num(Math.abs(k.rel) * 100, 1)} % ± ${num(k.relHalfWidth * 100, 1)} %`}
-                      </td>
-                      <td className={`text cmp-verdict ${v}`} title={direction}>
-                        <span aria-hidden="true">{VERDICT_ICON[v]} </span>
-                        {t(`cmp.verdict.${v}`)}
-                        {(v === 'better' || v === 'worse' || v === 'different') &&
-                          isMinor(k, def) &&
-                          ` (${t('cmp.minor')})`}
-                        <span className="sr-only"> ({direction})</span>
-                      </td>
                     </tr>
                   );
                 })}

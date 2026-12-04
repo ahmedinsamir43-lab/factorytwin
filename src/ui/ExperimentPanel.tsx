@@ -118,7 +118,7 @@ export default function ExperimentPanel() {
   const repText = repDraft?.base === reps ? repDraft.text : String(reps);
   const warmText =
     warmDraft?.base === warmUpS ? warmDraft.text : formatHours(warmUpS / 3600, locale);
-  const locked = running || runStatus !== 'idle';
+  const locked = running || cmpRunning || runStatus !== 'idle';
   const repValue = parseReplications(repText);
   const warmValue = parseWarmUpH(warmText);
   const level = num(EXPERIMENT_CONFIDENCE * 100, 0);
@@ -138,7 +138,7 @@ export default function ExperimentPanel() {
         d.experiment.warmUpS = warmValue;
       });
   };
-  const canStart = !locked && !cmpRunning && repValue !== undefined && warmValue !== undefined;
+  const canStart = !locked && repValue !== undefined && warmValue !== undefined;
   const start = () => {
     if (!canStart) return;
     commitReps();
@@ -250,7 +250,11 @@ export default function ExperimentPanel() {
         </div>
       </div>
       <p className="muted small">
-        {runStatus !== 'idle' && !running ? t('exp.locked') : t('exp.settingsNote')}
+        {cmpRunning
+          ? t('exp.lockedCmp')
+          : runStatus !== 'idle' && !running
+            ? t('exp.locked')
+            : t('exp.settingsNote')}
       </p>
 
       {running && (

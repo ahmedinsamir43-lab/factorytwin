@@ -297,7 +297,7 @@ Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen 
 | Personal (US-211)      | je Schicht 7 Werker:innen, 1 Routenzugfahrer:in, 6 Staplerfahrer:innen, 1 Kommissionierkraft, 1 Person Wareneingang; Kostensätze 60 / 48 / 45 €/h, Zuschläge Nacht 25 %, Sa 25 %, So 50 % (A-42, A-43)                                                                                                                                                                                       | Annahme                                   |
 | Kabelsatz (US-208)     | JIS vom Lieferanten: Abruf 130 min vor Verbau, Gestell mit 10 je Einheit gekennzeichneten Positionen, Transfer Dreieck(80; 90; 110) min Betriebszeit bis zum Dock in Abrufreihenfolge, Stapler mit Linienvorrang zu `JIS-010` (direkt südlich von ST-010); Vertauschung 0,5 ‰ mit Sequenzkorrektur am Verbauort (≈ 1 min), Falschteil 0,1 ‰ mit Notversorgung Dreieck(10; 20; 40) min (A-47) | Annahme                                   |
 
-**Probelauf** (10 Replikationen, Seed 2026; Kalenderbeginn Montag 06:00, 3,5 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen, Pausen, JIS und Leergut-Rückverladung; Mittelwert ± Halbbreite des 95-%-Konfidenzintervalls):
+**Probelauf** (10 Replikationen, Seed 2026; Kalenderbeginn Montag 06:00, 3,5 h Einschwingphase, Auswertung 24 h mit 22,5 h Betriebszeit; mit Störungen, Pausen, JIS und Leergut-Rückverladung; Mittelwert ± Halbweite des 95-%-Konfidenzintervalls):
 
 | Kennzahl                                                  | Sollfall                  | Basisfall S-1              |
 | --------------------------------------------------------- | ------------------------- | -------------------------- |

@@ -305,34 +305,56 @@ export const de = {
   'dash.warmUp': 'Einschwingphase',
   'exp.title': 'Replikationsversuch',
   'exp.note':
-    'Unabhängige Wiederholungen des Laufs mit eigenen Zufallszahlenströmen (Startwert {seed}); Replikation 1 entspricht dem Einzellauf. Je Kennzahl werden Mittelwert und {level}-%-Konfidenzintervall nach Student-t berechnet, jeweils über den Auswertungszeitraum nach der Einschwingphase.',
+    'Wiederholt den Lauf mehrfach unabhängig und zeigt je Kennzahl Mittelwert und {level}-%-Konfidenzintervall.',
+  'exp.method': 'Verfahren',
+  'exp.method.text':
+    'Jede Replikation nutzt eigene Zufallszahlenströme (Startwert {seed}); Replikation 1 entspricht dem Einzellauf. Ausgewertet wird jeweils der Auswertungszeitraum nach der Einschwingphase; daraus werden Mittelwert und Intervall nach Student-t gebildet. Das Niveau gilt je Kennzahl einzeln, nicht für alle Kennzahlen gemeinsam. Ergebnisse beschreiben einen typischen Werktag ohne Wochenanlauf.',
   'exp.replications': 'Replikationen',
-  'exp.replications.hint': '{min} bis {max}',
+  'exp.replications.hint': 'ganze Zahl von {min} bis {max}',
+  'exp.replications.few':
+    'Unter {n} Replikationen werden die Intervalle breit; Projektvorgabe sind mindestens {n}.',
   'exp.warmUp': 'Einschwingphase',
   'exp.warmUp.hint': '0 bis {max} h, in Schritten von 0,25 h',
+  'exp.warmUp.short':
+    'Unter etwa {h} h fließen Anlaufeffekte (JIS-Vorlauf, Füllen der Kanban-Kreise) in die Kennzahlen ein.',
+  'exp.settingsNote':
+    'Die Einstellungen gelten auch für den Einzellauf; rückgängig machen in der Layout-Ansicht.',
+  'exp.locked': 'Während eines Einzellaufs gesperrt; „Zurücksetzen“ hebt die Sperre auf.',
   'exp.runLength': 'Auswertungszeitraum je Replikation: {h} h',
-  'exp.invalid': 'Ungültiger Wert; zulässig sind {range}.',
+  'exp.invalid': 'Ungültiger Wert; zulässig: {range}.',
   'exp.start': 'Versuch starten',
   'exp.cancel': 'Abbrechen',
   'exp.progress': 'Fortschritt des Versuchs',
-  'exp.progress.text': '{done} von {total} Replikationen fertig · {workers} parallele Worker',
+  'exp.progress.text': '{done} von {total} Replikationen fertig',
+  'exp.running': 'Versuch läuft: {n} Replikationen, parallel auf {workers} Prozessorkernen.',
   'exp.done': '{n} Replikationen in {s} s gerechnet.',
-  'exp.cancelled': 'Versuch abgebrochen; es liegen keine Ergebnisse vor.',
+  'exp.cancelled':
+    'Versuch nach {done} von {total} Replikationen abgebrochen; es liegen keine Ergebnisse vor.',
   'exp.error': 'Versuch fehlgeschlagen: {message}',
   'exp.stale':
-    'Das Szenario wurde nach dem Versuch geändert. Die Werte beziehen sich auf den vorherigen Stand; bitte neu starten.',
+    'Veraltet: Szenario oder Versuchseinstellungen wurden seit dem Versuch geändert. Bitte neu starten.',
+  'exp.deadlock':
+    'In {k} von {n} Replikationen blieb eine Verklemmung ungelöst. Diese Läufe sind nicht belastbar (A-56); bitte das Layout prüfen.',
   'exp.config':
     'n = {n} Replikationen · Einschwingphase {warmUp} h · Auswertungszeitraum {runLength} h · Startwert {seed}',
-  'exp.caption': 'Kennzahlen über {n} Replikationen mit {level}-%-Konfidenzintervall',
-  'exp.col.kpi': 'Kennzahl',
-  'exp.col.unit': 'Einheit',
+  'exp.caption':
+    'Kennzahlen über {n} Replikationen; {level}-%-Konfidenzintervall je Kennzahl; Zeitkennzahlen je Auswertungszeitraum',
+  'exp.col.kpi': 'Kennzahl [Einheit]',
   'exp.col.mean': 'Mittelwert',
   'exp.col.half': '± Halbweite',
-  'exp.col.low': 'KI unten',
-  'exp.col.high': 'KI oben',
+  'exp.col.low': 'Untergrenze',
+  'exp.col.high': 'Obergrenze',
   'exp.col.rel': 'rel. Halbweite',
+  'exp.col.spread': 'Min – Max der Replikationen',
+  'exp.pp': 'Pp.',
+  'exp.count': 'Anzahl',
+  'exp.positive': 'in {k} von {n} > 0',
+  'exp.relHigh': 'über {p} %, mehr Replikationen empfohlen',
+  'exp.clipped': 'rechnerisch negativ, auf 0 begrenzt',
   'exp.rel.note':
-    'Relative Halbweite = Halbweite / |Mittelwert|. Liegt sie über 5 %, empfiehlt sich eine höhere Zahl von Replikationen (Law 2015, Abschn. 9.4.1 und 9.5.2).',
+    'Relative Halbweite = Halbweite / |Mittelwert|. ⚠ markiert Werte über {p} % (Projektkonvention; Verfahren mit frei gewähltem relativem Fehler nach Law 2015, Abschn. 9.4.1). Für Anteile in Prozent zählt die absolute Halbweite in Prozentpunkten (Pp.).',
+  'exp.rare.note':
+    'Kennzahlen seltener Ereignisse (Fehlteile, Störungen, Verklemmungen) sind schief verteilt; das t-Intervall ist dort nur eingeschränkt aussagekräftig. Aussagekräftiger ist, in wie vielen Replikationen das Ereignis auftrat. * Untergrenze rechnerisch negativ, auf 0 begrenzt.',
   'exp.notShown': 'Nicht aufgeführt, weil in mindestens einer Replikation nicht definiert: {keys}.',
 } as const;
 

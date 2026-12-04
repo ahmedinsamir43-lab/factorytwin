@@ -940,7 +940,8 @@ h3.small {
   width: 6rem;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  /* Feldgrenze ≥ 3 : 1 gegen die Karte (WCAG 1.4.11, M8) */
+  border: 1px solid var(--text-muted);
   border-radius: 6px;
   padding: 0.3rem 0.5rem;
 }
@@ -949,13 +950,70 @@ h3.small {
   border-color: var(--error);
 }
 
+.exp-input input[readonly] {
+  background: var(--bg);
+  cursor: not-allowed;
+}
+
+.exp-hint-warn {
+  max-width: 22rem;
+}
+
+.exp-hint-warn::before {
+  content: '⚠ ';
+}
+
+.exp-method summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+button.primary[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .exp-runlength {
   align-self: center;
   margin: 0;
 }
 
 .exp-actions {
+  display: flex;
+  gap: 0.5rem;
   align-self: center;
+}
+
+.exp-result.stale .exp-table-wrap,
+.exp-result.stale .exp-table-wrap + p {
+  opacity: 0.55;
+}
+
+.exp-table td {
+  white-space: nowrap;
+}
+
+.exp-positive {
+  display: block;
+  font-size: 0.8rem;
+}
+
+/* Teilgrößen („davon …“) eingerückt (M6) */
+.exp-table tr.sub th[scope='row'] {
+  padding-left: 1.6rem;
+  font-weight: normal;
+}
+
+/* erste Spalte bleibt beim waagrechten Scrollen sichtbar (N3) */
+.exp-table th[scope='row'] {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+}
+
+.exp-table-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .exp-progress {
@@ -971,8 +1029,9 @@ h3.small {
 }
 
 .warn-note {
-  border-left: 3px solid var(--error);
+  border-left: 4px solid var(--state-staffing-bg);
   padding-left: 0.5rem;
+  font-weight: 600;
 }
 
 .exp-table-wrap {

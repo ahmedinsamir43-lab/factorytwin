@@ -304,33 +304,54 @@ export const en: Record<MessageKey, string> = {
   'dash.warmUp': 'Warm-up',
   'exp.title': 'Replication experiment',
   'exp.note':
-    'Independent repetitions of the run, each with its own random number streams (seed {seed}); replication 1 equals the single run. For each indicator the mean and the {level} % confidence interval (Student t) are computed over the evaluation period after the warm-up period.',
+    'Repeats the run several times independently and shows the mean and {level} % confidence interval for each indicator.',
+  'exp.method': 'Method',
+  'exp.method.text':
+    'Each replication uses its own random number streams (seed {seed}); replication 1 equals the single run. Each replication is evaluated over the evaluation period after the warm-up period; mean and interval follow Student t. The level applies to each indicator individually, not jointly to all indicators. Results describe a typical working day without the weekly start-up.',
   'exp.replications': 'Replications',
-  'exp.replications.hint': '{min} to {max}',
+  'exp.replications.hint': 'whole number from {min} to {max}',
+  'exp.replications.few':
+    'Below {n} replications the intervals become wide; the project requires at least {n}.',
   'exp.warmUp': 'Warm-up period',
   'exp.warmUp.hint': '0 to {max} h, in steps of 0.25 h',
+  'exp.warmUp.short':
+    'Below about {h} h, start-up effects (JIS lead time, filling the kanban loops) enter the indicators.',
+  'exp.settingsNote': 'The settings also apply to the single run; undo them in the layout view.',
+  'exp.locked': 'Locked during a single run; “Reset” releases the lock.',
   'exp.runLength': 'Evaluation period per replication: {h} h',
-  'exp.invalid': 'Invalid value; permitted range is {range}.',
+  'exp.invalid': 'Invalid value; permitted: {range}.',
   'exp.start': 'Start experiment',
   'exp.cancel': 'Cancel',
   'exp.progress': 'Experiment progress',
-  'exp.progress.text': '{done} of {total} replications finished · {workers} parallel workers',
+  'exp.progress.text': '{done} of {total} replications finished',
+  'exp.running': 'Experiment running: {n} replications, in parallel on {workers} processor cores.',
   'exp.done': '{n} replications computed in {s} s.',
-  'exp.cancelled': 'Experiment cancelled; no results are available.',
+  'exp.cancelled':
+    'Experiment cancelled after {done} of {total} replications; no results are available.',
   'exp.error': 'Experiment failed: {message}',
   'exp.stale':
-    'The scenario was changed after the experiment. The values refer to the previous state; please start again.',
+    'Outdated: the scenario or the experiment settings were changed after the experiment. Please start again.',
+  'exp.deadlock':
+    'In {k} of {n} replications a deadlock remained unresolved. These runs are not reliable (A-56); please check the layout.',
   'exp.config':
     'n = {n} replications · warm-up period {warmUp} h · evaluation period {runLength} h · seed {seed}',
-  'exp.caption': 'Indicators over {n} replications with {level} % confidence interval',
-  'exp.col.kpi': 'Indicator',
-  'exp.col.unit': 'Unit',
+  'exp.caption':
+    'Indicators over {n} replications; {level} % confidence interval per indicator; time indicators per evaluation period',
+  'exp.col.kpi': 'Indicator [unit]',
   'exp.col.mean': 'Mean',
   'exp.col.half': '± half-width',
-  'exp.col.low': 'CI lower',
-  'exp.col.high': 'CI upper',
+  'exp.col.low': 'Lower limit',
+  'exp.col.high': 'Upper limit',
   'exp.col.rel': 'Relative half-width',
+  'exp.col.spread': 'Min – max of replications',
+  'exp.pp': 'pp',
+  'exp.count': 'count',
+  'exp.positive': 'in {k} of {n} > 0',
+  'exp.relHigh': 'above {p} %, more replications advisable',
+  'exp.clipped': 'negative by calculation, limited to 0',
   'exp.rel.note':
-    'Relative half-width = half-width / |mean|. Above 5 %, a larger number of replications is advisable (Law 2015, sects. 9.4.1 and 9.5.2).',
+    'Relative half-width = half-width / |mean|. ⚠ marks values above {p} % (project convention; procedure with a freely chosen relative error after Law 2015, sect. 9.4.1). For shares in per cent the absolute half-width in percentage points (pp) is what counts.',
+  'exp.rare.note':
+    'Indicators of rare events (missing parts, failures, deadlocks) are skewed; the t interval is of limited validity there. More informative is in how many replications the event occurred. * Lower limit negative by calculation, limited to 0.',
   'exp.notShown': 'Not listed because undefined in at least one replication: {keys}.',
 };

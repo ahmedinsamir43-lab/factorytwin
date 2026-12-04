@@ -23,11 +23,24 @@ import {
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
 /**
+ * Auswertung mit Einzellauf-Diagrammen und Replikationsversuch. Die Versuchskarte hängt an genau
+ * einer Stelle, damit Eingaben und Fokus beim Eintreffen des Einzellaufergebnisses erhalten bleiben.
+ */
+export default function Dashboard() {
+  return (
+    <section className="dashboard" aria-labelledby="dash-title">
+      <RunAnalysis />
+      <ExperimentPanel />
+    </section>
+  );
+}
+
+/**
  * Kennzahlen-Dashboard (US-301): Bestandsverläufe, gestapelte Zustandsanteile und
  * Stillstands-Pareto. Jedes Diagramm nennt Einheit und Zeitbezug und hat eine Tabellenansicht
  * (Barrierefreiheit, Entlastung für Farben unter 3 : 1 im hellen Schema).
  */
-export default function Dashboard() {
+function RunAnalysis() {
   const t = useT();
   const when = useFormatWhen();
   const num = useNumberFormat();
@@ -60,11 +73,10 @@ export default function Dashboard() {
 
   if (!result) {
     return (
-      <section className="dashboard" aria-labelledby="dash-title">
+      <>
         <h2 id="dash-title">{t('dash.title')}</h2>
         <p className="muted">{t('dash.empty')}</p>
-        <ExperimentPanel />
-      </section>
+      </>
     );
   }
 
@@ -186,7 +198,7 @@ export default function Dashboard() {
   });
 
   return (
-    <section className="dashboard" aria-labelledby="dash-title">
+    <>
       <header className="dash-head">
         <h2 id="dash-title">{t('dash.title')}</h2>
         <p className="muted">{t('dash.period', { from: when(warmUpS), to: when(endTime) })}</p>
@@ -424,7 +436,6 @@ export default function Dashboard() {
           </details>
         )}
       </article>
-      <ExperimentPanel />
-    </section>
+    </>
   );
 }

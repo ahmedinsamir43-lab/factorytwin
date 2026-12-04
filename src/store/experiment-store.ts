@@ -15,8 +15,10 @@ export type ExperimentStatus = 'idle' | 'running' | 'done' | 'cancelled' | 'erro
 
 /** Konfidenzniveau der Intervallschätzung je Kennzahl (A-62). */
 export const EXPERIMENT_CONFIDENCE = 0.95;
-/** Grenzen der Replikationsanzahl in der Oberfläche (A-62). */
-export const MIN_REPLICATIONS = 2;
+/** Grenzen der Replikationsanzahl in der Oberfläche (A-62, Logistik-Review US-302). */
+export const MIN_REPLICATIONS = 5;
+/** Projektvorgabe für belastbare Intervalle (Validierungsvorgabe, docs/modellannahmen.md). */
+export const RECOMMENDED_REPLICATIONS = 10;
 export const MAX_REPLICATIONS = 100;
 
 /** Rahmendaten des zuletzt gestarteten Versuchs, damit die Ergebnisse eindeutig zuzuordnen sind. */

@@ -14,7 +14,8 @@ export interface ReplicationResult {
 /**
  * Führt Replikation `replication` vollständig aus. Sie nutzt die Zufallszahlenströme
  * RngStreams(seed, replication), ist also unabhängig davon, in welchem Worker und in welcher
- * Reihenfolge sie läuft (Law 2015, Kap. 9.4; gemeinsame Zufallszahlen für US-303).
+ * Reihenfolge sie läuft (unabhängige Replikationen: Law 2015, Abschn. 9.5.2). Gleiche (seed, r)
+ * für zwei Varianten ergeben gemeinsame Zufallszahlen für US-303 (Law 2015, Kap. 11).
  */
 export function runReplication(
   scenario: Scenario,

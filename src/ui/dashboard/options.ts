@@ -581,3 +581,96 @@ export function welchOption(th: ChartTheme, inp: WelchInput): EChartsCoreOption 
     ],
   };
 }
+
+export interface SankeyInput {
+  readonly nodes: readonly { readonly id: string; readonly label: string }[];
+  readonly links: readonly {
+    readonly source: string;
+    readonly target: string;
+    readonly value: number;
+    readonly full: number;
+    readonly empty: number;
+  }[];
+  readonly unit: string;
+  readonly fullLabel: string;
+  readonly emptyLabel: string;
+  readonly formatValue: (v: number) => string;
+  /**
+   * Schmale Ansicht: Spalten von oben nach unten, Beschriftung über den Knoten, damit sie sich
+   * bei geringer Breite nicht überlagern.
+   */
+  readonly vertical?: boolean;
+  /** Platz rechts für die Beschriftung der letzten Spalte in px (waagerechte Ansicht). */
+  readonly labelSpace?: number;
+}
+
+/**
+ * Sankey-Diagramm der Mengenströme (US-308): neutrale Knoten je Bereichstyp, Verbindungen nach
+ * Ladungsart gefärbt (Vollgut Reihe 1, Leergut Reihe 2, gemischt zurücktretend). Die Breite trägt
+ * die Menge; Werte stehen im Tooltip und in der Von-Nach-Matrix als Tabellenansicht.
+ */
+export function sankeyOption(th: ChartTheme, inp: SankeyInput): EChartsCoreOption {
+  const fullColor = th.series[0] ?? th.text;
+  const emptyColor = th.series[1] ?? th.muted;
+  const labelOf = new Map(inp.nodes.map((n) => [n.id, n.label] as const));
+  const name = (id: string) => labelOf.get(id) ?? id;
+  return {
+    animation: false,
+    aria: { enabled: false },
+    textStyle: { color: th.text },
+    tooltip: {
+      trigger: 'item',
+      ...tooltipCommon(th),
+      formatter: (p: {
+        dataType?: string;
+        name?: string;
+        value?: number;
+        data?: { source?: string; target?: string; full?: number; empty?: number };
+      }) => {
+        const v = (x: number) => `${inp.formatValue(x)} ${inp.unit}`;
+        if (p.dataType === 'edge' && p.data?.source !== undefined && p.data.target !== undefined) {
+          const parts = [
+            `${name(p.data.source)} → ${name(p.data.target)}: <b>${v(p.value ?? 0)}</b>`,
+          ];
+          if ((p.data.full ?? 0) > 0) parts.push(`${inp.fullLabel}: ${v(p.data.full ?? 0)}`);
+          if ((p.data.empty ?? 0) > 0) parts.push(`${inp.emptyLabel}: ${v(p.data.empty ?? 0)}`);
+          return parts.join('<br/>');
+        }
+        return `${p.name ?? ''}: ${v(p.value ?? 0)}`;
+      },
+    },
+    series: [
+      {
+        type: 'sankey',
+        ...(inp.vertical
+          ? { orient: 'vertical', left: 8, right: 8, top: 24, bottom: 8, nodeGap: 24 }
+          : { left: 8, right: inp.labelSpace ?? 160, top: 8, bottom: 8, nodeGap: 14 }),
+        nodeWidth: 12,
+        nodeAlign: 'justify',
+        layoutIterations: 64,
+        draggable: false,
+        emphasis: { focus: 'adjacency' },
+        itemStyle: { color: th.muted, borderColor: th.surface, borderWidth: 1 },
+        label: {
+          color: th.text,
+          fontSize: inp.vertical ? 11 : 12,
+          ...(inp.vertical ? { position: 'top', distance: 4 } : {}),
+          formatter: (p: { name: string }) => p.name,
+        },
+        lineStyle: { curveness: 0.5, opacity: 0.55 },
+        data: inp.nodes.map((n) => ({ name: n.label, id: n.id })),
+        // Verbindungen verweisen auf die Knoten-ID (ECharts schlüsselt Knoten mit `id` danach)
+        links: inp.links.map((l) => ({
+          source: l.source,
+          target: l.target,
+          value: l.value,
+          full: l.full,
+          empty: l.empty,
+          lineStyle: {
+            color: l.empty === 0 ? fullColor : l.full === 0 ? emptyColor : th.muted,
+          },
+        })),
+      },
+    ],
+  };
+}

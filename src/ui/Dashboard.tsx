@@ -7,6 +7,7 @@ import { useScenarioStore } from '../store/scenario-store';
 import { useChartTheme } from './dashboard/chart-theme';
 import { EChart } from './dashboard/EChart';
 import { FlowMatrixCard } from './FlowMatrixCard';
+import { SankeyCard } from './SankeyCard';
 import ComparisonPanel from './ComparisonPanel';
 import ExperimentPanel from './ExperimentPanel';
 import {
@@ -33,6 +34,7 @@ export default function Dashboard() {
     <section className="dashboard" aria-labelledby="dash-title">
       <RunAnalysis />
       <FlowMatrixCard />
+      <SankeyCard />
       <ExperimentPanel />
       <ComparisonPanel />
     </section>

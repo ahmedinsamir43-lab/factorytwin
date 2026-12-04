@@ -1378,3 +1378,24 @@ button.primary[aria-disabled='true'] {
   color: var(--ok);
   font-weight: 600;
 }
+
+/* Sankey-Diagramm (US-308): Legendenfelder in den Farben der Ströme */
+.sankey-swatch {
+  display: inline-block;
+  width: 1.25rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  opacity: 0.8;
+}
+
+.sankey-full {
+  background: var(--series-1);
+}
+
+.sankey-empty {
+  background: var(--series-2);
+}
+
+.sankey-mixed {
+  background: var(--text-muted);
+}

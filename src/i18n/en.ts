@@ -492,6 +492,20 @@ export const en: Record<MessageKey, string> = {
   'traffic.segment': '{way} from {x1}/{y1} to {x2}/{y2} m ({len} m)',
   'traffic.note':
     'Mean over {h} h evaluation period (calendar time including breaks) of one run; both directions combined. Waiting: waiting in front of occupied sections. The traffic flow aggregates all trips per vehicle type; it does not show individual trips.',
+  'sankey.title': 'Material flow (Sankey diagram)',
+  'sankey.back': '{name} ↩',
+  'sankey.summary':
+    'Total {total} {unit} in the evaluation period, of which full {full} and empties {empty} {unit}; identical to the from-to matrix by area type.',
+  'sankey.legend': 'Flow colour by load type',
+  'sankey.mixed': 'Full and empty on the same relation',
+  'sankey.backNote': '↩ = return flow against the flow direction or transfer within one area type',
+  'sankey.aria':
+    'Sankey diagram: {n} flows between area types, {total} {unit} in total; values in the table below.',
+  'sankey.table': 'Table of flows',
+  'sankey.col.from': 'from',
+  'sankey.col.to': 'to',
+  'sankey.note':
+    'Based on the transport journal of the run in the evaluation period, aggregated by area type like the from-to matrix. The width of a flow is proportional to the quantity. Columns follow the material flow; the empties area is placed after the line. Flows against this direction end in a separate node (↩) so that the diagram stays acyclic.',
   'flow.title': 'From-to matrix',
   'flow.load': 'Load',
   'flow.load.all': 'Full and empty',

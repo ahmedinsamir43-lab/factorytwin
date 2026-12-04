@@ -492,6 +492,21 @@ export const de = {
   'traffic.segment': '{way} von {x1}/{y1} bis {x2}/{y2} m ({len} m)',
   'traffic.note':
     'Mittel über {h} h Auswertungszeitraum (Kalenderzeit einschließlich Pausen) eines Laufs; beide Fahrtrichtungen zusammengefasst. Wartezeit: Warten vor belegten Abschnitten. Der Verkehrsfluss verdichtet alle Fahrten je Fahrzeugart; einzelne Fahrten zeigt er nicht.',
+  'sankey.title': 'Materialfluss (Sankey-Diagramm)',
+  'sankey.back': '{name} ↩',
+  'sankey.summary':
+    'Summe {total} {unit} im Auswertungszeitraum, davon Vollgut {full} und Leergut {empty} {unit}; identisch mit der Von-Nach-Matrix nach Bereichstyp.',
+  'sankey.legend': 'Farbe der Ströme nach Ladungsart',
+  'sankey.mixed': 'Voll- und Leergut auf derselben Beziehung',
+  'sankey.backNote':
+    '↩ = Rückfluss entgegen der Flussrichtung oder Umlagerung innerhalb eines Bereichstyps',
+  'sankey.aria':
+    'Sankey-Diagramm: {n} Mengenströme zwischen Bereichstypen, zusammen {total} {unit}; Werte in der Tabelle darunter.',
+  'sankey.table': 'Tabelle der Mengenströme',
+  'sankey.col.from': 'von',
+  'sankey.col.to': 'nach',
+  'sankey.note':
+    'Grundlage ist das Transportjournal des Laufs im Auswertungszeitraum, verdichtet nach Bereichstyp wie die Von-Nach-Matrix. Die Breite eines Stroms ist proportional zur Menge. Spalten folgen dem Materialfluss; der Leergutplatz steht hinter der Linie. Ströme gegen diese Richtung enden in einem eigenen Knoten (↩), damit das Diagramm kreisfrei bleibt.',
   'flow.title': 'Von-Nach-Matrix',
   'flow.load': 'Ladung',
   'flow.load.all': 'Voll- und Leergut',

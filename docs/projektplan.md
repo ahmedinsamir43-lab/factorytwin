@@ -1,6 +1,6 @@
 # FactoryTwin – Projektplan und Projektstand
 
-Stand: 2026-12-04 · Branch `claude/m3-dashboard` (auf Basis von M2) · PRs: [M1 #2](https://github.com/ahmedinsamir43-lab/factorytwin/pull/2), [M2 #3](https://github.com/ahmedinsamir43-lab/factorytwin/pull/3)
+Stand: 2026-12-04 · Branch `claude/m4-missionen` (auf Basis von M3) · PRs: [M1 #2](https://github.com/ahmedinsamir43-lab/factorytwin/pull/2), [M2 #3](https://github.com/ahmedinsamir43-lab/factorytwin/pull/3), [M3 #4](https://github.com/ahmedinsamir43-lab/factorytwin/pull/4)
 
 Dieses Dokument führt alle noch offenen Aufgaben bis zum Projektende. Es wird bei jedem abgeschlossenen
 Arbeitsschritt aktualisiert. Erledigte Punkte bleiben abgehakt stehen, damit der Verlauf nachvollziehbar
@@ -14,13 +14,13 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
 | M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR #3 offen   | 100 %       |
 | M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | PR #4 offen   | 100 %       |
-| M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
+| M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | Abschluss     | 95 %        |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
-| **Gesamt**  |                                                                                  |               | **≈ 83 %**  |
+| **Gesamt**  |                                                                                  |               | **≈ 90 %**  |
 
-**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 2–2,5 Arbeitstage.
+**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M4-Abschluss (Reviews, docs-writer, PR) ≈ 0,5 h, M5 ≈ 1,5 h.
 
-**Nächster Schritt:** M4 auf Branch `claude/m4-missionen` beginnen, zuerst US-402 (Must). Review und Merge der PRs #2, #3 und #4 durch den Autor stehen aus.
+**Nächster Schritt:** Reviews zu US-403/US-406 einarbeiten, `docs-writer`, Pull Request M4; danach M5 auf Branch `claude/m5-portfolio`. Review und Merge der PRs #2, #3 und #4 durch den Autor stehen aus.
 
 ## 2 M2 – Abschluss (100 %, Pull Request offen)
 
@@ -93,16 +93,19 @@ Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer`
 
 ## 4 M4 – Gamification, Missionen, Datenimport
 
-| Story  | Inhalt                                                              | Prio            | h   | Stand |
-| ------ | ------------------------------------------------------------------- | --------------- | --- | ----- |
-| US-402 | Missionen mit Zielen, Restriktionen, Budget und Score (3 Missionen) | Must            | 5   | offen |
-| US-404 | Import von Teilestamm und Bedarfen (CSV/JSON)                       | Should (Rang 7) | 3   | offen |
-| US-406 | Geführte Einführung in 5 Schritten                                  | Should (Rang 8) | 2   | offen |
-| US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | offen |
-| US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | offen |
+| Story  | Inhalt                                                              | Prio            | h   | Stand          |
+| ------ | ------------------------------------------------------------------- | --------------- | --- | -------------- |
+| US-402 | Missionen mit Zielen, Restriktionen, Budget und Score (3 Missionen) | Must            | 5   | erledigt       |
+| US-404 | Import von Teilestamm und Bedarfen (CSV/JSON)                       | Should (Rang 7) | 3   | erledigt       |
+| US-406 | Geführte Einführung in 5 Schritten                                  | Should (Rang 8) | 2   | erledigt       |
+| US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | erledigt       |
+| US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | zurückgestellt |
 
-Voraussetzung: Kostensätze für Investition und Betrieb (bisher 0 im Demo) mit Größenordnung und Status
-„Annahme“ hinterlegen und vom `logistik-reviewer` prüfen lassen.
+Kostensätze für Investition und Betrieb sind als Annahmen A-71 bis A-73 hinterlegt und vom
+`logistik-reviewer` geprüft. Vier Missionen (Fehlteile, Logistikkosten, Bestand am Verbauort,
+Routenzugausfall) mit gepaartem Zielnachweis über CRN. US-405 (Could) ist zugunsten von M5
+zurückgestellt: Der Lieferabruf nach VDA 4905 setzt ein Lieferantenmodell mit Abrufhorizont voraus,
+das über den Wareneingang hinaus bisher fehlt; der Aufwand steht in keinem Verhältnis zum Restumfang.
 
 ## 5 M5 – Dokumentation, Demo, Portfolio
 

@@ -1,6 +1,6 @@
 # FactoryTwin – Projektplan und Projektstand
 
-Stand: 2026-12-04 · Branch `claude/m4-missionen` (auf Basis von M3) · PRs: [M1 #2](https://github.com/ahmedinsamir43-lab/factorytwin/pull/2), [M2 #3](https://github.com/ahmedinsamir43-lab/factorytwin/pull/3), [M3 #4](https://github.com/ahmedinsamir43-lab/factorytwin/pull/4)
+Stand: 2026-12-04 · Branch `claude/m5-portfolio` (auf Basis von M4) · PRs: [M1 #2](https://github.com/ahmedinsamir43-lab/factorytwin/pull/2), [M2 #3](https://github.com/ahmedinsamir43-lab/factorytwin/pull/3), [M3 #4](https://github.com/ahmedinsamir43-lab/factorytwin/pull/4), M4 #5, M5 offen
 
 Dieses Dokument führt alle noch offenen Aufgaben bis zum Projektende. Es wird bei jedem abgeschlossenen
 Arbeitsschritt aktualisiert. Erledigte Punkte bleiben abgehakt stehen, damit der Verlauf nachvollziehbar
@@ -15,12 +15,12 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR #3 offen   | 100 %       |
 | M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | PR #4 offen   | 100 %       |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | PR #5 offen   | 100 %       |
-| M5          | README, Validierungsbericht, finales Demo, Deployment                            | Abschluss     | 90 %        |
-| **Gesamt**  |                                                                                  |               | **≈ 98 %**  |
+| M5          | README, Validierungsbericht, finales Demo, Deployment                            | PR offen      | 100 %       |
+| **Gesamt**  |                                                                                  |               | **≈ 100 %** |
 
-**Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M5-Abschluss (Validierungsbericht, englisches README, docs-writer, PR) ≈ 0,5 h. Danach verbleiben nur Entscheidungen des Autors (Abschnitt 6).
+**Restaufwand:** Es verbleiben nur Entscheidungen des Autors (Abschnitt 6).
 
-**Nächster Schritt:** Prüflauf 21 (US-502) auswerten, `docs-writer`, Pull Request M5 von `claude/m5-portfolio`. Review und Merge der PRs #2 bis #5 durch den Autor stehen aus.
+**Nächster Schritt:** Review und Merge der PRs #2 bis #5 und des PRs M5 (Branch `claude/m5-portfolio`) durch den Autor; Freigabe des Autorenabschnitts im README.
 
 ## 2 M2 – Abschluss (100 %, Pull Request offen)
 
@@ -113,7 +113,7 @@ das über den Wareneingang hinaus bisher fehlt; der Aufwand steht in keinem Verh
 | Story  | Inhalt                                                 | Prio               | h   | Stand                             |
 | ------ | ------------------------------------------------------ | ------------------ | --- | --------------------------------- |
 | US-501 | Zweisprachiges README                                  | Must               | 3   | erledigt (Autorenabschnitt offen) |
-| US-502 | Validierungsbericht mit Datum und Commit-Hash          | Must               | 1   | in Prüfung                        |
+| US-502 | Validierungsbericht mit Datum und Commit-Hash          | Must               | 1   | erledigt (Prüflauf 21 bestanden)  |
 | US-503 | Finales Demo-Szenario mit GIF (5-Minuten-Drehbuch)     | Must               | 3   | erledigt                          |
 | US-504 | Englische Oberfläche mit konsistenter Fachterminologie | Should (Rang 10)   | 2   | erledigt                          |
 | US-505 | Playwright-Smoke-Test                                  | Should ✂ (Rang 12) | 1   | erledigt                          |
@@ -157,3 +157,4 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | 2026-12-04 | US-309 Isometrie abgeschlossen (ADR-0016, A-68); US-307 Welch-Verfahren mit Beständen der Kanban-Kreise (A-69, Prüflauf 20/20a) |
 | 2026-12-04 | US-308 Sankey-Diagramm umgesetzt (A-70); Einschwingphase Demo (3,5 h) liegt vor dem Einschwingen des Supermarktbestands (≈ 4 h) |
 | 2026-12-04 | M3 abgeschlossen: `docs-writer` (README, CHANGELOG, Modellannahmen, Validierung, ADR-Status), PR für M3 erstellt                |
+| 2026-12-04 | M4 abgeschlossen, PR #5 erstellt; M5 umgesetzt (US-501 bis US-505), Prüflauf 21 bestanden, PR M5 offen, Gesamtstand ≈ 100 %     |

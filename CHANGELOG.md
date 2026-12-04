@@ -2,6 +2,37 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – M5
+
+### Neu
+
+- US-501: zweisprachiges README (DE/EN) mit Einordnung als digitales Modell; Platzhalter für den Autorenabschnitt bis zur Freigabe durch den Autor.
+- US-502: Validierungsbericht mit Prüflauf 21 (bestanden, Code `a93bc82`, Datum und Commit-Hash); neuer Test
+  `tests/validation/mission-disruptions-crn.test.ts` für die Störereignisse der Mission und die CRN-Paarung (V-9 offen, Hinweis H-37).
+- US-503: Demo-GIF `docs/img/demo.gif` (29 s) entlang des Fünf-Minuten-Drehbuchs, reproduzierbar über `e2e/demo-recording.spec.ts`.
+- US-504: englische Oberfläche vollständig mit einheitlicher Fachterminologie.
+- US-505: Playwright-Smoke-Test (`e2e/smoke.spec.ts`, `playwright.config.ts`, `npm run test:e2e`) als CI-Schritt: Demo laden, Lauf bis Laufende, Ausbringung > 0.
+
+### Geändert
+
+- Demo-Szenario unverändert, keine Neukalibrierung der Einschwingphase, weil die Missionen an seine Kennzahlen kalibriert sind (A-75).
+
+## [Unreleased] – M4
+
+### Neu
+
+- US-402: Missionen auf dem Demo-Szenario (Fehlteile, Logistikkosten, Bestand am Verbauort, Routenzugausfall) mit Zielen,
+  Restriktionen, Investitionsbudget und Score; Zielnachweis über das gepaarte Konfidenzintervall mit CRN (A-71 bis A-75, A-78, ADR-0017).
+- US-403: Mission „Robust bei Routenzugausfall“ mit terminiertem Störereignis (RZ-1, Mo 17:30, 60 min); die Störereignisse der Mission ersetzen die geplanten Störereignisse des Szenarios (A-78).
+- US-404: Import von Teilestamm und Stückliste aus CSV oder JSON mit Spaltenzuordnung, Fehlerbericht je Zeile und
+  rückgängig machbarer Übernahme; in Missionen gesperrt (A-76, ADR-0018).
+- US-406: geführte Einführung in fünf Schritten, nicht modal und überspringbar (A-77).
+
+### Geändert
+
+- Der Simulationskern unter `src/sim/` bleibt in M4 unverändert.
+- US-405 (vereinfachter Lieferabruf, Could) zurückgestellt; Begründung in `docs/projektplan.md`.
+
 ## [Unreleased] – M3
 
 ### Neu

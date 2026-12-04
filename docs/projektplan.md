@@ -20,7 +20,7 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 
 **Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
 
-**Nächster Schritt:** Nachlauf zu Prüflauf 14 (V-26) abschließen, danach US-302 (Replikationen mit Worker-Pool). Review und Merge der PRs #2 und #3 durch den Autor stehen aus.
+**Nächster Schritt:** US-302 (Replikationen mit Worker-Pool, KI je Kennzahl). Review und Merge der PRs #2 und #3 durch den Autor stehen aus.
 
 ## 2 M2 – Abschluss (100 %, Pull Request offen)
 
@@ -74,18 +74,18 @@ Vormontage (A-25).
 
 Neuer Branch auf Basis des M2-Stands. Reihenfolge nach Backlog; US-310 (Farbschema) zuerst, damit alle Diagramme beide Schemata unterstützen.
 
-| Story  | Inhalt                                                                                      | Prio                     | h   | Stand                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------- | ------------------------ | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| US-310 | Farbschema hell/dunkel: Umschalter System/Hell/Dunkel, Zeichenfläche und Diagramme          | Must (Wunsch 2026-12-04) | 2   | erledigt (`52c3228`), UI-Review: H-310-1 behoben                                                                                                                         |
-| US-301 | Kennzahlen-Dashboard (ECharts): Verläufe, Zustandsanteile, Pareto, Reichweite je Sachnummer | Must                     | 4   | umgesetzt; Prüflauf 13 bestanden (V-25 behoben), Prüflauf 14 bestanden (V-26 behoben, Nachlauf läuft); UI-Review K/H behoben; Logistik: realitätsnah mit Einschränkungen |
-| US-302 | Replikationen mit Einschwingphase, Worker-Pool, KI je Kennzahl                              | Must                     | 3   | offen                                                                                                                                                                    |
-| US-303 | Szenariovergleich zweier Varianten mit CRN, Differenz-KI                                    | Must                     | 4   | offen                                                                                                                                                                    |
-| US-304 | Heatmap Verkehrsdichte, Spaghetti-Diagramm, Wartezeiten                                     | Must                     | 3   | offen                                                                                                                                                                    |
-| US-305 | Von-Nach-Matrix in LT und LT·m                                                              | Must                     | 2   | offen                                                                                                                                                                    |
-| US-306 | CSV-Export der Kennzahlen                                                                   | Must                     | 1   | offen                                                                                                                                                                    |
-| US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)                                      | Must                     | 5   | offen                                                                                                                                                                    |
-| US-307 | Einschwingphase grafisch bestimmen (Welch)                                                  | Should (Rang 5)          | 1   | offen                                                                                                                                                                    |
-| US-308 | Sankey-Diagramm der Mengenströme                                                            | Should (Rang 6)          | 1   | offen                                                                                                                                                                    |
+| Story  | Inhalt                                                                                      | Prio                     | h   | Stand                                                                                                                                      |
+| ------ | ------------------------------------------------------------------------------------------- | ------------------------ | --- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| US-310 | Farbschema hell/dunkel: Umschalter System/Hell/Dunkel, Zeichenfläche und Diagramme          | Must (Wunsch 2026-12-04) | 2   | erledigt (`52c3228`), UI-Review: H-310-1 behoben                                                                                           |
+| US-301 | Kennzahlen-Dashboard (ECharts): Verläufe, Zustandsanteile, Pareto, Reichweite je Sachnummer | Must                     | 4   | erledigt (`ed1b95c`); Prüflauf 13 und 14 bestanden (V-25, V-26 behoben); UI-Review K/H behoben; Logistik: realitätsnah mit Einschränkungen |
+| US-302 | Replikationen mit Einschwingphase, Worker-Pool, KI je Kennzahl                              | Must                     | 3   | offen                                                                                                                                      |
+| US-303 | Szenariovergleich zweier Varianten mit CRN, Differenz-KI                                    | Must                     | 4   | offen                                                                                                                                      |
+| US-304 | Heatmap Verkehrsdichte, Spaghetti-Diagramm, Wartezeiten                                     | Must                     | 3   | offen                                                                                                                                      |
+| US-305 | Von-Nach-Matrix in LT und LT·m                                                              | Must                     | 2   | offen                                                                                                                                      |
+| US-306 | CSV-Export der Kennzahlen                                                                   | Must                     | 1   | offen                                                                                                                                      |
+| US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)                                      | Must                     | 5   | offen                                                                                                                                      |
+| US-307 | Einschwingphase grafisch bestimmen (Welch)                                                  | Should (Rang 5)          | 1   | offen                                                                                                                                      |
+| US-308 | Sankey-Diagramm der Mengenströme                                                            | Should (Rang 6)          | 1   | offen                                                                                                                                      |
 
 Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer` bei Änderungen unter
 `src/ui/`; am Ende `docs-writer` und Pull Request. Aus M2 übernommen: offene UI-Punkte mittlerer Stufe
@@ -129,16 +129,16 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 
 ## 7 Änderungsprotokoll
 
-| Datum      | Änderung                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen                                                 |
-| 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert                          |
-| 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen                                    |
-| 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet                                 |
-| 2026-12-04 | Prüflauf 12 bestanden; Pull Request M2 erstellt                                                                     |
-| 2026-12-04 | Wunsch Dark Mode als US-310 an den Anfang von M3 aufgenommen                                                        |
-| 2026-12-04 | PR #3 (M2) erstellt; M3 auf Branch `claude/m3-dashboard` begonnen                                                   |
-| 2026-12-04 | US-310 Farbschema abgeschlossen (UI-Review: H-310-1 und M-310-1 bis M-310-6 behoben)                                |
-| 2026-12-04 | US-301 Dashboard umgesetzt (Zeitreihen A-59, Pareto A-60); Prüflauf 13 und UI-Review laufen                         |
-| 2026-12-04 | US-301: Reichweitenkarte je Sachnummer nach Logistik-Review (A-61), V-25 und V-26 behoben, UI-Nachprüfung umgesetzt |
-| 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün                                    |
+| Datum      | Änderung                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen                                           |
+| 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert                    |
+| 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen                              |
+| 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet                           |
+| 2026-12-04 | Prüflauf 12 bestanden; Pull Request M2 erstellt                                                               |
+| 2026-12-04 | Wunsch Dark Mode als US-310 an den Anfang von M3 aufgenommen                                                  |
+| 2026-12-04 | PR #3 (M2) erstellt; M3 auf Branch `claude/m3-dashboard` begonnen                                             |
+| 2026-12-04 | US-310 Farbschema abgeschlossen (UI-Review: H-310-1 und M-310-1 bis M-310-6 behoben)                          |
+| 2026-12-04 | US-301 Dashboard umgesetzt (Zeitreihen A-59, Pareto A-60); Prüflauf 13 und UI-Review laufen                   |
+| 2026-12-04 | US-301 abgeschlossen: Reichweitenkarte je Sachnummer (A-61), V-25 und V-26 behoben, Prüfläufe 13/14 bestanden |
+| 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün                              |

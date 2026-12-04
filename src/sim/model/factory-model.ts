@@ -1973,7 +1973,11 @@ export class FactoryModel {
 
   /** Momentanwerte der Zeitreihen (US-301), siehe `TimeSeriesResult.values`. */
   private *seriesValues(): Generator<readonly [string, number]> {
-    for (const l of this.lines) yield [`wip:${l.spec.id}`, l.wip.current];
+    for (const l of this.lines) {
+      yield [`wip:${l.spec.id}`, l.wip.current];
+      // kumulierte Ausbringung ab Kalenderbeginn, nicht zurückgesetzt (Welch-Verfahren, US-307)
+      yield [`done:${l.spec.id}`, l.finishedTotal];
+    }
     const byObject = new Map<string, number>();
     for (const [key, s] of this.slots) {
       if (s.unlimited) continue;

@@ -475,3 +475,92 @@ export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChart
     ],
   };
 }
+
+export interface WelchInput {
+  readonly t: readonly number[];
+  readonly mean: readonly number[];
+  readonly smooth: readonly number[];
+  readonly meanLabel: string;
+  readonly smoothLabel: string;
+  readonly unit: string;
+  readonly timeAxis: string;
+  readonly warmUpS: number;
+  readonly warmUpLabel: string;
+  readonly formatTime: (s: number) => string;
+  readonly formatValue: (v: number) => string;
+}
+
+/**
+ * Welch-Diagramm (US-307): Mittel über die Replikationen je Intervall als zurücktretende Linie,
+ * gleitender Mittelwert hervorgehoben; die im Versuch verwendete Einschwingphase als Fläche.
+ */
+export function welchOption(th: ChartTheme, inp: WelchInput): EChartsCoreOption {
+  const t0 = 0;
+  const end = inp.t[inp.t.length - 1] ?? 0;
+  return {
+    animation: false,
+    aria: { enabled: false },
+    color: [th.muted, th.series[0] ?? th.text],
+    textStyle: { color: th.text },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 48,
+      bottom: 8,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+    },
+    legend: { type: 'plain', top: 0, textStyle: { color: th.text } },
+    tooltip: {
+      trigger: 'axis',
+      ...tooltipCommon(th),
+      axisPointer: { type: 'line', lineStyle: { color: th.muted } },
+      valueFormatter: (v: unknown) =>
+        typeof v === 'number' ? `${inp.formatValue(v)} ${inp.unit}` : '–',
+    },
+    xAxis: {
+      type: 'value',
+      min: t0,
+      max: end,
+      interval: timeAxisInterval(end - t0),
+      name: inp.timeAxis,
+      nameLocation: 'middle',
+      nameGap: 28,
+      ...axisCommon(th),
+      splitLine: { show: false },
+      axisLabel: {
+        color: th.muted,
+        formatter: (v: number) => inp.formatTime(v),
+        hideOverlap: true,
+      },
+      axisPointer: { label: { formatter: (p: { value: number }) => inp.formatTime(p.value) } },
+    },
+    yAxis: { type: 'value', name: inp.unit, min: 0, ...axisCommon(th) },
+    series: [
+      {
+        type: 'line',
+        name: inp.meanLabel,
+        showSymbol: false,
+        lineStyle: { width: 1, opacity: 0.6 },
+        data: inp.t.map((x, i) => [x, inp.mean[i] ?? null]),
+      },
+      {
+        type: 'line',
+        name: inp.smoothLabel,
+        showSymbol: false,
+        lineStyle: { width: 2 },
+        data: inp.smooth.map((v, i) => [inp.t[i] ?? 0, v]),
+        ...(inp.warmUpS > 0
+          ? {
+              markArea: {
+                silent: true,
+                itemStyle: { color: th.muted, opacity: 0.12 },
+                label: { color: th.muted, position: 'insideTopLeft', fontSize: 11 },
+                data: [[{ xAxis: t0, name: inp.warmUpLabel }, { xAxis: inp.warmUpS }]],
+              },
+            }
+          : {}),
+      },
+    ],
+  };
+}

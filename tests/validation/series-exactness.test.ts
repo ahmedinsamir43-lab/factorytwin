@@ -21,7 +21,7 @@ import { loadDemoV1 } from './support/logistics-reference';
  * Prüflauf 13 (US-301, A-59, A-60): Zeitreihen und Stillstand je Station, unabhängig von
  * `tests/validation/series.test.ts`.
  *
- * (b) Jeder Rasterwert aller Reihen (`wip:`, `slots:`, `storage:`, `empties:`) ist exakt der Zustand
+ * (b) Jeder Rasterwert aller Reihen (`wip:`, `done:`, `slots:`, `storage:`, `empties:`) ist exakt der Zustand
  *     nach dem letzten verarbeiteten Ereignis mit t ≤ g. Referenz ist eine eigene Zählung nach
  *     jedem Einzelereignis: Linie aus Warteschlange, Puffern und belegten Stationen (nicht aus dem
  *     WIP-Zähler), Lager aus den Plätzen nach ⌈LT / LT je LE⌉ (nicht aus dem Füllstandszähler).
@@ -45,6 +45,7 @@ interface LineView {
   readonly stations: readonly UnitHolder[];
   readonly buffers: readonly (readonly unknown[])[];
   readonly queue: readonly unknown[];
+  readonly finishedTotal: number;
 }
 interface SlotView {
   readonly qtyPerContainer: number;
@@ -89,6 +90,8 @@ function observe(m: FactoryModel, racks: ReadonlySet<string>): Map<string, numbe
       l.buffers.reduce((a, b) => a + b.length, 0) +
       l.stations.filter((st) => st.unit !== undefined).length;
     out.set(`wip:${l.spec.id}`, units);
+    // kumulierte Ausbringung ab Kalenderbeginn (US-307)
+    out.set(`done:${l.spec.id}`, l.finishedTotal);
   }
   for (const [key, s] of v.slots) {
     if (s.unlimited) continue;

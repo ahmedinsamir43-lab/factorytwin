@@ -344,6 +344,28 @@ export const en: Record<MessageKey, string> = {
   'csv.label.stopMissingPartMin': 'Line stoppage due to missing parts',
   'csv.label.stopFailureMin': 'Line stoppage due to breakdown',
   'csv.label.stopOverrunMin': 'Line stoppage due to takt overrun',
+  'welch.title': 'Check warm-up period (Welch procedure)',
+  'welch.intro':
+    'Mean of the replications per interval from the start of the calendar and moving average. The warm-up period should end where the smoothed curve levels off. Regular drops at the same time of day are breaks or shift changes of the calendar, not warm-up behaviour.',
+  'welch.measure': 'Measure',
+  'welch.measure.throughput': 'Output per interval',
+  'welch.measure.wip': 'Work in process (WIP)',
+  'welch.unit.throughput': 'pcs/h',
+  'welch.unit.wip': 'pcs',
+  'welch.window': 'Window w',
+  'welch.window.option': 'w = {w} (≈ {min} min)',
+  'welch.mean': 'Mean of replications',
+  'welch.smooth': 'moving average (w = {w})',
+  'welch.aria':
+    'Welch plot: {measure} over simulation time, mean of {n} replications and moving average; the experiment warm-up period is shaded.',
+  'welch.fewReps':
+    'Only {n} replications: the Welch procedure requires at least {min}, otherwise variability masks the warm-up behaviour.',
+  'welch.settle':
+    'Reading aid: about {h} h after the start the smoothed curve first reaches the range of its second half ({lo} to {hi} {unit}); experiment setting: {warm} h. A safety margin is common.',
+  'welch.settle.none':
+    'Reading aid: too few intervals for an estimate; check run length or window.',
+  'welch.note':
+    '{n} replications, {m} intervals of {min} min, main line. Procedure after Welch (1983), Law (2015), sec. 9.5.1. The reading aid does not replace visual inspection; set the warm-up period above under “Warm-up period”.',
   'csv.afterRun': 'CSV export available once the run has finished.',
   'csv.stale':
     '⚠ The scenario or experiment settings have changed since the experiment. The export refers to the state at the start of the experiment.',

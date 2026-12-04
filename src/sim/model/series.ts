@@ -13,7 +13,8 @@ export interface TimeSeriesResult {
   /**
    * Werte je Reihe, Schlüssel `art:Objekt`: `wip:` Einheiten in der Linie, `slots:` volle
    * Ladungsträger an einem Bereitstell- oder Supermarktobjekt, `storage:` belegte Ladeeinheiten im
-   * Lager, `empties:` Leergut-Ladungsträger am Leergutplatz.
+   * Lager, `empties:` Leergut-Ladungsträger am Leergutplatz, `done:` kumulierte Ausbringung einer
+   * Linie ab Kalenderbeginn (einschließlich Einschwingphase, US-307).
    */
   readonly values: Readonly<Record<string, readonly number[]>>;
 }

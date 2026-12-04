@@ -345,6 +345,28 @@ export const de = {
   'csv.label.stopMissingPartMin': 'Bandstillstand durch Fehlteile',
   'csv.label.stopFailureMin': 'Bandstillstand durch Störung',
   'csv.label.stopOverrunMin': 'Bandstillstand durch Taktüberschreitung',
+  'welch.title': 'Einschwingphase prüfen (Welch-Verfahren)',
+  'welch.intro':
+    'Mittel der Replikationen je Intervall ab Kalenderbeginn und gleitender Mittelwert. Die Einschwingphase sollte dort enden, wo der geglättete Verlauf flach wird. Regelmäßige Einbrüche zur selben Uhrzeit sind Pausen oder Schichtwechsel des Kalenders, kein Einschwingen.',
+  'welch.measure': 'Merkmal',
+  'welch.measure.throughput': 'Ausbringung je Intervall',
+  'welch.measure.wip': 'Umlaufbestand (WIP)',
+  'welch.unit.throughput': 'Stk/h',
+  'welch.unit.wip': 'Stk',
+  'welch.window': 'Fenster w',
+  'welch.window.option': 'w = {w} (≈ {min} min)',
+  'welch.mean': 'Mittel der Replikationen',
+  'welch.smooth': 'gleitender Mittelwert (w = {w})',
+  'welch.aria':
+    'Welch-Diagramm: {measure} über die Simulationszeit, Mittel aus {n} Replikationen und gleitender Mittelwert; die Einschwingphase des Versuchs ist hinterlegt.',
+  'welch.fewReps':
+    'Nur {n} Replikationen: Das Welch-Verfahren setzt mindestens {min} voraus, sonst überdeckt die Streuung den Einschwingvorgang.',
+  'welch.settle':
+    'Lesehilfe: Der geglättete Verlauf erreicht etwa {h} h nach Beginn erstmals den Schwankungsbereich der zweiten Hälfte ({lo} bis {hi} {unit}); im Versuch eingestellt: {warm} h. Eine Sicherheitsreserve ist üblich.',
+  'welch.settle.none':
+    'Lesehilfe: zu wenige Intervalle für eine Angabe; Lauflänge oder Fenster prüfen.',
+  'welch.note':
+    '{n} Replikationen, {m} Intervalle à {min} min, Hauptlinie. Verfahren nach Welch (1983), Law (2015), Abschn. 9.5.1. Die Lesehilfe ersetzt nicht die Sichtprüfung; die Einschwingphase wird oben unter „Einschwingphase“ eingestellt.',
   'csv.afterRun': 'CSV-Export nach Laufende verfügbar.',
   'csv.stale':
     '⚠ Szenario oder Versuchseinstellungen wurden seit dem Versuch geändert. Der Export bezieht sich auf den Stand beim Versuchsstart.',

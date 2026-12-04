@@ -22,6 +22,7 @@ import {
   spread,
 } from './experiment-input';
 import { CsvExport } from './CsvExport';
+import { WelchCard } from './WelchCard';
 import { experimentRunsCsv, experimentSummaryCsv, kpiCsvFileName } from './kpi-csv';
 import { KPI_DEFS, type KpiDef } from './kpi-defs';
 import { useNumberFormat, useT } from './useT';
@@ -426,6 +427,7 @@ export default function ExperimentPanel() {
               },
             ]}
           />
+          <WelchCard runs={exp.runs} warmUpS={cfg.warmUpS} />
         </div>
       )}
     </article>

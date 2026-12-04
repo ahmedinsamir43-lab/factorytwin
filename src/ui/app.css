@@ -1359,3 +1359,16 @@ button.primary[aria-disabled='true'] {
   opacity: 0.6;
   cursor: progress;
 }
+
+/* Welch-Diagramm im Replikationsversuch (US-307) */
+.welch {
+  margin-top: 0.75rem;
+}
+
+.welch-controls {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 14rem);
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}

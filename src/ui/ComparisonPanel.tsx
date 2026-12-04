@@ -99,9 +99,20 @@ export default function ComparisonPanel() {
     cmp.runsA.length > 0 &&
     cmp.runsA.every((r, i) => r.eventLogHash === cmp.runsB[i]?.eventLogHash);
   // Teilzeilen zählen nicht mit, sonst zählt eine Wirkung mehrfach (Logistik-Review US-303)
-  const mainOf = (v: Verdict) => rows.filter((d, i) => verdicts[i] === v && !d.sub);
+  // Geringe Unterschiede stehen in einer eigenen, gedämpften Zeile, nicht als „B ungünstiger“ (UI-Review H-neu)
+  const minorRow = (d: KpiDef) => {
+    const k = cmp.result[d.key];
+    return k !== undefined && isMinor(k, d);
+  };
+  const mainOf = (v: Verdict | 'minor') =>
+    rows.filter((d, i) => {
+      if (d.sub) return false;
+      const x = verdicts[i] ?? 'none';
+      if (v === 'minor') return x !== 'none' && minorRow(d);
+      return x === v && (v === 'none' || !minorRow(d));
+    });
   const kpiName = (d: KpiDef) => t(`kpi.${d.key}` as MessageKey);
-  const listOf = (v: Verdict) => {
+  const listOf = (v: Verdict | 'minor') => {
     const ds = mainOf(v);
     if (ds.length === 0) return '–';
     return ds
@@ -129,7 +140,12 @@ export default function ComparisonPanel() {
     `${Math.abs(v) < 0.5 * 10 ** -digits ? '' : v > 0 ? '+' : '−'}${num(Math.abs(v), digits)}`;
   const plain = (v: number, digits: number) =>
     `${v < 0 && Math.abs(v) >= 0.5 * 10 ** -digits ? '−' : ''}${num(Math.abs(v), digits)}`;
-  const signedPct = (v: number) => `${signed(v * 100, 1)} %`;
+  // so viele Stellen, dass ein von 0 verschiedener Wert nicht als „0,0 %“ erscheint
+  const signedPct = (v: number) => {
+    const a = Math.abs(v * 100);
+    const d = a > 0 && a < 0.05 ? Math.min(3, 1 - Math.floor(Math.log10(a))) : 1;
+    return `${signed(v * 100, d)} %`;
+  };
   const warnP = (def: KpiDef) => num((def.warnHigh ?? 0) * 100, 0);
   const unitOf = (def: KpiDef) =>
     def.unit === '' ? t('exp.count') : def.unit === '%' ? '%' : t(def.unit);
@@ -140,7 +156,9 @@ export default function ComparisonPanel() {
       second: '2-digit',
     });
   // A liegt nur im Arbeitsspeicher: vor dem Verwerfen von Ergebnissen nachfragen (UI-Review M4)
-  const confirmDiscard = () => cmp.status !== 'done' || window.confirm(t('cmp.confirmDiscard'));
+  // auch ohne Ergebnis nachfragen, wenn A und der aktuelle Stand verschieden sind (UI-Review)
+  const confirmDiscard = () =>
+    (cmp.status !== 'done' && changes.length === 0) || window.confirm(t('cmp.confirmDiscard'));
   const start = () => {
     if (!canStart) return;
     focusCancel.current = true;
@@ -187,7 +205,10 @@ export default function ComparisonPanel() {
             </ul>
           </>
         ) : (
-          <p className="muted small">{t('cmp.noChanges')}</p>
+          <p className="muted small">
+            {t('cmp.noChanges')}
+            {runStatus !== 'idle' && ` ${t('cmp.layoutLocked')}`}
+          </p>
         ))}
       <p className="muted small">
         {t('cmp.frame', {
@@ -256,12 +277,26 @@ export default function ComparisonPanel() {
       {baseline && !running && blocked && (
         <p className="warn-note small" role="status">
           <span aria-hidden="true">⚠ </span>
-          {t('cmp.blocked', { a: blockingA, b: blockingB })}{' '}
+          {t('cmp.blocked', {
+            parts: (
+              [
+                ['A', blockingA],
+                ['B', blockingB],
+              ] as const
+            )
+              .filter(([, n]) => n > 0)
+              .map(([v, n]) => t('cmp.blocked.part', { v, n }))
+              .join(', '),
+          })}{' '}
           <button
             type="button"
             className="link"
             onClick={() => {
               useUiStore.getState().setView('layout');
+              // Auswertung wird ausgeblendet: Fokus auf den Reiter legen (UI-Review M-neu-1)
+              requestAnimationFrame(() => {
+                document.getElementById('tab-layout')?.focus();
+              });
             }}
           >
             {t('cmp.toLayout')}
@@ -311,11 +346,11 @@ export default function ComparisonPanel() {
           )}
           {identical && <p className="small">{t('cmp.identical')}</p>}
           <ul className="small cmp-summary">
-            <li className="cmp-verdict better">
+            <li className={mainOf('better').length > 0 ? 'cmp-verdict better' : 'muted'}>
               <span aria-hidden="true">{VERDICT_ICON.better} </span>
               {t('cmp.summary.better', { list: listOf('better') })}
             </li>
-            <li className="cmp-verdict worse">
+            <li className={mainOf('worse').length > 0 ? 'cmp-verdict worse' : 'muted'}>
               <span aria-hidden="true">{VERDICT_ICON.worse} </span>
               {t('cmp.summary.worse', { list: listOf('worse') })}
             </li>
@@ -325,6 +360,15 @@ export default function ComparisonPanel() {
                 {t('cmp.summary.different', { list: listOf('different') })}
               </li>
             )}
+            {mainOf('minor').length > 0 && (
+              <li className="muted">
+                {t('cmp.summary.minor', {
+                  rel: num(MINOR_REL * 100, 0),
+                  pp: num(MINOR_PP * 100, 1),
+                  list: listOf('minor'),
+                })}
+              </li>
+            )}
             <li className="muted">{t('cmp.summary.none', { n: mainOf('none').length })}</li>
           </ul>
           <p className="muted small">{t('cmp.summary.note')}</p>
@@ -332,7 +376,7 @@ export default function ComparisonPanel() {
             {t('cmp.caption', { n: cfg.replications, level })}
           </p>
           <div className="exp-table-wrap" role="region" aria-labelledby="cmp-caption" tabIndex={0}>
-            <table className="dash-table exp-table" aria-labelledby="cmp-caption">
+            <table className="dash-table exp-table">
               <thead>
                 <tr>
                   <th scope="col">{t('cmp.col.kpi')}</th>
@@ -352,7 +396,16 @@ export default function ComparisonPanel() {
                   if (!k) return null;
                   const pct = def.format === 'pct';
                   const sc = pct ? 100 : 1;
-                  const digits = ciDigits(k.diff.halfWidth * sc, def.digits, k.meanA * sc);
+                  let digits = ciDigits(k.diff.halfWidth * sc, def.digits, k.meanA * sc);
+                  // signifikant: so viele Stellen, dass keine KI-Grenze als 0 erscheint (UI-Review M-neu-2)
+                  const nearest = Math.min(Math.abs(k.diff.low), Math.abs(k.diff.high)) * sc;
+                  while (
+                    k.diff.significant &&
+                    nearest > 0 &&
+                    nearest < 0.5 * 10 ** -digits &&
+                    digits < def.digits + 4
+                  )
+                    digits++;
                   const f = (v: number) => num(v * sc, digits);
                   const v = verdicts[i] ?? 'none';
                   const direction = t(

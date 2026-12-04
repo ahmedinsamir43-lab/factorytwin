@@ -388,8 +388,8 @@ export const en: Record<MessageKey, string> = {
     'Mean over {h} h evaluation period (calendar time including breaks) of one run; both directions combined. Waiting: waiting in front of occupied sections.',
   'cmp.title': 'Variant comparison',
   'cmp.actions': 'Variant comparison actions',
-  'cmp.blocked':
-    'Comparison locked: variant A violates {a}, variant B {b} layout rules. The rule check in the layout view lists them.',
+  'cmp.blocked': 'Comparison locked: {parts}. The rule check in the layout view lists them.',
+  'cmp.blocked.part': 'variant {v} with {n} rule violations',
   'cmp.toLayout': 'Go to layout view',
   'cmp.note':
     'Keep the current state as variant A, then change the layout or control (variant B) and compare both with the same random numbers.',
@@ -398,16 +398,19 @@ export const en: Record<MessageKey, string> = {
     'Both variants run with the frame of the replication experiment (seed, number of replications, warm-up period and evaluation period of B). Replication r of both variants uses the same random number streams (common random numbers), which reduces the variance of the difference. For each indicator the paired t confidence interval of the difference B − A is computed (Law 2015, sect. 10.2.1). Significant means: the interval excludes 0; the level applies to each indicator individually. The relative difference refers to the mean of A (approximation ignoring the variance of the reference). Variant A is kept in memory only.',
   'cmp.capture': 'Set current state as variant A (baseline)',
   'cmp.recapture': 'Replace variant A with current state',
-  'cmp.confirmDiscard': 'Variant A and the comparison results will be discarded. Continue?',
+  'cmp.confirmDiscard':
+    'The current variant A (and any comparison results) will be discarded. Continue?',
   'cmp.clear': 'Discard variant A',
-  'cmp.baseline': 'Variant A kept at {time}.',
-  'cmp.noBaseline': 'No variant A kept yet.',
+  'cmp.baseline': 'Variant A set at {time}.',
+  'cmp.noBaseline': 'No variant A set yet.',
   'cmp.changes': 'Variant B (current state) differs from A in:',
   'cmp.noChanges':
     'Variant B still equals variant A. Change the layout or control to create a variant B.',
+  'cmp.layoutLocked':
+    'The layout is locked while a single run is loaded; “Reset” in the simulation controls removes the lock.',
   'cmp.change.counts': '{added} added, {removed} removed, {changed} changed',
   'cmp.change.whole': 'changed',
-  'cmp.frame': 'Experiment frame: n = {n} replications per variant · warm-up period {warmUp} h',
+  'cmp.frame': 'Experiment settings: n = {n} replications per variant · warm-up period {warmUp} h',
   'cmp.start': 'Start comparison',
   'cmp.cancel': 'Cancel',
   'cmp.busy': 'Locked while a replication experiment is running or a single run is playing.',
@@ -425,6 +428,7 @@ export const en: Record<MessageKey, string> = {
   'cmp.summary.better': 'B favourable: {list}',
   'cmp.summary.worse': 'B unfavourable: {list}',
   'cmp.summary.different': 'Different (no target direction): {list}',
+  'cmp.summary.minor': 'Minor (significant, but below {rel} % or {pp} pp): {list}',
   'cmp.summary.none': '{n} further main KPIs without detectable difference.',
   'cmp.summary.note':
     'Without “of which” rows. One effect often shows in several KPIs at once. With about 20 KPIs at 95 % confidence each, roughly one chance finding is to be expected.',

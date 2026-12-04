@@ -1010,6 +1010,9 @@ button.primary[aria-disabled='true'] {
   position: sticky;
   left: 0;
   background: var(--surface);
+  /* schmale Ansicht: Zeilenkopf umbrechen, damit die Bewertung sichtbar bleibt */
+  white-space: normal;
+  max-width: 12rem;
 }
 
 .exp-table-wrap:focus-visible {

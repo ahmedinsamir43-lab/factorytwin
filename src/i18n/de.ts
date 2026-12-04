@@ -389,8 +389,8 @@ export const de = {
     'Mittel über {h} h Auswertungszeitraum (Kalenderzeit einschließlich Pausen) eines Laufs; beide Fahrtrichtungen zusammengefasst. Wartezeit: Warten vor belegten Abschnitten.',
   'cmp.title': 'Variantenvergleich',
   'cmp.actions': 'Aktionen Variantenvergleich',
-  'cmp.blocked':
-    'Vergleich gesperrt: Variante A verletzt {a}, Variante B {b} Layoutregeln. Die Regelprüfung in der Layoutansicht nennt die Verstöße.',
+  'cmp.blocked': 'Vergleich gesperrt: {parts}. Die Regelprüfung in der Layoutansicht nennt sie.',
+  'cmp.blocked.part': 'Variante {v} mit {n} Regelverstößen',
   'cmp.toLayout': 'Zur Layoutansicht',
   'cmp.note':
     'Aktuellen Stand als Variante A festhalten, dann Layout oder Steuerung ändern (Variante B) und beide mit denselben Zufallszahlen vergleichen.',
@@ -399,13 +399,16 @@ export const de = {
     'Beide Varianten laufen mit dem Versuchsrahmen des Replikationsversuchs (Startwert, Zahl der Replikationen, Einschwingphase, Auswertungszeitraum von B). Replikation r beider Varianten nutzt dieselben Zufallszahlenströme (gemeinsame Zufallszahlen); das senkt die Streuung der Differenz. Je Kennzahl wird das gepaarte t-Konfidenzintervall der Differenz B − A gebildet (Law 2015, Abschn. 10.2.1). Signifikant heißt: Das Intervall schließt 0 aus; das Niveau gilt je Kennzahl einzeln. Die relative Differenz bezieht sich auf den Mittelwert von A (Näherung ohne Streuung des Bezugswerts). Variante A wird nur im Arbeitsspeicher gehalten.',
   'cmp.capture': 'Aktuellen Stand als Variante A festhalten',
   'cmp.recapture': 'Aktuellen Stand als neue Variante A übernehmen',
-  'cmp.confirmDiscard': 'Variante A und die Vergleichsergebnisse werden verworfen. Fortfahren?',
+  'cmp.confirmDiscard':
+    'Die bisherige Variante A (und vorhandene Vergleichsergebnisse) werden verworfen. Fortfahren?',
   'cmp.clear': 'Variante A verwerfen',
   'cmp.baseline': 'Variante A festgehalten um {time}.',
   'cmp.noBaseline': 'Noch keine Variante A festgehalten.',
   'cmp.changes': 'Variante B (aktueller Stand) unterscheidet sich von A in:',
   'cmp.noChanges':
     'Variante B entspricht noch Variante A. Ändern Sie Layout oder Steuerung, um eine Variante B zu erzeugen.',
+  'cmp.layoutLocked':
+    'Das Layout ist gesperrt, solange ein Einzellauf geladen ist; „Zurücksetzen“ in der Simulationssteuerung hebt die Sperre auf.',
   'cmp.change.counts': '{added} hinzugefügt, {removed} entfernt, {changed} geändert',
   'cmp.change.whole': 'geändert',
   'cmp.frame': 'Versuchsrahmen: n = {n} Replikationen je Variante · Einschwingphase {warmUp} h',
@@ -427,6 +430,7 @@ export const de = {
   'cmp.summary.better': 'B günstiger: {list}',
   'cmp.summary.worse': 'B ungünstiger: {list}',
   'cmp.summary.different': 'Verschieden (ohne Zielrichtung): {list}',
+  'cmp.summary.minor': 'Gering (signifikant, aber unter {rel} % bzw. {pp} Pp.): {list}',
   'cmp.summary.none': '{n} weitere Hauptkennzahlen ohne nachweisbaren Unterschied.',
   'cmp.summary.note':
     'Ohne „davon“-Zeilen. Eine Wirkung zeigt sich oft in mehreren Kennzahlen zugleich. Bei rund 20 Kennzahlen mit je 95 % Vertrauen ist etwa ein Zufallsbefund zu erwarten.',

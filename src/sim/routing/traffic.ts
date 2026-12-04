@@ -297,6 +297,8 @@ export class TrafficControl {
       'traffic.deadlocks': this.deadlockLog.length,
       'traffic.deadlocksResolved': this.deadlockLog.filter((d) => d.resolvedBy !== undefined)
         .length,
+      // ungelöste Verklemmungen (Befund H-neu-1): nur sie machen Ergebnisse unbelastbar
+      'traffic.deadlocksOpen': this.deadlockLog.filter((d) => d.resolvedBy === undefined).length,
       'traffic.waitingAtEnd': this.waitingNow,
     };
   }

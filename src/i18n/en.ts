@@ -73,7 +73,10 @@ export const en: Record<MessageKey, string> = {
     'Stoppage caused by a station breakdown (MTBF/MTTR, based on operating time).',
   'kpi.forklift.utilization': 'Forklift utilisation',
   'kpi.forklift.utilization.def':
-    'Mean share of time a forklift is working on an order (driving, load handling, waiting, breakdown).',
+    'Mean share of time a forklift is working on an order (driving, load handling, waiting, breakdown); manned forklifts only, excluding AGVs.',
+  'kpi.agv.utilization': 'AGV utilisation',
+  'kpi.agv.utilization.def':
+    'Mean share of time an automated guided vehicle (AGV) is working on an order (driving, load handling, waiting, breakdown).',
   'kpi.forklift.lineLeadTimeMeanMin': 'Line replenishment time',
   'kpi.forklift.lineLeadTimeMeanMin.def':
     'Mean time from triggering a large load carrier (GLT) replenishment for the line until it is staged.',
@@ -89,6 +92,12 @@ export const en: Record<MessageKey, string> = {
   'kpi.traffic.deadlocks': 'Deadlocks',
   'kpi.traffic.deadlocks.def':
     'Number of detected deadlocks: vehicles waiting for each other in a cycle (wait-for graph).',
+  'kpi.traffic.deadlocksOpen': 'Unresolved deadlocks',
+  'kpi.traffic.deadlocksOpen.def':
+    'Deadlocks in the way network (cyclic waiting in the wait-for graph) for which no rerouting via an alternative path was possible. Results are not reliable from the first occurrence on.',
+  'kpi.traffic.deadlocksResolved': 'Resolved deadlocks',
+  'kpi.traffic.deadlocksResolved.def':
+    'Deadlocks in the way network resolved by rerouting one of the vehicles involved via an alternative path (A*).',
   'kpi.tugger.tourTimeMeanMin': 'Tugger train tour time',
   'kpi.tugger.tourTimeMeanMin.def':
     'Mean duration of a tour from loading at the supermarket to unloading empties.',
@@ -119,6 +128,9 @@ export const en: Record<MessageKey, string> = {
   'run.warmUpProgress': 'Warm-up {p} % – KPIs follow afterwards',
   'run.day': 'Day',
   'run.disruptions': 'Planned disruptions',
+  'run.disruptionsCount': 'Planned disruptions ({n})',
+  'run.disruptionPast': 'occurred',
+  'run.warmUpUntil': 'Warm-up period until {t} (not evaluated)',
   'run.disruption.supplierDelay': 'Supplier delay {id}: +{min} min',
   'run.disruption.vehicleDown': 'Vehicle outage {id}: {min} min',
   'run.disruption.stationDown': 'Station outage {id}: {min} min',
@@ -126,7 +138,9 @@ export const en: Record<MessageKey, string> = {
   'run.pauseBanner.break': 'Break until {until} – line and logistics stop as planned',
   'run.pauseBanner.offShift': 'Off shift until {until}',
   'run.deadlockBanner':
-    'Deadlock in the aisle network ({agents}) since {t} simulation time – results not reliable from then on',
+    'Unresolved deadlock in the way network ({agents}) since {t} – results not reliable from then on',
+  'run.deadlockResolvedInfo':
+    '{n} deadlock(s) resolved by rerouting, last at {t} ({agents} rerouted)',
   'run.stopBanner.missing': 'Line stopped – missing part at {station}: {parts}',
   'run.stopBanner.overrun': 'Line stopped – takt overrun at {station}',
   'run.stopBanner.failure': 'Line stopped – breakdown at {station}',

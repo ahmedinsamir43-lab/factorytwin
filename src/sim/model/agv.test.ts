@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checkLayout } from '../../domain/layout-rules/collisions';
 import { scenarioSchema, type Scenario } from '../../domain/schema/scenario';
 import { RngStreams } from '../core/rng';
+import { vehicleUtilization } from './breakdown';
 import { FactoryModel } from './factory-model';
 
 const demo = scenarioSchema.parse(
@@ -38,6 +39,18 @@ describe('FTS als Fördermittel (US-212)', () => {
     const r = run(withAgvs());
     // Standard: FTS nur Übergabe am Boden (JIS- und Leergestelle), keine Tor- und Regalaufträge (A-51)
     expect(r.kpis['agv.utilization'] ?? 0).toBeGreaterThan(0.05);
+    // Staplerauslastung nur über bemannte Stapler, FTS gesondert (Befund H-neu-3)
+    const pooled = (prefix: string) =>
+      vehicleUtilization(
+        new Map(
+          Object.entries(r.tuggerStates)
+            .filter(([id]) => id.startsWith(prefix))
+            .flatMap(([, st]) => Object.entries(st))
+            .reduce((m, [k, v]) => m.set(k, (m.get(k) ?? 0) + v), new Map<string, number>()),
+        ),
+      );
+    expect(r.kpis['forklift.utilization']).toBeCloseTo(pooled('STA-'), 6);
+    expect(r.kpis['agv.utilization']).toBeCloseTo(pooled('FTS-'), 6);
     const fts = r.tuggerStates['FTS-1'] ?? {};
     expect(fts['unstaffed'] ?? 0).toBe(0);
     expect(fts['travelLoaded'] ?? 0).toBeGreaterThan(0);

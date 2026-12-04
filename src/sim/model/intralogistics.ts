@@ -1258,19 +1258,17 @@ export class Intralogistics {
 
   kpis(now: number, hours: number): Record<string, number> {
     if (!this.hasForklifts) return {};
-    const all = new Map<string, number>();
+    // Auslastung getrennt nach Fahrzeugart (Befund H-neu-3): Stapler ohne FTS, FTS gesondert
+    const manned = new Map<string, number>();
+    const agv = new Map<string, number>();
     let dist = 0;
     for (const f of this.forklifts) {
-      for (const [k, v] of f.timer.durations(now)) all.set(k, (all.get(k) ?? 0) + v);
+      const acc = f.type.kind === 'agv' ? agv : manned;
+      for (const [k, v] of f.timer.durations(now)) acc.set(k, (acc.get(k) ?? 0) + v);
       dist += f.distanceLoadedM + f.distanceEmptyM;
     }
-    const agv = new Map<string, number>();
-    for (const f of this.forklifts) {
-      if (f.type.kind !== 'agv') continue;
-      for (const [k, v] of f.timer.durations(now)) agv.set(k, (agv.get(k) ?? 0) + v);
-    }
     return {
-      'forklift.utilization': vehicleUtilization(all),
+      ...(manned.size > 0 ? { 'forklift.utilization': vehicleUtilization(manned) } : {}),
       ...(agv.size > 0 ? { 'agv.utilization': vehicleUtilization(agv) } : {}),
       'inbound.trucksSkipped': this.trucksSkipped,
       'forklift.replacementOrders': this.replacements,

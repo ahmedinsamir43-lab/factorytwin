@@ -90,7 +90,7 @@ export function KpiPanel() {
       {kpis && (
         <>
           <dl className="kpis">
-            {KPI_DEFS.map((d) => (
+            {KPI_DEFS.filter((d) => !d.optional || kpis[d.key] !== undefined).map((d) => (
               <KpiTile key={d.key} def={d} value={kpis[d.key]} />
             ))}
             {stationUtil.length > 0 && (

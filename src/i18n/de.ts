@@ -72,7 +72,10 @@ export const de = {
     'Stillstandsdauer, deren Ursache ein Ausfall einer Station war (MTBF/MTTR, Betriebszeitbasis).',
   'kpi.forklift.utilization': 'Auslastung Stapler',
   'kpi.forklift.utilization.def':
-    'Mittlerer Anteil der Zeit, in der ein Stapler einen Auftrag bearbeitet (Fahrt, Lastwechsel, Warten, Störung).',
+    'Mittlerer Anteil der Zeit, in der ein Stapler einen Auftrag bearbeitet (Fahrt, Lastwechsel, Warten, Störung); nur bemannte Stapler, ohne FTS.',
+  'kpi.agv.utilization': 'Auslastung FTS',
+  'kpi.agv.utilization.def':
+    'Mittlerer Anteil der Zeit, in der ein fahrerloses Transportfahrzeug einen Auftrag bearbeitet (Fahrt, Lastwechsel, Warten, Störung).',
   'kpi.forklift.lineLeadTimeMeanMin': 'Nachschubzeit Linie',
   'kpi.forklift.lineLeadTimeMeanMin.def':
     'Mittlere Zeit von der Auslösung eines GLT-Nachschubs an die Linie bis zur Bereitstellung.',
@@ -88,6 +91,12 @@ export const de = {
   'kpi.traffic.deadlocks': 'Deadlocks',
   'kpi.traffic.deadlocks.def':
     'Anzahl erkannter Verklemmungen: Fahrzeuge warten zyklisch aufeinander (Wartegraph).',
+  'kpi.traffic.deadlocksOpen': 'Ungelöste Verklemmungen',
+  'kpi.traffic.deadlocksOpen.def':
+    'Verklemmungen im Wegenetz (zyklisches Warten im Wartegraph), für die keine Umplanung über einen Ausweichweg möglich war. Ergebnisse ab dem ersten Auftreten sind nicht belastbar.',
+  'kpi.traffic.deadlocksResolved': 'Aufgelöste Verklemmungen',
+  'kpi.traffic.deadlocksResolved.def':
+    'Verklemmungen im Wegenetz, die durch Umplanung eines beteiligten Fahrzeugs auf einen Ausweichweg (A*) aufgelöst wurden.',
   'kpi.tugger.tourTimeMeanMin': 'Umlaufzeit Routenzug',
   'kpi.tugger.tourTimeMeanMin.def':
     'Mittlere Dauer eines Umlaufs vom Beladen im Supermarkt bis zum Abladen des Leerguts.',
@@ -118,6 +127,9 @@ export const de = {
   'run.warmUpProgress': 'Einschwingphase {p} % – Kennzahlen folgen danach',
   'run.day': 'Tag',
   'run.disruptions': 'Geplante Störereignisse',
+  'run.disruptionsCount': 'Geplante Störereignisse ({n})',
+  'run.disruptionPast': 'eingetreten',
+  'run.warmUpUntil': 'Einschwingphase bis {t} (nicht ausgewertet)',
   'run.disruption.supplierDelay': 'Lieferverzug {id}: +{min} min',
   'run.disruption.vehicleDown': 'Ausfall {id}: {min} min',
   'run.disruption.stationDown': 'Stationsausfall {id}: {min} min',
@@ -125,7 +137,9 @@ export const de = {
   'run.pauseBanner.break': 'Pause bis {until} – Linie und Logistik stehen planmäßig',
   'run.pauseBanner.offShift': 'Schichtfrei bis {until}',
   'run.deadlockBanner':
-    'Verklemmung im Wegenetz ({agents}) seit {t} Simulationszeit – Ergebnisse ab dann nicht belastbar',
+    'Ungelöste Verklemmung im Wegenetz ({agents}) seit {t} – Ergebnisse ab dann nicht belastbar',
+  'run.deadlockResolvedInfo':
+    '{n} Verklemmung(en) durch Umplanung aufgelöst, zuletzt {t} ({agents} umgeplant)',
   'run.stopBanner.missing': 'Band steht – Fehlteil an {station}: {parts}',
   'run.stopBanner.overrun': 'Band steht – Taktüberschreitung an {station}',
   'run.stopBanner.failure': 'Band steht – Störung an {station}',

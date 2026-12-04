@@ -126,6 +126,7 @@ describe('TrafficControl – Segmentreservierung (US-204)', () => {
     expect(tc.deadlocks).toHaveLength(1);
     expect(tc.isDeadlocked('C')).toBe(false);
     expect(tc.kpis()['traffic.deadlocks']).toBe(1);
+    expect(tc.kpis()['traffic.deadlocksOpen']).toBe(1);
     expect(tc.kpis()['traffic.waitingAtEnd']).toBe(3);
   });
 

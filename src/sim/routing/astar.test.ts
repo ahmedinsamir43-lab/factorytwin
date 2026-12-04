@@ -130,6 +130,7 @@ describe('Deadlock-Auflösung durch Umplanung (US-213)', () => {
     expect(tc.deadlocks[0]?.resolvedBy).toBe('B');
     expect(tc.waitingFor('B')).toBeUndefined();
     expect(tc.kpis()['traffic.deadlocksResolved']).toBe(1);
+    expect(tc.kpis()['traffic.deadlocksOpen']).toBe(0);
     expect(tc.isDeadlocked('B')).toBe(false);
   });
 });

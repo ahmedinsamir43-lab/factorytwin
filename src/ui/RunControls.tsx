@@ -2,6 +2,7 @@ import { formatCalendarClock, formatSimClock } from '../render/interpolation';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
+import { DisruptionTimeline } from './DisruptionTimeline';
 import { BLOCKING_KINDS } from './editing';
 import { useT } from './useT';
 
@@ -9,59 +10,6 @@ import { useT } from './useT';
 const toSlider = (speed: number) => Math.round((Math.log10(speed) / 3) * 100);
 const fromSlider = (v: number) => Math.round(10 ** ((v / 100) * 3));
 const PRESETS = [1, 10, 100, 1000] as const;
-
-/** Geplante Störereignisse als Marken auf der Zeitleiste (US-209). */
-function DisruptionMarks({ endTime }: { endTime: number }) {
-  const t = useT();
-  const scenario = useScenarioStore((s) => s.scenario);
-  const marks = (scenario?.disruptions ?? []).flatMap((d) => {
-    if (d.kind === 'supplierDelay') {
-      const w = scenario?.inbound?.windows.find((x) => x.id === d.inboundWindowId);
-      if (!w) return [];
-      return [
-        {
-          at: w.startS + (d.occurrence - 1) * w.periodS,
-          text: t('run.disruption.supplierDelay', {
-            id: w.id,
-            min: Math.round(d.extraDelayS / 60),
-          }),
-        },
-      ];
-    }
-    const id = d.kind === 'vehicleDown' ? d.vehicleId : d.stationId;
-    return [
-      {
-        at: d.atS,
-        text: t(
-          d.kind === 'vehicleDown' ? 'run.disruption.vehicleDown' : 'run.disruption.stationDown',
-          {
-            id,
-            min: Math.round(d.durationS / 60),
-          },
-        ),
-      },
-    ];
-  });
-  if (marks.length === 0) return null;
-  return (
-    <span className="disruption-marks" role="list" aria-label={t('run.disruptions')}>
-      {marks
-        .filter((m) => m.at >= 0 && m.at <= endTime)
-        .map((m, i) => (
-          <span
-            key={i}
-            role="listitem"
-            className="disruption-mark"
-            style={{ left: `${String((m.at / endTime) * 100)}%` }}
-            title={m.text}
-            aria-label={m.text}
-          >
-            ⚡
-          </span>
-        ))}
-    </span>
-  );
-}
 
 export function RunControls() {
   const t = useT();
@@ -184,12 +132,7 @@ export function RunControls() {
       </div>
       <div className="clock">
         <span className="muted">{t('run.clock')}</span> <strong>{clockText}</strong>
-        {endTime > 0 && (
-          <span className="timeline">
-            <progress max={endTime} value={time} aria-label={t('run.clock')} />
-            <DisruptionMarks endTime={endTime} />
-          </span>
-        )}
+        {endTime > 0 && <DisruptionTimeline endTime={endTime} />}
         <span className="muted" role="status">
           {t(`run.status.${status}`)}
         </span>

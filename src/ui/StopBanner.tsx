@@ -17,17 +17,42 @@ export function StopBanner() {
   );
 }
 
+/**
+ * Ungelöste Verklemmungen als Warnung, durch Umplanung aufgelöste nur als Hinweis (Befund H-neu-1).
+ * Zeitangabe im Kalenderformat wie Uhr und Pausenhinweis.
+ */
 function DeadlockBanner() {
   const t = useT();
   const deadlocks = useRunStore((s) => s.snapshot?.deadlocks);
-  const first = deadlocks?.[0];
-  if (!first) return null;
-  const agents = [...new Set(deadlocks.flatMap((d) => d.agents))].join(', ');
-  const h = Math.floor(first.timeS / 3600);
-  const m = Math.floor((first.timeS % 3600) / 60);
+  const calendar = useScenarioStore((s) => s.scenario?.calendar);
+  if (!deadlocks || deadlocks.length === 0) return null;
+  const when = (s: number) =>
+    formatCalendarClock(
+      s,
+      calendar?.startWeekday ?? 1,
+      calendar?.startTime ?? '00:00',
+      t('run.weekdays').split(','),
+    );
+  const open = deadlocks.filter((d) => d.resolvedBy === undefined);
+  const first = open[0];
+  if (first) {
+    const agents = [...new Set(open.flatMap((d) => d.agents))].join(', ');
+    return (
+      <p className="stop-banner deadlock" role="alert">
+        ⚠ {t('run.deadlockBanner', { agents, t: when(first.timeS) })}
+      </p>
+    );
+  }
+  const last = deadlocks[deadlocks.length - 1];
+  if (!last) return null;
   return (
-    <p className="stop-banner deadlock" role="alert">
-      ⚠ {t('run.deadlockBanner', { agents, t: `${String(h)}:${String(m).padStart(2, '0')} h` })}
+    <p className="stop-banner info" role="status">
+      ↻{' '}
+      {t('run.deadlockResolvedInfo', {
+        n: deadlocks.length,
+        t: when(last.timeS),
+        agents: last.resolvedBy ?? '',
+      })}
     </p>
   );
 }

@@ -655,9 +655,10 @@ describe('(4) Kennzahlen je Replikation nur über [W, Ende)', () => {
     expect(issues).toEqual([]);
   });
 
-  // Befund V-27: andauernder Bandstillstand über eine Pause, die das Einschwingende enthält
-  for (const W of [11_250, 11_700]) {
-    it(`Demo v1, W = ${String(W)} s (in bzw. am Ende der Pause 10 800–11 700 s), r = 0 … 19: Bandstillstand`, () => {
+  // Befund V-27: andauernder Bandstillstand über eine Pause, die das Einschwingende enthält.
+  // Pausen 09:00, 11:30 und 17:00 (t = 10 800, 19 800, 40 500 − 900 s): kurz nach Beginn, Mitte, Ende.
+  for (const W of [10_801, 11_250, 11_700, 20_250, 20_700, 40_500]) {
+    it(`Demo v1, W = ${String(W)} s (Einschwingende in oder am Ende einer Pause), r = 0 … 19: Bandstillstand`, () => {
       const issues: string[] = [];
       for (let r = 0; r < 20; r++) {
         const c = warmUpCase(demo, W, L, seed, r);
@@ -807,5 +808,50 @@ describe('(5) Randfälle im Pool', () => {
       expect(progress.every((p) => p.workers === n && p.total === n)).toBe(true);
       if (n === 1) expect(summarizeReplications(res)).toEqual({});
     }
+  });
+
+  it('H-11: n < 1 oder nicht ganzzahlig wird sofort abgelehnt, ohne Worker zu erzeugen', async () => {
+    for (const n of [0, -1, 2.5, Number.NaN]) {
+      let created = 0;
+      const progress: PoolProgress[] = [];
+      const h = runPool({
+        scenario: short,
+        seed: 1,
+        replications: n,
+        size: 4,
+        createWorker: () => {
+          created++;
+          return asyncWorker({});
+        },
+        onProgress: (p) => progress.push(p),
+      });
+      const s = await settleWithin(h.done, 50);
+      expect(s.state).toBe('rejected');
+      expect(created).toBe(0);
+      expect(progress).toEqual([]);
+      h.cancel();
+    }
+  });
+
+  it('H-12: Ausnahme bei der Worker-Erzeugung beendet alle schon erzeugten Worker', async () => {
+    const terminated = { n: 0 };
+    const log: number[] = [];
+    let calls = 0;
+    const h = runPool({
+      scenario: short,
+      seed: 1,
+      replications: 6,
+      size: 4,
+      createWorker: () => {
+        if (++calls === 3) throw new Error('Worker nicht verfügbar');
+        return asyncWorker({ terminated, log });
+      },
+    });
+    await expect(h.done).rejects.toThrow('Worker nicht verfügbar');
+    expect(calls).toBe(3);
+    expect(terminated.n).toBe(2);
+    await new Promise((res) => setTimeout(res, 50));
+    expect(log).toEqual([]);
+    h.cancel();
   });
 });

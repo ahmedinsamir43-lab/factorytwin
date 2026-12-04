@@ -120,4 +120,33 @@ describe('Replikationen im Worker-Pool (US-302)', () => {
     expect(defaultPoolSize(8, 3)).toBe(3);
     expect(defaultPoolSize(undefined, 10)).toBe(1);
   });
+
+  it('n = 0 und eine fehlschlagende Worker-Erzeugung enden mit Fehler (H-11, H-12)', async () => {
+    await expect(
+      runPool({
+        scenario: short,
+        seed: 1,
+        replications: 0,
+        size: 2,
+        createWorker: () => fakeWorker(),
+      }).done,
+    ).rejects.toThrow(/Mindestens eine/);
+    const created: BatchWorkerLike[] = [];
+    let calls = 0;
+    const h = runPool({
+      scenario: short,
+      seed: 1,
+      replications: 4,
+      size: 3,
+      createWorker: () => {
+        if (++calls === 2) throw new Error('Worker nicht verfügbar');
+        const w = fakeWorker();
+        created.push(w);
+        return w;
+      },
+    });
+    await expect(h.done).rejects.toThrow(/nicht verfügbar/);
+    expect(created).toHaveLength(1);
+    expect(created[0]?.onmessage).toBeNull();
+  });
 });

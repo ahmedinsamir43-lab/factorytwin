@@ -52,6 +52,11 @@ export function defaultPoolSize(hardwareConcurrency: number | undefined, replica
  */
 export function runPool(opts: PoolOptions): PoolHandle {
   const total = opts.replications;
+  if (!Number.isInteger(total) || total < 1)
+    return {
+      done: Promise.reject(new Error('Mindestens eine Replikation erforderlich')),
+      cancel() {},
+    };
   const size = Math.max(1, Math.min(opts.size, total));
   const workers: BatchWorkerLike[] = [];
   const results = new Map<number, ReplicationResult>();
@@ -77,7 +82,14 @@ export function runPool(opts: PoolOptions): PoolHandle {
     w.postMessage({ type: 'rep', seed: opts.seed, replication: next++ });
   };
   for (let i = 0; i < size; i++) {
-    const w = opts.createWorker();
+    let w: BatchWorkerLike;
+    try {
+      w = opts.createWorker();
+    } catch (e) {
+      // bereits erzeugte Worker beenden, sonst bleiben sie und der Status „läuft“ hängen (H-12)
+      fail(e instanceof Error ? e : new Error(String(e)));
+      return { done, cancel() {} };
+    }
     workers.push(w);
     w.onmessage = (ev) => {
       if (finished) return;

@@ -916,8 +916,10 @@ export class FactoryModel {
         st.missingCount = 1;
         for (const partNo of st.missingParts) this.pendingMissing.push(partNo);
       }
-      // Ein laufender Stillstand wird ab dem Ende der Einschwingphase gezählt.
-      if (l.stoppedSince !== undefined) l.stoppedSince = now;
+      // Ein laufender Stillstand wird ab dem Ende der Einschwingphase gezählt. Liegt es in einer
+      // Pause, verschiebt onResume den Beginn um die ganze Pause; Bezug ist dann der Pausenbeginn,
+      // damit der Stillstand ab Pausenende zählt (V-27).
+      if (l.stoppedSince !== undefined) l.stoppedSince = l.ctl.held ? l.pausedAt : now;
     }
     for (const t of this.tuggers) {
       t.distanceLoadedM = 0;

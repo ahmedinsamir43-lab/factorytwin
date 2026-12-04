@@ -1564,3 +1564,118 @@ button.primary[aria-disabled='true'] {
   padding: 0.4rem 0.5rem;
   box-shadow: 0 2px 4px var(--shadow);
 }
+
+/* Stammdatenimport (US-404) */
+.import-dialog {
+  width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.import-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.import-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.import-head button {
+  min-width: 2rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.import-dialog h3 {
+  font-size: 0.95rem;
+  margin: 0.8rem 0 0.3rem;
+}
+
+.import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+  margin: 0.6rem 0;
+}
+
+.import-row label,
+.import-mapping label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.import-mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.6rem 0;
+}
+
+.import-mapping select[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.import-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.6rem 0;
+  font-size: 0.9rem;
+}
+
+.import-dialog table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.import-dialog caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.2rem;
+}
+
+.import-dialog th,
+.import-dialog td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.import-dialog td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-dialog .table-scroll {
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.6rem;
+}

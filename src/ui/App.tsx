@@ -11,6 +11,7 @@ import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore, type MainView, type ThemePref } from '../store/ui-store';
 import { CanvasView } from './CanvasView';
 import { downloadText } from './download';
+import { ImportDialog } from './ImportDialog';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
 import { LeverPanel } from './LeverPanel';
@@ -56,6 +57,7 @@ export function App() {
   const revision = useScenarioStore((s) => s.revision);
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadError, setLoadError] = useState<string>();
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     const r = restoreAutosave(storage());
@@ -187,6 +189,21 @@ export function App() {
           <button onClick={save} disabled={!scenario}>
             {t('menu.save')}
           </button>
+          <button
+            onClick={() => {
+              setImportOpen(true);
+            }}
+            disabled={!scenario}
+          >
+            {t('menu.import')}
+          </button>
+          {importOpen && (
+            <ImportDialog
+              onClose={() => {
+                setImportOpen(false);
+              }}
+            />
+          )}
           <div className="view-settings" role="group" aria-label={t('app.view')}>
             <label className="theme">
               <span>{t('app.theme')}</span>

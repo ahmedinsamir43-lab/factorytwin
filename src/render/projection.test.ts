@@ -70,6 +70,47 @@ describe('Projektion (US-309)', () => {
     expect(paintOrder(objs).map((o) => o.id)).toEqual(['hinten', 'mitte', 'vorn']);
   });
 
+  it('Maleralgorithmus: langes Objekt hinter kurzem (Gegenbeispiel UI-Review H2)', () => {
+    // Supermarkt endet in y vor dem Leergutplatz, hat aber die größere Mittelpunktsumme
+    const objs = [
+      { id: 'SM', rect: { x: 20, y: 12, w: 20, h: 4 } },
+      { id: 'EMP', rect: { x: 20, y: 17, w: 6, h: 3 } },
+    ];
+    expect(paintOrder(objs).map((o) => o.id)).toEqual(['SM', 'EMP']);
+    expect(paintOrder([...objs].reverse()).map((o) => o.id)).toEqual(['SM', 'EMP']);
+  });
+
+  it('Maleralgorithmus: zufällige überlappungsfreie Layouts ohne falsche Paare', () => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 300; k++) {
+      const objs: { id: string; rect: { x: number; y: number; w: number; h: number } }[] = [];
+      for (let tries = 0; objs.length < 12 && tries < 500; tries++) {
+        const r = {
+          x: Math.floor(rnd() * 70),
+          y: Math.floor(rnd() * 35),
+          w: 1 + Math.floor(rnd() * 20),
+          h: 1 + Math.floor(rnd() * 6),
+        };
+        const clash = objs.some(
+          (o) =>
+            r.x < o.rect.x + o.rect.w &&
+            o.rect.x < r.x + r.w &&
+            r.y < o.rect.y + o.rect.h &&
+            o.rect.y < r.y + r.h,
+        );
+        if (!clash) objs.push({ id: String(objs.length), rect: r });
+      }
+      const order = paintOrder(objs).map((o) => o.id);
+      for (const a of objs)
+        for (const b of objs) {
+          const aBehind = a.rect.x + a.rect.w <= b.rect.x || a.rect.y + a.rect.h <= b.rect.y;
+          const bBehind = b.rect.x + b.rect.w <= a.rect.x || b.rect.y + b.rect.h <= a.rect.y;
+          if (aBehind && !bBehind) expect(order.indexOf(a.id)).toBeLessThan(order.indexOf(b.id));
+        }
+    }
+  });
+
   it('Punkt-in-Polygon für die Auswahl', () => {
     const sq = [
       { x: 0, y: 0 },

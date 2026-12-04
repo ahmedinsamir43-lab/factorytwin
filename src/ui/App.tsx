@@ -105,6 +105,9 @@ export function App() {
         st.redo();
       } else if (ctrl || e.altKey) {
         return; // z. B. Strg+R (Neuladen) nicht abfangen
+      } else if (useUiStore.getState().viewMode !== 'top') {
+        // Isometrie ist ein Ansichtsmodus: Verschieben, Drehen und Löschen nur in der Draufsicht (US-309 H1)
+        return;
       } else if (sel && (e.key === 'Delete' || e.key === 'Backspace')) {
         if (sel.kind === 'way') st.deleteWay(sel.id);
         else st.deleteObject(sel.id);

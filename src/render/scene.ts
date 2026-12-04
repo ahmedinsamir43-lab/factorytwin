@@ -86,6 +86,13 @@ interface ScreenLabel {
   readonly text: Text;
   /** Maximale Breite in m; breitere Beschriftungen werden ausgeblendet statt gestaucht. */
   readonly maxWidthM: number;
+  /** Isometrie (US-309): Langform und kürzere Ausweichform (Kennung), wenn die Langform nicht passt. */
+  readonly full?: string;
+  readonly alt?: string;
+  /** Beschriftung auf einer Raute (2:1): verfügbare Breite um 2 × Texthöhe geringer. */
+  readonly rhombus?: boolean;
+  /** Gleichartige Objekte werden einheitlich beschriftet oder nicht (UI-Review US-309 H4). */
+  readonly group?: string;
 }
 
 interface StationView {
@@ -128,6 +135,8 @@ export class FactoryScene {
   private traffic: TrafficDrawing | undefined;
   private readonly objectLayer = new Container();
   private readonly violationLayer = new Container();
+  /** Warnzeichen der Regelverstöße in der Isometrie: aufrecht im Kameraraum (UI-Review US-309 H1). */
+  private readonly violationBadgeLayer = new Container();
   private readonly liveLayer = new Container();
   private readonly vehicleLayer = new Container();
   private readonly previewLayer = new Container();
@@ -193,7 +202,7 @@ export class FactoryScene {
       this.violationLayer,
     );
     this.floorLive.addChild(this.vehicleLayer, this.previewLayer);
-    this.overlayLayer.addChild(this.liveLayer, this.vehicleTextLayer);
+    this.overlayLayer.addChild(this.liveLayer, this.vehicleTextLayer, this.violationBadgeLayer);
     this.world.addChild(this.floorStatic, this.solidLayer, this.floorLive, this.overlayLayer);
     this.applyProjectionMatrix();
     this.app.stage.addChild(this.world, this.scaleBar);
@@ -378,8 +387,6 @@ export class FactoryScene {
     const m = new Matrix(p.a, p.c, p.b, p.d, 0, 0);
     this.floorStatic.setFromMatrix(m);
     this.floorLive.setFromMatrix(m);
-    // Regelverstöße betreffen das Bearbeiten und erscheinen nur in der Draufsicht
-    this.violationLayer.visible = p.mode === 'top';
   }
 
   /** Punkt in Bildschirmmetern (Kameraraum) für Boden (z = 0) oder Höhe z. */
@@ -459,12 +466,41 @@ export class FactoryScene {
 
   private scaleLabel(l: ScreenLabel): void {
     l.text.scale.set(1 / this.world.scale.x);
-    l.text.visible = l.text.width <= l.maxWidthM;
+    const fits = () => l.text.width <= l.maxWidthM - (l.rhombus ? 2 * l.text.height : 0);
+    if (l.full !== undefined) l.text.text = l.full;
+    let ok = fits();
+    if (!ok && l.alt !== undefined) {
+      l.text.text = l.alt;
+      ok = fits();
+    }
+    l.text.visible = ok;
+  }
+
+  /** Beschriftungen einer Gruppe nur zeigen, wenn alle passen (einheitliches Bild). */
+  private unifyLabelGroups(): void {
+    const hidden = new Set<string>();
+    for (const l of this.labels) if (l.group && !l.text.visible) hidden.add(l.group);
+    for (const l of this.labels) if (l.group && hidden.has(l.group)) l.text.visible = false;
+  }
+
+  /** Objektbeschriftung auf der Deckfläche in der Isometrie mit Ausweichform und Gruppe. */
+  private makeRhombusLabel(obj: LayoutObject, color: number): Text {
+    const full = shortName(obj);
+    const alt = obj.id.length < full.length ? obj.id : undefined;
+    const t = this.makeLabel(full, (obj.rect.w + obj.rect.h) * Math.SQRT1_2, color);
+    const i = this.labels.length - 1;
+    const l = this.labels[i];
+    if (l) {
+      this.labels[i] = { ...l, full, rhombus: true, group: obj.type, ...(alt ? { alt } : {}) };
+      this.scaleLabel(this.labels[i]);
+    }
+    return t;
   }
 
   private onZoomChanged(): void {
     this.labels = this.labels.filter((l) => !l.text.destroyed);
     for (const l of this.labels) this.scaleLabel(l);
+    this.unifyLabelGroups();
     for (const v of this.stationViews.values()) v.key = '';
     this.lastDrawn = { snap: undefined, t: Number.NaN };
     this.drawScaleBar();
@@ -484,6 +520,7 @@ export class FactoryScene {
       this.wayLayer,
       this.objectLayer,
       this.violationLayer,
+      this.violationBadgeLayer,
       this.liveLayer,
       this.solidLayer,
     ]) {
@@ -544,7 +581,10 @@ export class FactoryScene {
 
     this.drawTraffic();
     for (const obj of s.layout.objects) this.objectLayer.addChild(this.drawObject(obj));
-    if (this.projection.mode === 'iso') this.drawSolids(s.layout.objects);
+    if (this.projection.mode === 'iso') {
+      this.drawSolids(s.layout.objects);
+      this.unifyLabelGroups();
+    }
     this.drawViolations();
     this.buildLiveViews();
     this.drawScaleBar();
@@ -572,11 +612,19 @@ export class FactoryScene {
           true,
         );
         const k = 1 / this.world.scale.x;
-        bg.roundRect(r.x - 0.25, r.y - 0.25 - 18 * k, 34 * k, 18 * k, 3 * k).fill({
+        // Draufsicht: an der Ecke des Umrisses; Isometrie: an der hinteren Ecke der Deckfläche
+        const q =
+          this.projection.mode === 'iso'
+            ? this.pt(r.x - 0.25, r.y - 0.25, obj ? objectHeight(obj.type) : 0)
+            : { x: r.x - 0.25, y: r.y - 0.25 };
+        bg.roundRect(q.x, q.y - 18 * k, 34 * k, 18 * k, 3 * k).fill({
           color: this.theme.violation,
         });
-        badge.position.set(r.x - 0.25 + 4 * k, r.y - 0.25 - 17 * k);
-        this.violationLayer.addChild(bg, badge);
+        badge.position.set(q.x + 4 * k, q.y - 17 * k);
+        (this.projection.mode === 'iso' ? this.violationBadgeLayer : this.violationLayer).addChild(
+          bg,
+          badge,
+        );
       }
     });
   }
@@ -623,7 +671,10 @@ export class FactoryScene {
   private drawObject(obj: LayoutObject): Container {
     const c = new Container();
     const g = new Graphics();
-    const selected = this.isSelected('object', obj.id);
+    // Isometrie: Quader tragen die Hervorhebung selbst; kein Rand am Boden (UI-Review US-309 N1)
+    const selected =
+      this.isSelected('object', obj.id) &&
+      (this.projection.mode === 'top' || objectHeight(obj.type) === 0);
     g.rect(obj.rect.x, obj.rect.y, obj.rect.w, obj.rect.h)
       .fill({ color: this.theme.objectFill[obj.type] })
       // Umriss in Bildschirmbreite (1 px), damit die Objektkante bei jedem Zoom sichtbar bleibt (M-310-2)
@@ -706,7 +757,7 @@ export class FactoryScene {
       }
       const center = this.pt(r.x + r.w / 2, r.y + r.h / 2, h);
       // Breite der Deckfläche auf dem Bildschirm: (w + h)·√½ in der 2:1-Isometrie
-      const l = this.makeLabel(shortName(obj), (r.w + r.h) * 0.6, t.objectLabel);
+      const l = this.makeRhombusLabel(obj, t.objectLabel);
       l.anchor.set(0.5);
       l.position.set(center.x, center.y);
       c.addChild(l);
@@ -738,9 +789,17 @@ export class FactoryScene {
     this.scaleBar.removeChildren().forEach((c) => {
       c.destroy();
     });
-    // In der Isometrie ist der Maßstab richtungsabhängig; dort entfällt der Maßstabsbalken
-    if (this.projection.mode === 'iso') return;
     const pxPerM = this.world.scale.x;
+    // In der Isometrie ist der Maßstab richtungsabhängig: nur das Raster ausweisen (UI-Review US-309 M1)
+    if (this.projection.mode === 'iso') {
+      const t = new Text({ text: '1 □ = 1 m', style: { fontSize: 12, fill: this.theme.text } });
+      const bg = new Graphics()
+        .roundRect(8, this.app.screen.height - 38, t.width + 16, 30, 4)
+        .fill({ color: this.theme.plate, alpha: 0.9 });
+      t.position.set(16, this.app.screen.height - 29);
+      this.scaleBar.addChild(bg, t);
+      return;
+    }
     const meters = pxPerM > 20 ? 5 : 10;
     const g = new Graphics();
     const x = 16;
@@ -836,9 +895,14 @@ export class FactoryScene {
       v.key = key;
       const style = stationStateStyle[st.state];
       const size = 22 * k; // Badge in Bildschirmgröße (Befund H5)
-      const anchor = this.pt(v.rect.x + 0.3, v.rect.y + v.rect.h - 0.3, v.height);
-      const x0 = anchor.x;
-      const y0 = anchor.y - size;
+      // Isometrie: links neben der linken Ecke der Deckfläche, damit die Beschriftung frei bleibt
+      // (UI-Review US-309 H3); Draufsicht: innen an der unteren linken Ecke
+      const iso = this.projection.mode === 'iso';
+      const anchor = iso
+        ? this.pt(v.rect.x, v.rect.y + v.rect.h, v.height)
+        : { x: v.rect.x + 0.3, y: v.rect.y + v.rect.h - 0.3 };
+      const x0 = iso ? anchor.x - size - 2 * k : anchor.x;
+      const y0 = iso ? anchor.y - size / 2 : anchor.y - size;
       v.badge
         .clear()
         .roundRect(x0, y0, size, size, size * 0.2)
@@ -848,7 +912,9 @@ export class FactoryScene {
       v.symbol.style.fill = style.symbolColor;
       v.symbol.position.set(x0 + 5 * k, y0 + 2 * k);
       v.count.text = st.missingCount > 0 ? `${String(st.missingCount)}× !` : '';
-      v.count.position.set(x0 + size + 4 * k, y0 + 4 * k);
+      // Isometrie: Fehlteilzähler unter der Plakette statt in die Nachbarstation
+      if (iso) v.count.position.set(x0, y0 + size + 2 * k);
+      else v.count.position.set(x0 + size + 4 * k, y0 + 4 * k);
     }
     const fill = new Map<string, { full: number; max: number }>();
     for (const sl of snap.slots) {
@@ -864,14 +930,33 @@ export class FactoryScene {
       if (share === bar.share) continue;
       bar.share = share;
       const r = bar.rect;
-      const o = this.pt(r.x + 0.2, r.y + r.h - 0.55, bar.height);
+      // Balken als Viereck aus projizierten Punkten: Draufsicht nahe der Vorderkante,
+      // Isometrie auf halber Höhe der Vorderseite (frei von der Beschriftung, UI-Review US-309 H3)
+      const len = r.w - 0.4;
+      const quad = (from: number, to: number): number[] => {
+        const pts =
+          this.projection.mode === 'iso'
+            ? [
+                this.pt(r.x + 0.2 + from, r.y + r.h, bar.height / 2 + 0.25),
+                this.pt(r.x + 0.2 + to, r.y + r.h, bar.height / 2 + 0.25),
+                this.pt(r.x + 0.2 + to, r.y + r.h, bar.height / 2 - 0.25),
+                this.pt(r.x + 0.2 + from, r.y + r.h, bar.height / 2 - 0.25),
+              ]
+            : [
+                { x: r.x + 0.2 + from, y: r.y + r.h - 0.55 },
+                { x: r.x + 0.2 + to, y: r.y + r.h - 0.55 },
+                { x: r.x + 0.2 + to, y: r.y + r.h - 0.15 },
+                { x: r.x + 0.2 + from, y: r.y + r.h - 0.15 },
+              ];
+        return pts.flatMap((p) => [p.x, p.y]);
+      };
       bar.g
         .clear()
-        .rect(o.x, o.y, r.w - 0.4, 0.4)
+        .poly(quad(0, len))
         .fill({ color: this.theme.rackTrack })
-        .rect(o.x, o.y, (r.w - 0.4) * share, 0.4)
+        .poly(quad(0, len * share))
         .fill({ color: share < 0.25 ? this.theme.rackLow : this.theme.rackOk })
-        .rect(o.x, o.y, r.w - 0.4, 0.4)
+        .poly(quad(0, len))
         // Niedriger Bestand zusätzlich über einen breiten Rahmen, nicht nur über die Farbe (M-310-1)
         .stroke(
           share < 0.25
@@ -1056,9 +1141,10 @@ export class FactoryScene {
     this.world.position.set(sx - wx * next, sy - wy * next);
     this.onZoomChanged();
     // Warnzeichen hängen an der Bildschirmgröße und werden neu gezeichnet.
-    this.violationLayer.removeChildren().forEach((c) => {
-      c.destroy({ children: true });
-    });
+    for (const layer of [this.violationLayer, this.violationBadgeLayer])
+      layer.removeChildren().forEach((c) => {
+        c.destroy({ children: true });
+      });
     this.drawViolations();
   }
 }

@@ -116,13 +116,57 @@ export function boxFaces(p: Projection, r: LayoutObject['rect'], h: number): Box
 }
 
 /**
- * Zeichenreihenfolge (Maleralgorithmus): Objekte mit kleinerer Summe der Mittelpunktkoordinaten
- * liegen weiter hinten und werden zuerst gezeichnet. Für sich nicht überlappende, achsparallele
- * Grundrisse ergibt das eine verdeckungsrichtige Reihenfolge.
+ * Zeichenreihenfolge (Maleralgorithmus) für achsparallele Quader bei Blick aus Richtung +x/+y.
+ * Für überlappungsfreie Grundrisse liegt A genau dann hinter B, wenn A vollständig vor B in x
+ * (A.x + A.w ≤ B.x) oder in y (A.y + A.h ≤ B.y) endet. Gilt beides wechselseitig, überdecken sich
+ * die Quader auf dem Bildschirm nicht und die Reihenfolge ist beliebig. Aus der Relation wird eine
+ * topologische Sortierung gebildet (O(n²), unkritisch bei Layoutgröße); unter den jeweils
+ * freien Objekten entscheidet die Summe der Mittelpunktkoordinaten, die auch bei Zyklen
+ * (überlappende Grundrisse, Regelverstoß) als Ersatz dient (UI-Review US-309 H2).
  */
 export function paintOrder<T extends { rect: LayoutObject['rect'] }>(objects: readonly T[]): T[] {
+  const n = objects.length;
   const depth = (o: T) => o.rect.x + o.rect.w / 2 + o.rect.y + o.rect.h / 2;
-  return [...objects].sort((a, b) => depth(a) - depth(b));
+  const behind = (a: T, b: T) => a.rect.x + a.rect.w <= b.rect.x || a.rect.y + a.rect.h <= b.rect.y;
+  const succ: number[][] = objects.map(() => []);
+  const indeg = new Array<number>(n).fill(0);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const a = objects[i];
+      const b = objects[j];
+      if (i === j || !a || !b) continue;
+      if (behind(a, b) && !behind(b, a)) {
+        succ[i]?.push(j);
+        indeg[j] = (indeg[j] ?? 0) + 1;
+      }
+    }
+  const done = new Array<boolean>(n).fill(false);
+  const out: T[] = [];
+  while (out.length < n) {
+    // freies Objekt mit kleinster Tiefe; bei einem Zyklus das tiefste verbleibende
+    let pick = -1;
+    let pickFree = false;
+    for (let i = 0; i < n; i++) {
+      const o = objects[i];
+      if (done[i] || !o) continue;
+      const free = (indeg[i] ?? 0) === 0;
+      const p = pick >= 0 ? objects[pick] : undefined;
+      if (
+        pick < 0 ||
+        (free && !pickFree) ||
+        (free === pickFree && p !== undefined && depth(o) < depth(p))
+      ) {
+        pick = i;
+        pickFree = free;
+      }
+    }
+    const o = objects[pick];
+    if (!o) break;
+    done[pick] = true;
+    out.push(o);
+    for (const j of succ[pick] ?? []) indeg[j] = (indeg[j] ?? 0) - 1;
+  }
+  return out;
 }
 
 /** Punkt-in-Polygon-Test (Strahlverfahren) für die Auswahl eines Quaders per Klick. */

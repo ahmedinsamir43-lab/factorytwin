@@ -6,6 +6,9 @@ import type { Snapshot } from '../sim/model/factory-model';
 import {
   VEHICLE_KINDS,
   heatClass,
+  heatColorIndex,
+  heatWidth,
+  spaghettiWidth,
   overlayValue,
   type TrafficOverlay,
   type TrafficSegment,
@@ -228,42 +231,59 @@ export class FactoryScene {
 
   /**
    * Heatmap: Linienbreite und Farbstufe wachsen gemeinsam mit der Klasse, damit die Stufe nicht
-   * allein über Farbe ablesbar ist. Spaghetti: je Fahrzeugart eine parallel versetzte Linie, Breite
-   * proportional zur Wurzel der Durchfahrten (Fläche statt Länge wirkt sonst übertrieben).
+   * allein über Farbe ablesbar ist. Spaghetti: je Fahrzeugart eine Linie, bei mehreren Arten auf
+   * einem Abschnitt parallel versetzt; Breite proportional zur Wurzel der Durchfahrten. Jede Linie
+   * erhält eine Kontur in Schriftfarbe, damit sie auf Weg und Halle mindestens 3 : 1 erreicht
+   * (WCAG 2.1, Kriterium 1.4.11; UI-Review H-2).
    */
   private drawTraffic(): void {
     const g = this.trafficLayer.clear();
     const tr = this.traffic;
     if (!tr) return;
     const t = this.theme;
+    const outline = 0.14;
+    const line = (
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      width: number,
+      color: number,
+    ): void => {
+      g.moveTo(x1, y1)
+        .lineTo(x2, y2)
+        .stroke({ width: width + outline, color: t.text, cap: 'round' });
+      g.moveTo(x1, y1).lineTo(x2, y2).stroke({ width, color, cap: 'round' });
+    };
     if (tr.overlay === 'spaghetti') {
       const max = Math.max(0, ...tr.segments.flatMap((s) => VEHICLE_KINDS.map((k) => s.byKind[k])));
       if (!(max > 0)) return;
-      VEHICLE_KINDS.forEach((kind, i) => {
-        const off = (i - 1) * 0.45;
-        for (const seg of tr.segments) {
-          const v = seg.byKind[kind];
-          if (!(v > 0)) continue;
+      for (const seg of tr.segments) {
+        const kinds = VEHICLE_KINDS.filter((k) => seg.byKind[k] > 0);
+        kinds.forEach((kind, i) => {
+          const width = spaghettiWidth(seg.byKind[kind], max);
+          const off = (i - (kinds.length - 1) / 2) * 0.6;
           const horizontal = seg.from.y === seg.to.y;
           const dx = horizontal ? 0 : off;
           const dy = horizontal ? off : 0;
-          g.moveTo(seg.from.x + dx, seg.from.y + dy)
-            .lineTo(seg.to.x + dx, seg.to.y + dy)
-            .stroke({
-              width: 0.1 + 0.35 * Math.sqrt(v / max),
-              color: t.spaghetti[kind],
-              cap: 'round',
-            });
-        }
-      });
+          line(
+            seg.from.x + dx,
+            seg.from.y + dy,
+            seg.to.x + dx,
+            seg.to.y + dy,
+            width,
+            t.spaghetti[kind],
+          );
+        });
+      }
       return;
     }
+    const n = tr.breaks.length;
     for (const seg of tr.segments) {
       const c = heatClass(overlayValue(seg, tr.overlay), tr.breaks);
       if (c < 0) continue;
-      g.moveTo(seg.from.x, seg.from.y)
-        .lineTo(seg.to.x, seg.to.y)
-        .stroke({ width: 0.3 + 0.2 * c, color: t.heat[c] ?? t.selection, cap: 'round' });
+      const ci = heatColorIndex(c, n);
+      line(seg.from.x, seg.from.y, seg.to.x, seg.to.y, heatWidth(ci), t.heat[ci] ?? t.selection);
     }
   }
 

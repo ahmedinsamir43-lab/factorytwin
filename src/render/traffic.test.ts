@@ -7,8 +7,12 @@ import { RngStreams } from '../sim/core/rng';
 import { FactoryModel } from '../sim/model/factory-model';
 import {
   HEAT_CLASSES,
+  breakDigits,
   heatBreaks,
   heatClass,
+  heatColorIndex,
+  heatWidth,
+  spaghettiWidth,
   overlayValue,
   topSegments,
   trafficSegments,
@@ -96,18 +100,38 @@ describe('Verkehrsauswertung je Wegabschnitt (US-304)', () => {
     expect(segs).toEqual([]);
   });
 
-  it('Klassengrenzen: gleich breit, „schöne“ Schrittweite, Maximum in der obersten Klasse', () => {
+  it('Klassengrenzen: gleich breit, „schöne“ Schrittweite, oberste Klasse belegt', () => {
     expect(heatBreaks(0)).toEqual([]);
-    expect(heatBreaks(37)).toEqual([10, 20, 30, 40, 50]);
+    expect(heatBreaks(37)).toEqual([8, 16, 24, 32, 40]);
     expect(heatBreaks(4.2)).toEqual([1, 2, 3, 4, 5]);
-    const br = heatBreaks(123);
-    expect(br).toHaveLength(HEAT_CLASSES);
-    expect(br[br.length - 1]).toBeGreaterThanOrEqual(123);
-    expect(heatClass(0, br)).toBe(-1);
-    expect(heatClass(123, br)).toBe(heatClass(123, br));
-    expect(heatClass(1e9, br)).toBe(HEAT_CLASSES - 1);
-    expect(heatClass(10, [10, 20, 30, 40, 50])).toBe(0);
-    expect(heatClass(10.01, [10, 20, 30, 40, 50])).toBe(1);
+    // gröbere Stufung ließe Klassen leer; hier sind alle belegt bzw. leere obere entfallen
+    expect(heatBreaks(26)).toEqual([6, 12, 18, 24, 30]);
+    expect(heatBreaks(0.1)).toEqual([0.02, 0.04, 0.06, 0.08, 0.1]);
+    expect(heatBreaks(10)).toEqual([2, 4, 6, 8, 10]);
+    for (const max of [0.37, 1, 7.7, 26, 51, 86.4, 123, 260, 999]) {
+      const br = heatBreaks(max);
+      expect(br.length).toBeGreaterThanOrEqual(1);
+      expect(br.length).toBeLessThanOrEqual(HEAT_CLASSES);
+      expect(br[br.length - 1]).toBeGreaterThanOrEqual(max);
+      // das Maximum liegt in der obersten Klasse, diese erhält die stärkste Farbstufe
+      expect(heatClass(max, br)).toBe(br.length - 1);
+      expect(heatColorIndex(br.length - 1, br.length)).toBe(HEAT_CLASSES - 1);
+    }
+    expect(heatClass(0, [10, 20])).toBe(-1);
+    expect(heatClass(1e9, [10, 20])).toBe(1);
+    expect(heatClass(10, [10, 20, 30])).toBe(0);
+    expect(heatClass(10.01, [10, 20, 30])).toBe(1);
+  });
+
+  it('Nachkommastellen der Klassengrenzen und Linienbreiten', () => {
+    expect(breakDigits(20)).toBe(0);
+    expect(breakDigits(1.5)).toBe(1);
+    expect(breakDigits(0.25)).toBe(2);
+    expect(breakDigits(0.02)).toBe(2);
+    expect(heatWidth(4)).toBeGreaterThan(heatWidth(0));
+    expect(spaghettiWidth(0, 10)).toBe(0.25);
+    expect(spaghettiWidth(10, 10)).toBe(1);
+    expect(spaghettiWidth(2.5, 10)).toBeCloseTo(0.625, 9);
   });
 
   it('Rangliste nach gewählter Kennzahl ohne unbelastete Abschnitte', () => {

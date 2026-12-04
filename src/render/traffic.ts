@@ -114,16 +114,47 @@ export function trafficSegments(
 /** Anzahl der Klassen der Heatmap; fünf Stufen sind sicher unterscheidbar (A-65). */
 export const HEAT_CLASSES = 5;
 
+/** „Schöne“ Schrittweiten je Dekade; fein genug, dass fast immer fünf Klassen belegt sind. */
+const NICE_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+
 /**
- * Klassengrenzen 0 < b1 < … < b5 = Maximum als „schöne“ Zahlen. Gleich breite Klassen statt
- * Quantilen, damit die Legende Mengen und keine Ränge zeigt; leere Abschnitte bilden keine Klasse.
+ * Klassengrenzen 0 < b1 < … < bn ≥ Maximum als „schöne“ Zahlen, n ≤ HEAT_CLASSES. Gleich breite
+ * Klassen statt Quantilen, damit die Legende Mengen und keine Ränge zeigt. Leere obere Klassen
+ * entfallen, damit der stärkste Abschnitt immer in der obersten Klasse liegt (UI-Review M-1).
  */
 export function heatBreaks(max: number): number[] {
   if (!(max > 0)) return [];
   const raw = max / HEAT_CLASSES;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => s >= raw) ?? 10 * mag;
-  return Array.from({ length: HEAT_CLASSES }, (_, i) => step * (i + 1));
+  const step = NICE_STEPS.map((f) => f * mag).find((s) => s >= raw * (1 - 1e-12)) ?? 10 * mag;
+  const n = Math.min(HEAT_CLASSES, Math.max(1, Math.ceil(max / step - 1e-9)));
+  return Array.from({ length: n }, (_, i) => Number((step * (i + 1)).toPrecision(12)));
+}
+
+/**
+ * Farbstufe 0 … HEAT_CLASSES − 1 für Klasse `cls` von `n` belegten Klassen: Die oberste belegte
+ * Klasse erhält immer die stärkste Stufe.
+ */
+export function heatColorIndex(cls: number, n: number): number {
+  return HEAT_CLASSES - n + cls;
+}
+
+/** Linienbreite der Heatmap je Farbstufe in m (auch für die Legende). */
+export function heatWidth(colorIndex: number): number {
+  return 0.3 + 0.2 * colorIndex;
+}
+
+/** Linienbreite im Spaghetti-Diagramm in m: Wurzel der Durchfahrten, mindestens 0,25 m. */
+export function spaghettiWidth(value: number, max: number): number {
+  return max > 0 ? 0.25 + 0.75 * Math.sqrt(Math.max(0, value) / max) : 0.25;
+}
+
+/** Nachkommastellen für Klassengrenzen mit Schrittweite `step`, z. B. 0,25 → 2, 1,5 → 1, 20 → 0. */
+export function breakDigits(step: number): number {
+  if (!(step > 0)) return 0;
+  for (let d = 0; d <= 6; d++)
+    if (Math.abs(Math.round(step * 10 ** d) - step * 10 ** d) < 1e-9) return d;
+  return 6;
 }
 
 /** Klasse 0 … HEAT_CLASSES − 1 für einen Wert > 0; −1 für 0 (nicht befahren bzw. keine Wartezeit). */

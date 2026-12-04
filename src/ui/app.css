@@ -1090,20 +1090,33 @@ button.primary[aria-disabled='true'] {
 }
 
 .traffic-panel {
+  /* oben unter den Ansichtsreitern verankert: Auswahl springt beim Umschalten nicht (UI-Review M-3) */
   position: absolute;
   right: 0.5rem;
-  bottom: 0.5rem;
+  top: 3rem;
   z-index: 20;
-  max-width: min(22rem, calc(100% - 1rem));
-  max-height: calc(100% - 4rem);
+  max-width: min(20rem, calc(100% - 1rem));
+  max-height: calc(100% - 4.5rem);
   overflow: auto;
-  padding: 0.5rem 0.75rem;
+  padding: 0.4rem 0.6rem;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: 0 1px 4px var(--shadow);
   font-size: 0.85rem;
+}
+
+.traffic-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.traffic-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
 }
 
 .traffic-panel fieldset {
@@ -1133,10 +1146,11 @@ button.primary[aria-disabled='true'] {
 
 .traffic-legend {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: 0.4rem 0 0;
   padding: 0;
-  display: grid;
-  gap: 0.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
 }
 
 .traffic-legend li {
@@ -1151,8 +1165,26 @@ button.primary[aria-disabled='true'] {
   border-radius: 2px;
 }
 
-.traffic-swatch.line {
-  height: 4px;
+.traffic-swatch {
+  outline: 1px solid var(--text);
+}
+
+.traffic-swatch.neutral {
+  background: var(--text-muted);
+}
+
+.traffic-note p {
+  margin: 0.25rem 0 0;
+}
+
+/* schmale Ansicht: Panel über die volle Breite, eingeklappt startend */
+@media (max-width: 900px) {
+  .traffic-panel {
+    left: 0.5rem;
+    right: 0.5rem;
+    max-width: none;
+    max-height: 45%;
+  }
 }
 
 .traffic-top ol {

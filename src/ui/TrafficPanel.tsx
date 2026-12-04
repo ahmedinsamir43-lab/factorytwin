@@ -1,14 +1,19 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { buildWayGraph } from '../domain/layout/way-graph';
 import { canvasTheme } from '../render/palette';
 import {
   TRAFFIC_OVERLAYS,
   VEHICLE_KINDS,
+  breakDigits,
   heatBreaks,
+  heatColorIndex,
+  heatWidth,
   overlayValue,
+  spaghettiWidth,
   topSegments,
   trafficSegments,
   type TrafficOverlay,
+  type TrafficSegment,
 } from '../render/traffic';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
@@ -21,11 +26,18 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** Anzahl der Abschnitte in der Textliste (Zugang ohne Zeichenfläche). */
 const TOP_N = 5;
+/** Darstellungsmaßstab der Legendenstriche: Pixel je Meter Linienbreite. */
+const LEGEND_PX_PER_M = 8;
+/** Unter dieser Breite startet das Panel eingeklappt (UI-Review H-3). */
+const COMPACT_BELOW_PX = 900;
+
+const initiallyCollapsed = () =>
+  typeof window !== 'undefined' && window.innerWidth < COMPACT_BELOW_PX;
 
 /**
  * Verkehrsauswertung nach einem abgeschlossenen Lauf (US-304): Heatmap der Durchfahrten bzw.
- * Wartezeiten je Wegabschnitt und Spaghetti-Diagramm je Fahrzeugart, ein- und ausblendbar, mit
- * Legende und Textliste der am stärksten belasteten Abschnitte.
+ * Wartezeiten je Wegabschnitt und Verkehrsfluss nach Fahrzeugart (Spaghetti-Diagramm), ein- und
+ * ausblendbar, mit Legende und Textliste der am stärksten belasteten Abschnitte.
  */
 export function TrafficPanel() {
   const t = useT();
@@ -35,19 +47,26 @@ export function TrafficPanel() {
   const overlay = useUiStore((s) => s.trafficOverlay);
   const view = useUiStore((s) => s.view);
   const theme = canvasTheme(useResolvedTheme() === 'dark');
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
 
   const hours = scenario ? scenario.experiment.runLengthS / 3600 : 0;
   const segments = useMemo(
     () => (scenario && result ? trafficSegments(buildWayGraph(scenario), result, hours) : []),
     [scenario, result, hours],
   );
-  const breaks = useMemo(
-    () =>
-      overlay === 'off' || overlay === 'spaghetti'
-        ? []
-        : heatBreaks(Math.max(0, ...segments.map((s) => overlayValue(s, overlay)))),
+  const max = useMemo(
+    () => (overlay === 'off' ? 0 : Math.max(0, ...segments.map((s) => overlayValue(s, overlay)))),
     [segments, overlay],
   );
+  // Wartezeiten unter 1 min/h in Sekunden je Stunde zeigen, sonst steht überall „0,0“ (UI-Review H-1);
+  // die Klassengrenzen werden in der angezeigten Einheit „schön“ gewählt
+  const waitInSeconds = overlay === 'wait' && max < 1;
+  const scale = waitInSeconds ? 60 : 1;
+  const shownBreaks = useMemo(
+    () => (overlay === 'passes' || overlay === 'wait' ? heatBreaks(max * scale) : []),
+    [overlay, max, scale],
+  );
+  const breaks = useMemo(() => shownBreaks.map((b) => b / scale), [shownBreaks, scale]);
 
   const shown = result !== undefined;
   useEffect(() => {
@@ -65,15 +84,71 @@ export function TrafficPanel() {
 
   if (!scenario || !result || view !== 'layout') return null;
 
-  const unit = overlay === 'wait' ? t('traffic.unit.wait') : t('traffic.unit.passes');
-  const digits = (v: number) => (v >= 10 ? 0 : 1);
+  const unit =
+    overlay === 'wait'
+      ? t(waitInSeconds ? 'traffic.unit.waitS' : 'traffic.unit.wait')
+      : t('traffic.unit.passes');
+  const digits = breakDigits(shownBreaks[0] ?? 0);
+  const waitText = (minPerH: number) =>
+    minPerH < 1
+      ? `${num(minPerH * 60, 0)} ${t('traffic.unit.waitS')}`
+      : `${num(minPerH, 1)} ${t('traffic.unit.wait')}`;
   const top = overlay === 'off' ? [] : topSegments(segments, overlay, TOP_N);
   const empty = overlay !== 'off' && top.length === 0;
+  const kindsPresent = VEHICLE_KINDS.filter((k) => segments.some((s) => s.byKind[k] > 0));
+  const coord = (v: number) => num(v, Number.isInteger(v) ? 0 : 1);
+  const label = (s: TrafficSegment) => {
+    // aufsteigend ordnen, damit die Richtung nicht vom Knotenindex abhängt (UI-Review M-2)
+    const [a, b] =
+      s.from.x < s.to.x || (s.from.x === s.to.x && s.from.y <= s.to.y)
+        ? [s.from, s.to]
+        : [s.to, s.from];
+    return t('traffic.segment', {
+      way: s.wayId,
+      x1: coord(a.x),
+      y1: coord(a.y),
+      x2: coord(b.x),
+      y2: coord(b.y),
+      len: num(s.lengthM, 0),
+    });
+  };
+  const detail = (s: TrafficSegment) => {
+    const passes = `${num(s.passesPerH, 1)} ${t('traffic.unit.passes')}`;
+    if (overlay === 'wait') return `${waitText(s.waitMinPerH)} · ${passes}`;
+    if (overlay === 'spaghetti')
+      return `${passes} (${VEHICLE_KINDS.filter((k) => s.byKind[k] > 0)
+        .map((k) => `${t(`vehicle.${k}`)} ${num(s.byKind[k], 1)}`)
+        .join(', ')})`;
+    // Wartezeit nur nennen, wenn sie nicht auf 0 gerundet würde
+    return s.waitMinPerH * 60 >= 0.5 ? `${passes} · ${waitText(s.waitMinPerH)}` : passes;
+  };
+  // Spaghetti: Breite bezieht sich auf die stärkste Fahrzeugart je Abschnitt wie in der Szene
+  const maxKind = Math.max(0, ...segments.flatMap((s) => VEHICLE_KINDS.map((k) => s.byKind[k])));
+  const refs = maxKind > 0 ? [maxKind, maxKind / 4].map((v) => Number(v.toPrecision(2))) : [];
 
   return (
-    <section className="traffic-panel" aria-labelledby="traffic-title">
+    <section
+      className={collapsed ? 'traffic-panel collapsed' : 'traffic-panel'}
+      aria-labelledby="traffic-title"
+    >
+      <div className="traffic-head">
+        <h2 id="traffic-title" className="traffic-title">
+          {t('traffic.title')}
+        </h2>
+        <button
+          type="button"
+          className="link small"
+          aria-expanded={!collapsed}
+          aria-controls="traffic-body"
+          onClick={() => {
+            setCollapsed((c) => !c);
+          }}
+        >
+          {collapsed ? t('traffic.expand') : t('traffic.collapse')}
+        </button>
+      </div>
       <fieldset>
-        <legend id="traffic-title">{t('traffic.title')}</legend>
+        <legend className="sr-only">{t('traffic.mode')}</legend>
         <div className="traffic-options">
           {TRAFFIC_OVERLAYS.map((o: TrafficOverlay) => (
             <label key={o}>
@@ -92,68 +167,90 @@ export function TrafficPanel() {
         </div>
       </fieldset>
 
-      {overlay !== 'off' && (
-        <>
+      {overlay !== 'off' && !collapsed && (
+        <div id="traffic-body">
           {empty ? (
             <p className="muted small">
               {overlay === 'wait' ? t('traffic.noWait') : t('traffic.noPasses')}
             </p>
           ) : overlay === 'spaghetti' ? (
-            <ul className="traffic-legend" aria-label={t('traffic.legend')}>
-              {VEHICLE_KINDS.filter((k) => segments.some((s) => s.byKind[k] > 0)).map((k) => (
+            <ul
+              className="traffic-legend"
+              aria-label={t('traffic.legendOf', { what: t('traffic.unit.passes') })}
+            >
+              {kindsPresent.map((k) => (
                 <li key={k}>
                   <span
-                    className="traffic-swatch line"
-                    style={{ background: hex(theme.spaghetti[k]) }}
+                    className="traffic-swatch"
+                    style={{
+                      background: hex(theme.spaghetti[k]),
+                      height: `${Math.round(spaghettiWidth(maxKind, maxKind) * LEGEND_PX_PER_M)}px`,
+                    }}
                     aria-hidden="true"
                   />
                   {t(`vehicle.${k}`)}
                 </li>
               ))}
-              <li className="muted">{t('traffic.spaghetti.width')}</li>
+              {refs.map((v) => (
+                <li key={v} className="muted">
+                  <span
+                    className="traffic-swatch neutral"
+                    style={{
+                      height: `${Math.max(2, Math.round(spaghettiWidth(v, maxKind) * LEGEND_PX_PER_M))}px`,
+                    }}
+                    aria-hidden="true"
+                  />
+                  {num(v, v >= 10 ? 0 : 1)} {t('traffic.unit.passes')}
+                </li>
+              ))}
             </ul>
           ) : (
-            <ul className="traffic-legend" aria-label={t('traffic.legend')}>
-              {breaks.map((b, i) => {
-                const lo = i === 0 ? 0 : (breaks[i - 1] ?? 0);
+            <ul className="traffic-legend" aria-label={t('traffic.legendOf', { what: unit })}>
+              {shownBreaks.map((b, i) => {
+                const lo = i === 0 ? 0 : (shownBreaks[i - 1] ?? 0);
+                const ci = heatColorIndex(i, shownBreaks.length);
                 return (
                   <li key={b}>
                     <span
                       className="traffic-swatch"
-                      style={{ background: hex(theme.heat[i] ?? 0), height: `${4 + 3 * i}px` }}
+                      style={{
+                        background: hex(theme.heat[ci] ?? 0),
+                        height: `${Math.round(heatWidth(ci) * LEGEND_PX_PER_M)}px`,
+                      }}
                       aria-hidden="true"
                     />
                     {i === 0
-                      ? t('traffic.range.first', { hi: num(b, digits(b)) })
-                      : t('traffic.range', { lo: num(lo, digits(lo)), hi: num(b, digits(b)) })}
+                      ? t('traffic.range.first', { hi: num(b, digits) })
+                      : t('traffic.range', {
+                          lo: num(lo, digits),
+                          hi: num(b, digits),
+                        })}
                   </li>
                 );
               })}
               <li className="muted">{unit}</li>
+              <li className="muted">
+                {overlay === 'wait' ? t('traffic.noLine.wait') : t('traffic.noLine.passes')}
+              </li>
             </ul>
           )}
           {!empty && (
             <details className="traffic-top">
-              <summary className="small">{t('traffic.top', { n: top.length })}</summary>
+              <summary className="small">{t(`traffic.top.${overlay}`, { n: top.length })}</summary>
               <ol className="small">
                 {top.map((s) => (
                   <li key={s.key}>
-                    {t('traffic.segment', {
-                      way: s.wayId,
-                      x1: num(s.from.x, 0),
-                      y1: num(s.from.y, 0),
-                      x2: num(s.to.x, 0),
-                      y2: num(s.to.y, 0),
-                    })}
-                    : {num(s.passesPerH, 1)} {t('traffic.unit.passes')}
-                    {s.waitMinPerH > 0 && ` · ${num(s.waitMinPerH, 1)} ${t('traffic.unit.wait')}`}
+                    {label(s)}: {detail(s)}
                   </li>
                 ))}
               </ol>
             </details>
           )}
-          <p className="muted small">{t('traffic.note', { h: num(hours, 1) })}</p>
-        </>
+          <details className="traffic-note">
+            <summary className="small">{t('traffic.noteTitle')}</summary>
+            <p className="muted small">{t('traffic.note', { h: num(hours, 1) })}</p>
+          </details>
+        </div>
       )}
     </section>
   );

@@ -141,11 +141,11 @@ export default function ComparisonPanel() {
   const plain = (v: number, digits: number) =>
     `${v < 0 && Math.abs(v) >= 0.5 * 10 ** -digits ? '−' : ''}${num(Math.abs(v), digits)}`;
   // so viele Stellen, dass ein von 0 verschiedener Wert nicht als „0,0 %“ erscheint
-  const signedPct = (v: number) => {
+  const pctDigits = (v: number) => {
     const a = Math.abs(v * 100);
-    const d = a > 0 && a < 0.05 ? Math.min(3, 1 - Math.floor(Math.log10(a))) : 1;
-    return `${signed(v * 100, d)} %`;
+    return a > 0 && a < 0.05 ? Math.min(3, 1 - Math.floor(Math.log10(a))) : 1;
   };
+  const signedPct = (v: number) => `${signed(v * 100, pctDigits(v))} %`;
   const warnP = (def: KpiDef) => num((def.warnHigh ?? 0) * 100, 0);
   const unitOf = (def: KpiDef) =>
     def.unit === '' ? t('exp.count') : def.unit === '%' ? '%' : t(def.unit);
@@ -442,7 +442,7 @@ export default function ComparisonPanel() {
                         {/* relativ nur für Mengen und Zeiten; nicht für Anteile (Pp.) und seltene Ereignisse */}
                         {pct || def.rare || k.rel === undefined || k.relHalfWidth === undefined
                           ? '–'
-                          : `${signedPct(k.rel)} ± ${num(k.relHalfWidth * 100, 1)} %`}
+                          : `${signedPct(k.rel)} ± ${num(k.relHalfWidth * 100, pctDigits(k.relHalfWidth))} %`}
                       </td>
                       {([k.meanA, k.meanB] as const).map((m, j) => {
                         const runs = j === 0 ? cmp.runsA : cmp.runsB;

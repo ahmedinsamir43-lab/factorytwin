@@ -238,7 +238,6 @@ export function App() {
         <div className="stage">
           <CanvasView />
           <StopBanner />
-          <TrafficPanel />
           <div className="view-tabs" role="tablist" aria-label={t('app.view')}>
             {VIEWS.map((v) => (
               <button
@@ -275,6 +274,7 @@ export function App() {
               </button>
             ))}
           </div>
+          <TrafficPanel />
           {view === 'analysis' && (
             <div
               className="dash-overlay"

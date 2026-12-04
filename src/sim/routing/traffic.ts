@@ -35,6 +35,8 @@ interface AgentRt {
   edge: number | undefined;
   waitingFor: number | undefined;
   waitSince: number;
+  /** Angehalten durch Pause oder Störung: Diese Zeit zählt nicht als Wartezeit im Wegenetz. */
+  held: boolean;
 }
 
 interface EdgeRt {
@@ -83,6 +85,7 @@ export class TrafficControl {
       edge: undefined,
       waitingFor: undefined,
       waitSince: 0,
+      held: false,
     });
   }
 
@@ -159,7 +162,7 @@ export class TrafficControl {
       e.queue.shift();
       head.waitingFor = undefined;
       e.waitCount++;
-      e.waitSumS += this.now() - head.waitSince;
+      if (!head.held) e.waitSumS += this.now() - head.waitSince;
       this.deadlocked.delete(head.agent.id);
       const prev = head.edge;
       head.edge = edge;
@@ -237,7 +240,7 @@ export class TrafficControl {
     const i = e.queue.indexOf(a);
     if (i >= 0) e.queue.splice(i, 1);
     e.waitCount++;
-    e.waitSumS += this.now() - a.waitSince;
+    if (!a.held) e.waitSumS += this.now() - a.waitSince;
     a.waitingFor = undefined;
     // Andere Mitglieder bleiben verklemmt, bis sie zugeteilt werden; die Markierung des
     // Umgeplanten entfällt.
@@ -301,6 +304,22 @@ export class TrafficControl {
       'traffic.deadlocksOpen': this.deadlockLog.filter((d) => d.resolvedBy === undefined).length,
       'traffic.waitingAtEnd': this.waitingNow,
     };
+  }
+
+  /**
+   * Pause bzw. Störung eines Fahrzeugs beginnt oder endet. Ein wartendes Fahrzeug behält seinen
+   * Platz in der Warteschlange; die angehaltene Zeit zählt aber nicht als Wartezeit im Wegenetz,
+   * sondern als Pause bzw. Störung (Konsistenz mit den Zustandszeiten, Prüflauf 7).
+   */
+  setHeld(agentId: string, held: boolean): void {
+    const a = this.agents.get(agentId);
+    if (!a || a.held === held) return;
+    const now = this.now();
+    if (a.waitingFor !== undefined) {
+      if (held) this.edgeRt(a.waitingFor).waitSumS += now - a.waitSince;
+      else a.waitSince = now;
+    }
+    a.held = held;
   }
 
   /**

@@ -697,6 +697,7 @@ export class FactoryModel {
           const t = holder.t;
           if (!t) return;
           t.timer.set(this.sim.now, t.bd.display(t.state));
+          this.traffic.setHeld(t.vehicleId, t.bd.held);
           if (t.bd.down && !t.wasDown) this.onVehicleFailed(t.vehicleId, t.type.widthM);
           t.wasDown = t.bd.down;
         },

@@ -1,7 +1,10 @@
 import { formatCalendarClock } from '../render/interpolation';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
-import { useT } from './useT';
+import { useFormatWhen, useT } from './useT';
+
+/** Anzeigedauer des Hinweises auf eine aufgelöste Verklemmung in Simulationszeit. */
+const RESOLVED_INFO_S = 1800;
 
 /**
  * Hinweise über der Zeichenfläche: Verklemmung im Wegenetz (Befund H4), Pause bzw. schichtfreie Zeit
@@ -23,16 +26,10 @@ export function StopBanner() {
  */
 function DeadlockBanner() {
   const t = useT();
+  const when = useFormatWhen();
   const deadlocks = useRunStore((s) => s.snapshot?.deadlocks);
-  const calendar = useScenarioStore((s) => s.scenario?.calendar);
+  const now = useRunStore((s) => s.snapshot?.time ?? 0);
   if (!deadlocks || deadlocks.length === 0) return null;
-  const when = (s: number) =>
-    formatCalendarClock(
-      s,
-      calendar?.startWeekday ?? 1,
-      calendar?.startTime ?? '00:00',
-      t('run.weekdays').split(','),
-    );
   const open = deadlocks.filter((d) => d.resolvedBy === undefined);
   const first = open[0];
   if (first) {
@@ -44,7 +41,8 @@ function DeadlockBanner() {
     );
   }
   const last = deadlocks[deadlocks.length - 1];
-  if (!last) return null;
+  // Hinweis auf aufgelöste Verklemmungen nur kurz einblenden (Befund N-2); Zählung in der Kennzahl
+  if (!last || now - last.timeS > RESOLVED_INFO_S) return null;
   return (
     <p className="stop-banner info" role="status">
       ↻{' '}

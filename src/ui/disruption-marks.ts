@@ -6,9 +6,6 @@ export interface DisruptionMark {
   readonly text: string;
 }
 
-/** Marken näher als dieser Anteil der Laufzeit werden zu einer Gruppe zusammengefasst. */
-const CLUSTER_SHARE = 0.02;
-
 type Translate = ReturnType<typeof useT>;
 
 /** Geplante Störereignisse (US-209) als Zeitpunkte mit Beschreibung, zeitlich sortiert. */
@@ -41,16 +38,21 @@ export function disruptionMarks(scenario: Scenario | undefined, t: Translate): D
   return marks.sort((a, b) => a.at - b.at);
 }
 
-/** Fasst zeitlich benachbarte Marken zusammen, damit sie einzeln bedienbar bleiben. */
+/**
+ * Fasst zeitlich benachbarte Marken zusammen, damit sie sich nicht überdecken (Befund M-1): Eine Marke
+ * kommt in die vorige Gruppe, wenn ihr Abstand zum letzten Element der Gruppe kleiner ist als
+ * `minShare` der Laufzeit (Markenbreite plus Abstand, bezogen auf die Breite der Zeitleiste).
+ */
 export function clusterMarks(
   marks: readonly DisruptionMark[],
   endTime: number,
+  minShare: number,
 ): DisruptionMark[][] {
   const groups: DisruptionMark[][] = [];
   for (const m of marks) {
     const last = groups[groups.length - 1];
-    const head = last?.[0];
-    if (last && head && (m.at - head.at) / endTime < CLUSTER_SHARE) last.push(m);
+    const tail = last?.[last.length - 1];
+    if (last && tail && (m.at - tail.at) / endTime < minShare) last.push(m);
     else groups.push([m]);
   }
   return groups;

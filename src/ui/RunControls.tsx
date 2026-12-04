@@ -132,11 +132,11 @@ export function RunControls() {
       </div>
       <div className="clock">
         <span className="muted">{t('run.clock')}</span> <strong>{clockText}</strong>
-        {endTime > 0 && <DisruptionTimeline endTime={endTime} />}
         <span className="muted" role="status">
           {t(`run.status.${status}`)}
         </span>
       </div>
+      {endTime > 0 && <DisruptionTimeline endTime={endTime} />}
       {blocking > 0 && (
         <p id="run-blocked" className="error" role="status">
           {t('run.blocked', { n: blocking })}

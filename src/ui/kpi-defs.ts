@@ -29,7 +29,7 @@ export const KPI_DEFS: readonly KpiDef[] = [
   { key: 'tugger.tourTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
   { key: 'tugger.loadFactorMean', unit: '%', format: 'pct', digits: 1 },
   { key: 'tugger.distanceKm', unit: 'unit.km', format: 'num', digits: 2 },
-  { key: 'forklift.utilization', unit: '%', format: 'pct', digits: 1 },
+  { key: 'forklift.utilization', unit: '%', format: 'pct', digits: 1, optional: true },
   { key: 'agv.utilization', unit: '%', format: 'pct', digits: 1, optional: true },
   { key: 'forklift.lineLeadTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
   { key: 'inbound.dwellMeanMin', unit: 'unit.min', format: 'num', digits: 0 },

@@ -157,6 +157,7 @@ export const de = {
   'panel.deleteWay': 'Weg löschen',
   'panel.missingTable': 'Fehlteilereignisse je Sachnummer',
   'panel.stationUtil': 'Auslastung Stationen (arbeitet)',
+  'panel.warnOutOfRange': 'Warnung: außerhalb des Toleranzbereichs',
   'panel.showDef': 'Definition anzeigen',
   'kpi.stopOverrunMin': 'davon Taktüberschreitung',
   'kpi.stopOverrunMin.def':

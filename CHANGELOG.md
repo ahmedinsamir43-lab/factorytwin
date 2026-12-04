@@ -41,8 +41,29 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - US-210: Leergut bis zum Warenausgang: Bestand am Leergutsammelplatz, Rückverladung auf die Shuttles nach der
   Entladung, Erhaltung der Ladungsträger; Kennzahlen `empties.loadedOutLT`, `empties.stockMeanLT` (A-36).
 
+- US-212 (Ergänzung): zulässige Auftragsarten je Fahrzeugtyp (`vehicleType.jobKinds`: `truck`, `storageRack`, `floor`);
+  FTS führen standardmäßig nur Übergaben am Boden aus; Schemaregeln für den Transportpool bei Anlieferung und
+  Bestellpunktverfahren (A-51, ADR-0011).
+- Kennzahlen: `agv.utilization` (FTS getrennt), `traffic.deadlocksResolved`, `traffic.deadlocksOpen`, `jis.*`,
+  `empties.*`, `inbound.*`, `storage.*`, `forklift.*`, `stopShare` und `stop*Min`, Personalkennzahlen
+  (`personnel.*`, `shift.*`); Definitionen in `docs/datenmodell.md`, Abschn. 3.1.
+- Dokumentation: ADR-0011 (Transportpool), ADR-0012 (JIS-Sequenzmodell), ADR-0013 (Deadlock-Auflösung),
+  ADR-0014 (Betriebszeit als Bezugsgröße); Annahmen A-07 bis A-58; Prüfläufe 6 bis 11 in `docs/validierung.md`.
+
 ### Geändert
 
+- Leergut-Rückverladung in Stapeln: optionales Feld `dock.emptiesPerTrip` (Standard 1, Demo 2), LKW-Standzeit im
+  Sollfall 64 statt 84 min (A-57). Wartezeit im Wegenetz ohne Pause und Störung des wartenden Fahrzeugs (A-58).
+- UI-Nachprüfung 3: Zeitleiste in eigener Zeile der Fußleiste ohne Überlauf (H-1), Gruppierung der Störungsmarken
+  nach Bildschirmabstand (M-1), Warnkacheln mit Symbol und Screenreader-Text (M-2), gemeinsames Zeitformat für Banner
+  und Zeitleiste (M-3), Ereignisliste als Popover mit Escape (M-4), Zielgröße 24 px (N-3), Legende der
+  Einschwingphase (N-1), Hinweis auf aufgelöste Verklemmungen nur 30 min (N-2).
+- Befunde nach Prüflauf 9 und Review: Torfreigabe nach der letzten Leergut-Abgabe (V-23, `e212973`); Durchlaufzeit
+  zählt ab dem Einsteuern in die Linie, nicht ab dem JIS-Sequenzabruf (K-neu-1, A-54); Verklemmungshinweis nur für
+  ungelöste Fälle (H-neu-1, A-56); barrierearme Störungszeitleiste; Auslastung von Stapler und FTS getrennt
+  (H-neu-3, A-55); doppelte Legendenzeile Routenzug entfernt, Fahrzeugzustände nach den Importen (N-neu-1, N-neu-2).
+- Befunde `sim-validator` Prüflauf 8 (Zwischenlauf): JIS-Sequenzkorrektur bei überlappenden Vertauschungen und FIFO-Anlieferung
+  (V-19); Stillstandsanteil in Betriebszeit einschließlich Personalmangel (V-21).
 - Wareneingang nach `logistik-reviewer`: Torzuschlag, höchstens ein Stapler je Tor, Entladen in eine WE-Zone
   mit anschließender Einlagerung (A-35); Lagerkapazität in Lagerplätzen als wirksame Grenze (320 LE, A-30);
   Vorrang der Linienversorgung in der Staplerdisposition (A-32); sechster Stapler; Leergutplatz 50 LT.

@@ -106,6 +106,8 @@ interface UnloadedLE {
 interface DockRt {
   readonly doors: number;
   readonly perDoor: number;
+  /** Leer-LT je Spiel bei der Rückverladung (Stapel, A-57). */
+  readonly emptiesPerTrip: number;
   readonly unloadTime: Dist;
   readonly overhead: Dist;
   inUse: number;
@@ -291,6 +293,7 @@ export class Intralogistics {
             const f = this.forklifts[index];
             if (!f) return;
             f.timer.set(host.sim.now, f.bd.display(f.state));
+            host.traffic.setHeld(f.id, f.bd.held);
             if (f.bd.down && !f.wasDown) this.onForkliftFailed(f);
             f.wasDown = f.bd.down;
           },
@@ -374,6 +377,7 @@ export class Intralogistics {
         this.docks.set(o.id, {
           doors: o.doors,
           perDoor: o.forkliftsPerDoor ?? 1,
+          emptiesPerTrip: o.emptiesPerTrip ?? 1,
           unloadTime: o.unloadTimePerUnitS ?? { kind: 'const', value: 60 },
           overhead: o.truckOverheadS ?? { kind: 'const', value: 600 },
           inUse: 0,
@@ -658,7 +662,9 @@ export class Intralogistics {
   private releaseEmptiesOrder(truck: Truck, empId: string): void {
     const w = this.host.scenario.inbound?.windows[truck.window];
     if (!w || truck.emptiesToRelease <= 0) return;
-    truck.emptiesToRelease--;
+    // je Spiel ein Stapel aus bis zu `emptiesPerTrip` Leer-LT (A-57)
+    const qty = Math.min(this.docks.get(w.dockId)?.emptiesPerTrip ?? 1, truck.emptiesToRelease);
+    truck.emptiesToRelease -= qty;
     truck.emptiesInFlight++;
     this.enqueue({
       id: this.nextOrderId++,
@@ -666,7 +672,7 @@ export class Intralogistics {
       fromAp: this.forkliftAp(empId),
       toAp: this.forkliftAp(w.dockId),
       targetKey: '',
-      qtyLT: 1,
+      qtyLT: qty,
       created: this.host.sim.now,
       truck,
       emptiesId: empId,
@@ -865,8 +871,8 @@ export class Intralogistics {
     if (f.loadedOnto) {
       const { truck, emptiesId } = f.loadedOnto;
       f.loadedOnto = undefined;
+      this.emptiesLoaded += f.carryingEmpty;
       f.carryingEmpty = 0;
-      this.emptiesLoaded++;
       truck.emptiesInFlight--;
       if (emptiesId) this.releaseEmptiesOrder(truck, emptiesId);
       if (truck.emptiesInFlight === 0 && truck.emptiesToRelease === 0) this.releaseTruck(truck);
@@ -932,11 +938,12 @@ export class Intralogistics {
           // Leer-GLT am Leergutplatz aufnehmen (US-210)
           const emp = order.emptiesId ? this.empties.get(order.emptiesId) : undefined;
           if (emp) {
-            emp.reserved = Math.max(0, emp.reserved - 1);
-            emp.stock = Math.max(0, emp.stock - 1);
+            emp.reserved = Math.max(0, emp.reserved - order.qtyLT);
+            emp.stock = Math.max(0, emp.stock - order.qtyLT);
             emp.fill.update(now, emp.stock);
           }
-          f.carryingEmpty = 1;
+          // ein Stapel wird mit einer Lastaufnahme aufgenommen (A-57)
+          f.carryingEmpty = order.qtyLT;
           duration = this.dur(f, f.type.loadTimePerLtS);
           this.setState(f, 'handling');
           break;

@@ -801,7 +801,8 @@
           "mode": 600,
           "max": 900
         },
-        "emptiesFromId": "EMP-1"
+        "emptiesFromId": "EMP-1",
+        "emptiesPerTrip": 2
       }
     ],
     "ways": [

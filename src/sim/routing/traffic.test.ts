@@ -98,6 +98,39 @@ describe('TrafficControl – Segmentreservierung (US-204)', () => {
     expect(granted).toEqual(['B', 'C']); // B (8 m) und C (2 m) passen gemeinsam
   });
 
+  it('Pause bzw. Störung während des Wartens zählt nicht als Wartezeit im Wegenetz', () => {
+    const { tc, at } = setup([4]);
+    tc.register({ id: 'A', lengthM: 3 });
+    tc.register({ id: 'B', lengthM: 3 });
+    tc.request('A', 0);
+    at(10);
+    expect(tc.request('B', 0)).toBe(false);
+    at(30);
+    tc.setHeld('B', true); // Pausenbeginn nach 20 s Warten
+    at(930);
+    tc.setHeld('B', false); // Pausenende nach 900 s
+    at(940);
+    tc.leave('A');
+    expect(tc.edgeOf('B')).toBe(0);
+    // 20 s vor und 10 s nach der Pause; die Pause selbst zählt nicht
+    expect(tc.kpis()['traffic.waitTotalMin']).toBeCloseTo(30 / 60, 9);
+    expect(tc.kpis()['traffic.waitEvents']).toBe(1);
+  });
+
+  it('Zuteilung während der Pause: nur die Wartezeit vor der Pause zählt', () => {
+    const { tc, at } = setup([4]);
+    tc.register({ id: 'A', lengthM: 3 });
+    tc.register({ id: 'B', lengthM: 3 });
+    tc.request('A', 0);
+    expect(tc.request('B', 0)).toBe(false);
+    at(50);
+    tc.setHeld('B', true);
+    at(200);
+    tc.leave('A');
+    tc.setHeld('B', false);
+    expect(tc.kpis()['traffic.waitTotalMin']).toBeCloseTo(50 / 60, 9);
+  });
+
   it('ist idempotent für eine bereits zugeteilte Kante', () => {
     const { tc } = setup([5]);
     tc.register({ id: 'A', lengthM: 3 });

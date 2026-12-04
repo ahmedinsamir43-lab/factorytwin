@@ -6,7 +6,7 @@
 
 FactoryTwin ist eine browserbasierte Anwendung zur Layoutplanung und zur ereignisdiskreten Materialflusssimulation einer automobilen Vormontage (Demo: Cockpit-Vormontage aus Sicht eines OEM). Ein Hallenlayout wird im 1-m-Raster editiert, die Versorgung der Montagelinie per Kanban und Routenzug läuft reproduzierbar im Zeitraffer, und Kennzahlen wie Ausbringung, Durchlaufzeit und Bandstillstand durch Fehlteile werden live angezeigt. Das Projekt ist ein **digitales Modell** (keine Kopplung an reale Daten, siehe Abschnitt „Einordnung“), alle Szenariodaten sind synthetisch.
 
-**Stand:** Meilenstein M1 (MVP) abgeschlossen. Was erst in M2 bis M5 folgt, ist im Abschnitt „Funktionsumfang“ gekennzeichnet.
+**Stand:** Meilenstein M1 (MVP) abgeschlossen; M2 (Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS) umgesetzt, Pull Request offen. Was erst in M3 bis M5 folgt, ist im Abschnitt „Funktionsumfang“ gekennzeichnet.
 
 ## Vorführung
 
@@ -31,7 +31,7 @@ Ziele des Projekts:
 ### Umgesetzt in M1 (US-101 bis US-115)
 
 - **Layout-Editor:** Stationen, Linienregale, Supermarkt, Puffer, Leergutplatz und Stellflächen im 1-m-Raster platzieren, verschieben, drehen, löschen; Verkehrswege zeichnen; Undo/Redo; Bedienung auch per Tastatur über die Objektliste.
-- **Regelprüfung:** Kollisionen, Objekte außerhalb der Halle, blockierte Verkehrswege und nicht angebundene Andienpunkte werden markiert; ein Start mit Verstößen ist gesperrt. Die Breitenprüfung nach ASR A1.8 folgt erst mit US-207 (M2).
+- **Regelprüfung:** Kollisionen, Objekte außerhalb der Halle, blockierte Verkehrswege und nicht angebundene Andienpunkte werden markiert; ein Start mit Verstößen ist gesperrt. Die Breitenprüfung nach ASR A1.8 ist seit US-207 (M2) umgesetzt.
 - **Wegegraph:** Aus achsparallelen Verkehrswegen entsteht ein Graph (Einbahn, Fahrzeugfreigabe); kürzeste Wege nach Dijkstra.
 - **Getaktete Montagelinie:** synchroner Modus (Stillstandsursachen Fehlteil und Taktüberschreitung) und asynchroner Modus mit Puffern und Blockierung; stochastische Bearbeitungszeiten.
 - **Materialbedarf:** Teilestamm und Stückliste je Station; Verbrauch zu Beginn der Bearbeitung; Linienregale mit Kapazität.
@@ -43,14 +43,25 @@ Ziele des Projekts:
 - **Oberfläche** zweisprachig (Deutsch, Englisch).
 - **Validierung** gegen analytische Referenzfälle (Abschnitt „Validierung“).
 
+### Umgesetzt in M2 (US-201 bis US-213)
+
+- **Wareneingang und Lager:** LKW-Zeitfenster mit Verspätung, Tore mit Torzuschlag, Entladung in eine WE-Zone, Einlagerung in ein Lager mit Kapazität in Lagerplätzen; Abruf nach Verbrauch (A-30, A-31, A-35).
+- **Transportpool:** Stapler und fahrerlose Transportsysteme (FTS) in einer Auftragswarteschlange mit Vorrangklassen (Linie vor Supermarkt vor Einlagerung), Disposition an das nächstgelegene freie Fahrzeug und zulässigen Auftragsarten je Fahrzeugtyp ([ADR-0011](docs/adr/0011-transportpool-mit-vorrangklassen-und-auftragsarten.md)).
+- **Bestellpunktverfahren (s, Q):** für GLT-Bereitstellflächen und Supermarkt-Nachschub aus dem Lager; Leergut im Doppelspiel; Leergut-Rückverladung bis zum Warenausgang (A-36, A-53).
+- **JIS (Just-in-Sequence):** Kabelsatz vom Lieferanten mit Perlenkette, Sequenzgestellen, Vertauschungen, Falschteilen und Notversorgung ([ADR-0012](docs/adr/0012-jis-sequenzmodell.md)).
+- **Verkehrssteuerung:** Segmentreservierung je Richtungskante, Wartezeiten, Deadlock-Erkennung und -Auflösung durch Umplanung ([ADR-0013](docs/adr/0013-deadlock-aufloesung-durch-umplanung.md)).
+- **Störungen:** MTBF/MTTR für Stationen und Fahrzeuge mit Unterbrechung und Fortsetzung; geplante Störereignisse (Lieferverzug, Fahrzeug- und Stationsausfall).
+- **Schichtmodell und Personal:** Schichtkalender mit Pausen, Nachtarbeit, Zusatz- und Ausfallschichten; Personal je Rolle und Schicht mit Bindung an Stationen, Fahrzeuge und Aufträge; Kennzahlen je Schicht, Personalauslastung und Personalkosten ([ADR-0009](docs/adr/0009-schicht-und-personalmodell.md), [ADR-0014](docs/adr/0014-betriebszeit-als-bezugsgroesse.md)).
+- **Regelprüfung:** Wegbreitenprüfung in Anlehnung an ASR A1.8 und Erreichbarkeit je Fahrzeugart (A-46).
+- **Demo-Szenario v1** (`scenarios/demo-cockpit.json`) mit allen M2-Teilmodellen; Referenzszenario v0 (`scenarios/reference/`) für die Regression.
+
 ### Geplant (noch nicht umgesetzt)
 
-| Meilenstein | Inhalt                                                                                                                                                               |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M2          | Wareneingang, Lager, Stapler, Bestellpunktverfahren, Blockierung auf Wegen, Störungen (MTBF/MTTR), Schichtmodell, Personalbesetzung, Breitenprüfung der Verkehrswege |
-| M3          | Dashboard, Replikationen im Worker-Pool, A/B-Variantenvergleich mit gemeinsamen Zufallszahlen, Heatmap, Von-Nach-Matrix, CSV-Export, isometrische Ansicht (US-309)   |
-| M4          | Missionen mit Budget und Restriktionen; optional Datenimport                                                                                                         |
-| M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test                                                                                        |
+| Meilenstein | Inhalt                                                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M3          | Dashboard, Replikationen im Worker-Pool, A/B-Variantenvergleich mit gemeinsamen Zufallszahlen, Heatmap, Von-Nach-Matrix, CSV-Export, isometrische Ansicht (US-309) |
+| M4          | Missionen mit Budget und Restriktionen; optional Datenimport                                                                                                       |
+| M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test                                                                                      |
 
 Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
 
@@ -65,11 +76,13 @@ Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
 - _Kanban_: Pull-Steuerung über Karten. Ist ein Behälter am Verbauort leer, wird die Karte freigegeben und löst die Nachlieferung aus. Die Kartenzahl bestimmt die Reichweite des Regelkreises.
 - _Routenzug_ (tugger train): Fahrzeug mit Anhängern, das nach Fahrplan Haltestellen anfährt, Vollgut liefert und Leergut mitnimmt.
 - _KLT_ (Kleinladungsträger, VDA-Behälter) und _GLT_ (Großladungsträger): Behälterklassen.
-- Bestellpunktverfahren und JIS (Just-in-Sequence, Sequenzanlieferung) sind für M2 geplant. Im Demo-Szenario stehen die zugehörigen Teile in M1 als unbegrenzt verfügbare Platzhalter bereit.
+- _Bestellpunktverfahren (s, Q)_: Unterschreitet die Bestandsposition (volle Ladungsträger plus offene Bestellungen) den Bestellpunkt s, werden Q Ladungsträger aus dem Lager nachgefordert (A-53).
+- _JIS_ (Just-in-Sequence, Sequenzanlieferung): Der Lieferant liefert variantenspezifische Teile in der Reihenfolge der Montagelinie auf Sequenzgestellen; der Abruf erfolgt je Einheit mit einem festen Vorlauf (ADR-0012).
+- _Betriebszeit_: Kalenderzeit ohne Pausen und schichtfreie Zeit; Takt, Fahrplan, Ausfalluhren und Auslastung beziehen sich auf sie (ADR-0014).
 
 **Kanban-Dimensionierung.** Die Kartenzahl im Demo-Szenario folgt K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit Bedarf D, Wiederbeschaffungszeit T_WBZ, Füllmenge C und streuungsbasiertem Sicherheitsbestand SB; der Summand +1 ist der Anbruchbehälter. Herleitung und Begründung: [ADR-0010](docs/adr/0010-kanban-dimensionierung.md).
 
-**Kennzahlen** (Definitionen in der Oberfläche): Ausbringung (Einheiten/h), Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Auslastung und Umlaufzeit des Routenzugs, Ladefaktor, Fahrweg. Die Little-Prüfung vergleicht den gemessenen Bestand mit dem Produkt aus Ankunftsrate und Durchlaufzeit. Der Auswertungszeitraum ist halboffen: [Einschwingende, Laufende).
+**Kennzahlen** (Definitionen in der Oberfläche): Ausbringung (Einheiten/h), Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Auslastung und Umlaufzeit des Routenzugs, Ladefaktor, Fahrweg; seit M2 zusätzlich Auslastung von Staplern und FTS (getrennt), Wareneingang (Wartezeit, Standzeit am Tor), Lagerfüllgrad, Leergutbestand, JIS-Sequenzfehler, Wartezeiten und Verklemmungen auf den Wegen, Stillstandsanteil, Personalauslastung, Ausbringung je Personalstunde und Personalkosten. Die Durchlaufzeit zählt ab dem Einsteuern in die Linie (A-54). Die Little-Prüfung vergleicht den gemessenen Bestand mit dem Produkt aus Ankunftsrate und Durchlaufzeit. Der Auswertungszeitraum ist halboffen: [Einschwingende, Laufende).
 
 ## Architektur
 
@@ -119,12 +132,12 @@ Weitere Dokumente:
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetischer Datensatz mit Planungsrechnung und Ergebnissen v0 |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter und Annahmen mit Quelle und Status            |
 | [docs/validierung.md](docs/validierung.md)       | Validierungsbericht                                             |
-| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0010)               |
+| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0014)               |
 | [docs/quellen.md](docs/quellen.md)               | Literatur, Normen, Richtlinien                                  |
 
 ## Validierung
 
-Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Letzter Prüflauf (Prüflauf 5): **bestanden**; offen ist V-9 (Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen, daher Little's Law für Puffer und Supermarkt erst ab M2 prüfbar).
+Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Mit M2 kamen Referenzfälle für Stapler- und FTS-Fahrzeiten, Torabläufe, Bestellpunktauslösung, Segmentreservierung, Deadlock-Auflösung, Störungen, Schichtkalender, Personalkosten, JIS-Sequenztreue und Leergut-Ladungsträgererhaltung hinzu (Prüfläufe 6 bis 9). Jeder dieser Läufe fand Befunde (V-10 bis V-23); V-10 bis V-22 sind behoben und bestätigt, V-23 ist behoben und wird in Prüflauf 10 bestätigt. Offen ist V-9 (Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen werden nicht öffentlich ausgegeben, daher ist Little's Law für Puffer und Supermarkt weiterhin ungeprüft).
 
 Ergebnisse, Befunde und Commit-Stände: [docs/validierung.md](docs/validierung.md). Die Simulationsergebnisse des Demo-Szenarios stehen in [docs/demo-szenario.md](docs/demo-szenario.md), Abschnitt 10.
 
@@ -152,8 +165,10 @@ FactoryTwin ist ein **digitales Modell**: Alle Eingangsdaten werden manuell (Sze
 - Die Demo-Linie hat 7 Stationen mit verdichtetem Arbeitsinhalt; reale Cockpit-Vormontagen haben deutlich mehr (Erfahrungswert des `logistik-reviewer`: 10 bis 20).
 - Fahrzeuge fahren mit konstanter Geschwindigkeit, ohne Beschleunigung, Kurvenverlangsamung und Schleppkurven (A-02). Fahrzeiten werden tendenziell unterschätzt.
 - Eine Haltestelle je Linienregal, keine Eilversorgung (Sonderfahrten): Ein Fehlteil wartet auf den nächsten planmäßigen Halt (A-18, A-23).
-- Der Supermarkt wird in M1 unbegrenzt nachversorgt; GLT-Teile und der Kabelsatz sind Platzhalter (A-10, A-19). Wareneingang, Lager, Stapler, Störungen, Schichtmodell und Personal sind noch nicht im Modell, die zugehörigen Werte in `docs/modellannahmen.md` gelten ab M2.
-- Leergut verlässt das System beim Abwurf am Supermarkt-Bahnhof und wird nicht bis zum Warenausgang zurückgeführt (A-24).
+- Wareneingang, Lager, Stapler, FTS, Störungen, Schichtmodell, Personal und JIS sind seit M2 im Modell. Ihre Parameter sind Annahmen und nicht an ein reales Werk kalibriert (`docs/modellannahmen.md`). Das FTS ist Katalogtyp im Demo-Szenario, aber nicht im Fuhrpark; es gibt keine FTS-Leitsteuerung (A-51).
+- GLT-Leergut wird bis zum Warenausgang zurückgeführt (A-36); KLT-Leergut verlässt das System beim Abwurf am Supermarkt-Bahnhof (A-24). Leergestelle des JIS-Lieferanten verlassen das System am Dock (A-47).
+- Fahrzeuge halten an Andienpunkten neben dem Fahrweg; Gegenverkehr auf schmalen Wegen und Folgefahrt innerhalb einer Kante sind vereinfacht, Wartezeiten werden eher unterschätzt (A-34). Im Demo-Layout entstehen keine Deadlocks; die Auflösung ist an synthetischen Layouts validiert (ADR-0013).
+- Personen werden nicht simuliert; Springer:innen, Mehrfachqualifikation und Wege der Kommissionierkräfte fehlen (A-12, A-45).
 - Synchrone Linie ohne Springer und ohne Arbeiten in die Folgestation (A-03).
 - Bekannter offener Befund V-9 (siehe Abschnitt „Validierung“).
 - Alle Standardparameter ohne Beleg haben den Status **Annahme**; Quellenangaben mit `[Quelle prüfen]` sind am Original noch zu verifizieren ([docs/modellannahmen.md](docs/modellannahmen.md)).

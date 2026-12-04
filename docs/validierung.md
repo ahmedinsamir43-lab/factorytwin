@@ -1,6 +1,6 @@
 # FactoryTwin – Verifikation und Validierung
 
-Stand: Prüflauf 5 (2026-11-28, Commit `01ea64e`); die Dokumentation wurde zum Commit `feecf43` formal geprüft, Ergebnisse unverändert.
+Stand: Prüflauf 10 (2026-12-04, Commit `ac2e06a`, Branch `claude/m2-foerdermittel`), Gesamturteil **bestanden**. Alle Befunde bis V-23 sind behoben und durch Folgeläufe bestätigt. Offen bleibt V-9. Prüfläufe 1 bis 5 gehören zu M1, die Prüfläufe 6 bis 10 zu M2.
 
 Vorgehen in Anlehnung an VDI 3633 Blatt 1 und Rabe, Spieckermann und Wenzel (2008). Die Prüfungen nimmt der Subagent `sim-validator` vor. Die Tests liegen unter `tests/validation/` und laufen in der CI bei jedem Push mit.
 
@@ -217,3 +217,218 @@ Die Trennschärfe der Tests wurde mit 12 gezielt eingebauten Fehlern geprüft; a
 - **H-10:** Die S-1-Ausbringung verschiebt sich leicht von 44,11 auf 44,17 /h, weil die übrigen Kreise je eine Karte mehr haben (Anbruchbehälter). Die KI überlappen.
 
 **Gesamturteil:** **bestanden.** Die Einschränkung aus V-7 ist durch die Schemaregel A-28 behoben. Offen bleibt V-9: Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen fehlen noch, sodass Little's Law für Puffer und Supermarkt erst ab M2 prüfbar ist.
+
+## Prüflauf 6 – Wareneingang, Lager, Stapler, Bestellpunkt (US-201 bis US-203)
+
+| Merkmal            | Angabe                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Datum              | 2026-11-28                                                                                                                           |
+| Geprüfter Code     | Commit `cf799e3` (isolierter Worktree; der Arbeitsbaum wurde während des Laufs parallel geändert, HEAD stand danach auf `9e83798`)   |
+| Vergleichsstand    | M1-Kern auf `d56b7ea` (zweiter Worktree)                                                                                             |
+| Testsuite vorher   | 42 Dateien, 337 Tests, alle bestanden                                                                                                |
+| Testsuite nachher  | 46 Dateien, 382 Tests, davon 9 fehlgeschlagen (je ein neuer Test je Befund)                                                          |
+| Ergebnis des Laufs | nicht bestanden (V-10 bis V-15); Korrekturen in `10ceda5`                                                                            |
+| Neue Tests         | `tests/validation/forklift-transport`, `inbound-docks`, `intralogistics-conservation`, `intralogistics-reproducibility` (`.test.ts`) |
+
+| Referenzfall                                                                       | Erwartet                                         | Simuliert (95-%-KI)                                       | Status                 |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------- | ---------------------- |
+| Erhaltung je Platz (Lager, Supermarkt, Bereitstellfläche)                          | Anfang + Zugang − Abgang = Bestand               | exakt                                                     | bestanden              |
+| Kettenbilanz je Sachnummer (Lager → Stapler → SM → Zug → Linie), 4 Fälle           | Rest 0                                           | Rest 0 an über 1 400 Prüfzeitpunkten je Lauf              | bestanden              |
+| Kartenzahl bleibt konstant, auch beim Überspringen leerer SM-Fächer                | konstant                                         | konstant                                                  | bestanden              |
+| Kartenzahl = K, Regelkreis LR-010/07-0950                                          | 3                                                | 4                                                         | nicht bestanden (V-12) |
+| Staplerfahrzeit je Phase (Minimalfall, 1,7 / 2,0 m/s; 20 / 20 / 45 s)              | rel. Fehler < 10⁻⁹                               | höchstens 3,0 · 10⁻¹⁴; Umlauf 241,735 s                   | bestanden              |
+| Stochastischer Staplerfall (10 Rep.): Durchlaufzeit / Auslastung                   | 121,735 s / 0,40289                              | 122,348 [121,601; 123,094] s / 0,40362 [0,40204; 0,40520] | bestanden              |
+| Disposition an das nächstgelegene freie Fahrzeug (beide Anordnungen)               | der nähere Stapler fährt alle Aufträge           | ja                                                        | bestanden              |
+| Snapshot während der Leergutfahrt                                                  | Vollgut 0, Leergut 1                             | Vollgut 1, Leergut 0                                      | nicht bestanden (V-14) |
+| Bestellpunkt: Auslösung und Doppelbestellung (4 Fälle, ≈ 790 Bestellungen je Lauf) | 0 Verletzungen                                   | 0                                                         | bestanden              |
+| Liefermenge je Nachschubauftrag                                                    | Q                                                | 10 von 12 LT in einzelnen Replikationen, Rest entfällt    | nicht bestanden (V-11) |
+| Zweibehälterprinzip bei s = 1, Q = 1 (laut Dokumentation)                          | höchstens 2 GLT                                  | 3 GLT (bei s = 2: 4)                                      | nicht bestanden (V-13) |
+| Tor: 2 Tore Wartezeit 0; 1 Tor FCFS                                                | 0; Reihenfolge B vor C                           | 0; B vor C                                                | bestanden              |
+| Liegezeit bei 1 LE; 1 Tor mit 3 LKW (Wartezeit / Liegezeit)                        | 49 s; 368,27 / 411,31 s                          | 29 s; 354,94 / 404,65 s                                   | nicht bestanden (V-10) |
+| Reproduzierbarkeit (Seeds 2026, 7, 4711); anderer Seed 2 × 10 Rep.                 | gleicher Hash; 20 Hashes, Differenz-KI enthält 0 | gleich; 20 verschiedene, Differenz-KI enthält 0           | bestanden              |
+| CRN: LKW-Ankünfte bei 1, 2 oder 3 Staplern                                         | identisch                                        | identisch                                                 | bestanden              |
+| Eindeutige IDs für `fleet[].id` und `inbound.windows[].id`                         | Schema lehnt Dubletten ab                        | Dubletten werden angenommen                               | nicht bestanden (V-15) |
+| Regression v0: Referenzdatei gegen M1-Demo; M1-Kern gegen M2-Kern (18 Läufe)       | byteidentisch; gleicher Hash und KPIs            | byteidentisch; 18 von 18 gleich                           | bestanden              |
+| Warm-up-Reset (Stapler, LKW, Aufträge, km)                                         | exakt                                            | exakt                                                     | bestanden              |
+
+### Befunde und Korrekturen
+
+- **V-10 (mittel, behoben in `10ceda5`):** Das Tor wurde zu Beginn der letzten Aufnahme frei statt an ihrem Ende; jede Liegezeit war um die Aufnahmezeit (20 s) zu kurz. Korrektur: Freigabe nach Abschluss des Ladeschritts.
+- **V-11 (mittel, behoben in `10ceda5`):** Teillieferungen wurden als vollständig verbucht, die Restmenge verschwand aus der Bestandsposition. Korrektur: Teilmengen führen zu einem Rückstandsauftrag (`forklift.backorders`).
+- **V-12 (mittel, seit M1 `d56b7ea`, behoben in `10ceda5`):** Der Regelkreis LR-010/07-0950 hatte eine Karte zu viel, weil die Karten erst nach dem ersten Transfer angelegt wurden. Korrektur: Karten vor dem ersten Takt. Die v0-Hashes ändern sich dadurch bewusst (Prüflauf 7).
+- **V-13 (mittel, Widerspruch zwischen Dokumentation und Code, behoben in `10ceda5`):** Die Auslösung bei IP ≤ s widersprach der Aussage, s = 1, Q = 1 entspreche dem Zweibehälterprinzip. Entscheidung: Der Bestellpunkt löst bei IP < s aus (Bestandsposition unterschreitet s).
+- **V-14 (gering, behoben in `10ceda5`):** Der Snapshot meldete Leergut auf dem Stapler als Vollgut.
+- **V-15 (gering, behoben in `10ceda5`):** Das Schema erzwingt jetzt eindeutige IDs für Fahrzeuge, Routen und Zeitfenster, weil die Zufallszahlenströme aus ihnen gebildet werden.
+- **Hinweise:** `forklift.queueLength` ist ein Momentwert am Laufende, kein Zeitmittel. `forklift.orderLeadTimeMeanMin` misst bis zum Beginn der Abgabe. Bestand unterwegs und Kartenorte sind weiterhin nicht öffentlich beobachtbar (V-9). Den Warm-up-Reset von `supermarket.shortageEvents` hat der `sim-validator` nur im Code geprüft.
+
+**Gesamturteil:** **nicht bestanden.** Mengenerhaltung, Fahrzeiten, Bestellpunktauslösung, Reproduzierbarkeit, CRN, Regression und Warm-up-Reset bestanden; V-10 bis V-15 sind in `10ceda5` behoben und werden in Prüflauf 7 bestätigt.
+
+## Prüflauf 7 – Stapler, Verkehrssteuerung, Störungen, Schichten, Personal (US-201 bis US-206, US-211)
+
+| Merkmal            | Angabe                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Datum              | 2026-11-28                                                                                                      |
+| Geprüfter Code     | Commit `f045278` (Zwischenstand `10ceda5` ebenfalls angefahren; HEAD stand danach auf `5b228e6`, nicht geprüft) |
+| Testsuite vorher   | 50 Dateien, 392 Tests, alle bestanden                                                                           |
+| Testsuite nachher  | 56 Dateien, 467 Tests, davon 4 fehlgeschlagen (V-16, V-17, V-18)                                                |
+| Ergebnis des Laufs | nicht bestanden (V-16 bis V-18); Korrekturen in `4498ca7`                                                       |
+| Neue Tests         | `tests/validation/traffic-segments`, `failures-shifts` sowie umgestellte Tests aus Prüflauf 6 (`.test.ts`)      |
+
+Die Tests aus Prüflauf 6 sind auf die neue Semantik umgestellt: Auslösung bei IP < s, Rückstandsaufträge, Torablauf nach A-35, Minimalszenarien ohne Störungen, Kalender und Personal. Die neuen v0-Referenzhashes sind `c997c713`, `72c7a52b`, `752bf7b9` und `13cc73d4`; die Begründung steht im Testkommentar.
+
+| Referenzfall                                                                                       | Erwartet                                               | Simuliert (95-%-KI)                                                 | Status                 |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------- | ---------------------- |
+| V-10 bis V-15 (Regressionstests)                                                                   | bestanden                                              | bestanden                                                           | behoben bestätigt      |
+| Staplerfahrzeit je Phase (Doppelspiel, 22 Aufträge)                                                | rel. Fehler < 10⁻⁹                                     | höchstens 3,0 · 10⁻¹⁴; Umlauf 266,735 s                             | bestanden              |
+| Stapler stochastisch (10 Rep.): Durchlaufzeit / Auslastung                                         | 121,735 s / 0,40289                                    | 122,468 [121,712; 123,224] s / 0,40397 [0,40258; 0,40536]           | bestanden              |
+| Tor: Liegezeit = O + e + n · u (O = 600 s); höchstens `forkliftsPerDoor` Stapler je Tor            | exakt                                                  | exakt                                                               | bestanden              |
+| Lagerkapazität in LE (A-30), Rest in der WE-Zone                                                   | 1 LE eingelagert, WE-Zone max. 3                       | so                                                                  | bestanden              |
+| Einlagerung beginnt am Tor (1 LKW, 3 LE)                                                           | 6 × 58 m                                               | 7 × 58 m                                                            | nicht bestanden (V-16) |
+| 1 Tor, 3 LKW: Wartezeit / Liegezeit                                                                | 362,451 / 535,902 s                                    | 372,118 / 555,235 s                                                 | nicht bestanden (V-16) |
+| Kettenbilanz LKW → WE-Zone → Lager → Stapler → SM → Zug → Linie (5 Fälle, alle 20 Ereignisse)      | Rest 0                                                 | Rest 0; Ersatzaufträge im Stressfall vorhanden                      | bestanden              |
+| Abruf nach Verbrauch: Lager + WE-Pipeline + Abrufkonto                                             | = Anfangsbestand                                       | exakt in allen 5 Fällen                                             | bestanden              |
+| Kartenzahl = K und konstant                                                                        | K                                                      | K                                                                   | bestanden              |
+| (s, Q): Auslösung bei IP < s, danach s ≤ IP ≤ s − 1 + Q; bestellt = geliefert + offen              | 0 Verletzungen                                         | 0                                                                   | bestanden              |
+| Segmentreservierung: Kantenkapazität, FIFO, Σ Wartezeit je Kante = KPI = Σ `blocked` (4 Varianten) | exakt                                                  | z. B. 170,512 s in allen drei Größen; 2 449,699 s bei Kapazität 1   | bestanden              |
+| Deadlock-Gegentest (300 Zufallsabläufe gegen unabhängige Zyklensuche)                              | alle Zyklusmitglieder markiert, keine Fehlalarme       | 174 Zyklenzustände, 0 Fehlalarme, 110 nicht markierte Mitglieder    | nicht bestanden (V-17) |
+| Preempt-resume Station und Stapler (Stillstände, Dauer, Ausfallzeit, Ausbringung)                  | exakt (Taktrekursion)                                  | exakt                                                               | bestanden              |
+| Verfügbarkeit Stationen, Dauerbetrieb (10 × 5 Tage)                                                | 0,98765                                                | 0,98778 [0,98689; 0,98867]                                          | bestanden              |
+| Verfügbarkeit Stationen mit Kalender                                                               | 0,98765                                                | 0,98775 [0,98675; 0,98874]                                          | bestanden              |
+| Verfügbarkeit Fahrzeuge mit Kalender (MTBF 4 h, MTTR 30 min)                                       | 0,88889                                                | 0,88511 [0,87739; 0,89282]                                          | bestanden              |
+| Pause und Wochenende als angehaltene Zeit (deterministisch)                                        | gleiche Stückzahl über die Betriebszeit; `stopShare` 0 | exakt                                                               | bestanden              |
+| Ausbringung je Betriebsstunde, Kalender gegen Dauerbetrieb (Demo v1, 10 Rep., gleiche Seeds)       | KI enthält 0                                           | −2,110 [−2,388; −1,832] /h                                          | nicht bestanden (V-18) |
+| Bezahlte Stunden und Kosten je Rolle mit Nacht-, Sa- und So-Zuschlag (7 Tage)                      | exakt (unabhängige Kalenderrechnung)                   | exakt                                                               | bestanden              |
+| Auslastung je Rolle (Staplerfahrer:innen = belegte Staplerzeit / bezahlte Zeit)                    | in [0; 1]; rel. < 10⁻⁹                                 | so                                                                  | bestanden              |
+| Reproduzierbarkeit mit Kalender; CRN (Ankünfte unabhängig von Staplerzahl und Torzuschlag)         | gleicher Hash; 20 Hashes; Differenz-KI enthält 0       | Auslastung 0,00384 [−0,00813; 0,01582]; Ankünfte identisch          | bestanden              |
+| Regression v0 (M1-Kern mit V-12-Korrektur nachgebildet)                                            | gleiche Hashes und KPIs                                | 36 von 36 gleich; `tugger.utilization` nur Rundungsrauschen < 10⁻¹⁵ | bestanden              |
+
+### Befunde und Korrekturen
+
+- **V-16 (mittel, behoben in `4498ca7`):** Nach dem Entladen am Tor kannte der Stapler seinen Standort nicht (`atAp` zeigte auf den vorherigen Ort). Folge war eine Scheinfahrt Lager → Tor (58 m, 29 s) je Wechsel zur Einlagerung. Korrektur: Standort nach `unloadLE` gesetzt; bestätigt in Prüflauf 8.
+- **V-17 (gering, behoben in `4498ca7`):** Die Deadlock-Erkennung markierte nur den ersten gefundenen Zyklus. Korrektur: Markierung der ganzen stark zusammenhängenden Komponente; bestätigt in Prüflauf 8 (0 nicht markierte Mitglieder, 0 Fehlalarme).
+- **V-18 (mittel, behoben in `4498ca7`):** Der Routenzug-Fahrplan lief in Kalenderzeit, der Linientakt in Betriebszeit (2,13 statt 2,00 Umläufe je Betriebsstunde; Ausbringung −2,11 /h). Entscheidung: Der Fahrplan läuft in Betriebszeit (A-48); bestätigt in Prüflauf 8.
+- **Hinweise:** Mit Demo-Personal bleiben Stapler oberhalb der Fahrerzahl (6) unbesetzt. Der Verdacht, der Torzuschlag koppele die Ankünfte, bestätigte sich nicht (CRN-Test bestanden).
+
+**Gesamturteil:** **nicht bestanden** (V-16 bis V-18). V-10 bis V-15 sind behoben und durch Tests bestätigt. Alle übrigen Prüfschwerpunkte bestanden.
+
+## Prüflauf 8 – JIS, Stillstandsursachen, Deadlock-Auflösung (US-208, US-213)
+
+| Merkmal            | Angabe                                                                                                                                             |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Datum              | 2026-11-29                                                                                                                                         |
+| Geprüfter Code     | Commit `2139e7d` (über `8c5a2ef`); HEAD stand danach auf `024e928`, nicht geprüft                                                                  |
+| Testsuite vorher   | 61 Dateien, 501 Tests, alle bestanden                                                                                                              |
+| Testsuite nachher  | 63 Dateien, 513 Tests, davon 3 fehlgeschlagen (V-20, V-22)                                                                                         |
+| Ergebnis des Laufs | nicht bestanden (V-20, V-22); Korrekturen in `52fb249`                                                                                             |
+| Neue Tests         | `tests/validation/jis-sequence`, `deadlock-replanning` (`.test.ts`); `stop-causes.test.ts` ist inhaltlich identisch mit der Fassung des Validators |
+
+| Referenzfall                                                                                                                                  | Erwartet                                                             | Simuliert                                                    | Status                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------- |
+| V-16, V-17, V-18 (Regressionstests)                                                                                                           | bestanden                                                            | bestanden                                                    | behoben bestätigt      |
+| JIS-Positionserhaltung mit Kennzeichnung (5 Fälle, alle 20 Ereignisse): abgerufen = Befüllung + unterwegs + Verbauort + Rücklagen + entnommen | exakt                                                                | exakt                                                        | bestanden              |
+| Sequenztreue: jede Entnahme nimmt genau die Position ihrer Einheit                                                                            | 0 Verstöße                                                           | 0 (über 500 Entnahmen je Fall)                               | bestanden              |
+| Vertauschungen ohne Fehlteil (5 %, Falschteil 0)                                                                                              | Fehlteile 0, Korrekturen > 0                                         | so; überlappende Vertauschungen aufgelöst                    | bestanden              |
+| Fehlteile Kabelsatz = Falschteile + fehlende Positionen                                                                                       | Gleichheit                                                           | Gleichheit in allen Fällen                                   | bestanden              |
+| FIFO: Ankunft am Dock in Sequenzreihenfolge                                                                                                   | monoton                                                              | monoton                                                      | bestanden              |
+| Abrufvorlauf, deterministisch                                                                                                                 | Schlupf ≥ 15 min ⇒ 0 fehlende Positionen; Schlupf < 0 ⇒ 1 je Gestell | so (Abweichung ≤ 1)                                          | bestanden              |
+| Gestelle am Verbauort, voll + leer (A-47: bis ≈ 6–8), 10 Rep.                                                                                 | ≤ 8                                                                  | bis 10                                                       | nicht bestanden (V-20) |
+| Gestellbestand am Verbauort im 10-Tage-Lauf                                                                                                   | wächst nicht                                                         | 6 → 8, nie fallend                                           | nicht bestanden (V-20) |
+| Summe der Stillstandsursachen = Bandstillstand (inkl. Personalmangel); Ursache = Snapshot-Ursache                                             | exakt                                                                | exakt                                                        | bestanden              |
+| Ursachenvorrang bei mehreren späten Stationen (2 Fenster)                                                                                     | exakt nach Rekursion                                                 | exakt                                                        | bestanden              |
+| Wartendes Fahrzeug umgeplant                                                                                                                  | verlässt die Warteschlange; Umweg ab Standort ohne gesperrte Kante   | so; `waitingAtEnd` 0                                         | bestanden              |
+| Deadlock ohne Ausweichweg (Einbahnring)                                                                                                       | Protokoll ohne `resolvedBy`, Fahrzeug wartet                         | so                                                           | bestanden              |
+| Anfragendes Fahrzeug umgeplant (Rückruf innerhalb `request()`)                                                                                | nächster Schritt ≠ gesperrte Kante                                   | wieder gesperrte Kante 19 (Seed 2026, STA-3, t = 4 443,49 s) | nicht bestanden (V-22) |
+| Deadlocks im Demo-Layout unter Sättigung (Kapazität 1, Einbahnring, bis 40 Stapler)                                                           | –                                                                    | keine, Fahrzeuge verlassen das Netz an jedem Andienpunkt     | Hinweis                |
+| Regression: alle bisherigen Validierungstests und v0-Hashes                                                                                   | grün                                                                 | grün                                                         | bestanden              |
+
+### Befunde und Korrekturen
+
+- **V-19 (JIS-Kaskade bei überlappenden Vertauschungen, gefunden im Zwischenlauf 8a, behoben in `437dfe7`):** Überlappende Vertauschungen werden am Verbauort aufgelöst; bestätigt in Prüflauf 8. Schwere im Bericht nicht angegeben. Die Zuordnung zum Commit folgt der Commit-Nachricht (JIS-Sequenzkorrektur), die keine V-Nummer nennt.
+- **V-21 (Personalmangel fehlte im Stillstandsanteil, gefunden im Zwischenlauf 8a, behoben in `437dfe7`):** Der Stillstandsanteil bezieht sich jetzt auf die Betriebszeit und enthält den Personalmangel; bestätigt in Prüflauf 8. Schwere im Bericht nicht angegeben; Zuordnung wie bei V-19.
+- **V-22 (hoch, behoben in `52fb249`):** Die Deadlock-Auflösung wirkte nicht, wenn das anfragende Fahrzeug umgeplant wurde: Der angefragte Schritt war bereits aus dem Plan genommen, `replanDrives` plante ab der Kante nach der gesperrten, und der Aufrufer setzte die gesperrte Kante wieder vorn ein. `resolvedBy` war gesetzt, der Zyklus blieb bestehen. Korrektur: Umplanung nach Rückkehr der Wegeanfrage, der Fahrschritt bleibt während der Anfrage im Plan ([ADR-0013](adr/0013-deadlock-aufloesung-durch-umplanung.md)). Bestätigt in Prüflauf 9.
+- **V-20 (mittel, behoben in `52fb249`):** Leergestelle wurden nur im Doppelspiel abgeholt; der Gestellbestand am Verbauort sank nie. Korrektur: eigener Leergestell-Abholauftrag, wenn keine Zustellung das Leergestell mitnimmt; A-47 angepasst. Die Schranke im Test ist auf ≤ 10 angehoben (siehe Prüflauf 9).
+- **Hinweise:** Die JIS-Transferzeit überspringt Pausen mit Scope `all`; die A-47-Formulierung war entsprechend zu präzisieren. `stopsByStation` ist nicht öffentlich ausgegeben und wurde deshalb nicht geprüft.
+
+**Gesamturteil:** **nicht bestanden** (V-22 hoch, V-20 mittel). V-16 bis V-19 und V-21 sind bestätigt behoben; die Prüfschwerpunkte JIS, Stillstandsursachen und Umplanung wartender Fahrzeuge bestanden.
+
+## Prüflauf 9 – FTS, geplante Störereignisse, Leergut (US-209, US-210, US-212)
+
+| Merkmal            | Angabe                                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Datum              | 2026-11-29                                                                                                                                    |
+| Geprüfter Code     | Commits `75b23a2` und `4a8f885` (isolierte Worktrees)                                                                                         |
+| Testsuite vorher   | `75b23a2`: 66 Dateien, 526 Tests; `4a8f885`: 66 Dateien, 528 Tests; jeweils alle bestanden                                                    |
+| Testsuite nachher  | `4a8f885` mit neuen Tests: 69 Dateien, 547 Tests, davon 1 fehlgeschlagen (V-23)                                                               |
+| Ergebnis des Laufs | nicht bestanden (V-23); Korrektur in `e212973`                                                                                                |
+| Neue Tests         | `tests/validation/agv-transport`, `planned-disruptions`, `empties-return` (`.test.ts`); `jis-sequence.test.ts` nur Kopfkommentar und Schranke |
+
+| Referenzfall                                                                                      | Erwartet                                                               | Simuliert                                 | Status                    |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------- | ------------------------- |
+| V-22: Umplanung des anfragenden Fahrzeugs                                                         | nächster Schritt ≠ gesperrte Kante                                     | so                                        | behoben bestätigt         |
+| V-20: Gestelle am Verbauort ≤ 10; kein Anstieg im 10-Tage-Lauf                                    | so                                                                     | so; Leergestelle ≤ 1                      | behoben bestätigt         |
+| FTS-Fahrzeiten (1,0 m/s, 30 s je Lastwechsel, 22 Aufträge): Zustandszeiten, km, `agv.utilization` | exakt                                                                  | exakt (rel. < 10⁻⁹)                       | bestanden                 |
+| Erreichbarkeit: FTS auf allen Wegen und näher am Lager; F-S ohne FTS-Freigabe                     | FTS fährt alle Aufträge; Stapler fährt alle Aufträge                   | so; Erhaltung je Platz                    | bestanden                 |
+| Keine Personalbindung (Staplerfahrer:innen = 0)                                                   | FTS unverändert; Stapler `unstaffed`, 0 Aufträge                       | so                                        | bestanden                 |
+| Auftragsarten: Standard (nur `floor`), Demo v1 mit 2 FTS, `jobKinds` = alle                       | FTS fährt nur Bodenaufträge bzw. alle bei Freigabe                     | so                                        | bestanden                 |
+| Nur FTS im Pool bei Lagernachschub                                                                | klare Fehlermeldung                                                    | Fehler „Kein Stapler bzw. FTS erreicht …“ | bestanden (siehe Hinweis) |
+| `stationDown` 300 s mitten in der Bearbeitung                                                     | Stillstand 288 s, Ursache Störung, Ausfallzeit 300 s                   | exakt                                     | bestanden                 |
+| Verlängerung einer laufenden Störung (881,3 → 1 100 s)                                            | Stillstand 206,7 s, Ausfallzeit 218,7 s                                | exakt                                     | bestanden                 |
+| Ausfalluhr nach geplantem Ausfall nicht neu gezogen                                               | 2 Stillstände 88 + 108 s, Ausfall 220 s                                | exakt                                     | bestanden                 |
+| `vehicleDown` im Auftrag und im Leerlauf                                                          | Arbeit und km unverändert, down = 170 s                                | exakt                                     | bestanden                 |
+| `supplierDelay` (Wiederholung 3, +900 s)                                                          | nur die 3. Ankunft verschoben                                          | 1 800, 5 400, 9 900, 12 600 s …           | bestanden                 |
+| Erhaltung der GLT-Ladungsträger (Demo v1, 2 Rep., alle 20 Ereignisse)                             | geleert = an Flächen + auf Staplern + Leergutplatz + verladen          | exakt                                     | bestanden                 |
+| Ohne Leergut am Platz; Rückverladung bis zur entladenen Menge                                     | keine Rückverladung (89 s); 3 LE / 4 Leergut ⇒ 3; 3 LE / 1 Leergut ⇒ 1 | so                                        | bestanden                 |
+| Standzeit = Anfahrt + Entladung + Rückverladung (1 LE)                                            | 133,353 s                                                              | 113,353 s                                 | nicht bestanden (V-23)    |
+| Regression aller bisherigen Validierungstests                                                     | grün                                                                   | grün                                      | bestanden                 |
+
+### Befunde und Korrekturen
+
+- **V-23 (gering, behoben in `e212973`):** Das Tor wurde bei der Leergut-Rückverladung zu Beginn der letzten Abgabe auf dem Shuttle frei statt an deren Ende (nach demselben Muster wie V-10). Die Standzeit war um die Abgabezeit (20 s) zu kurz. Korrektur: Freigabe nach Ende der Abgabe. Bestätigt in Prüflauf 10.
+- **Hinweise:**
+  - Die Fehlermeldung bei unzulässiger Auftragsart nennt nur die Erreichbarkeit, nicht die fehlende Auftragsart. Das Schema lehnt einen reinen FTS-Pool mit Lagernachschub zunächst nicht ab. Im Commit `e212973` sind Auftragsarten im Schema ergänzt (Regel in `scenarioSchema`, A-51); die Laufzeitmeldung nennt im Code inzwischen auch die fehlende Auftragsart.
+  - Im Demo-Szenario ist das FTS auf den Staplerwegen nicht freigegeben (`F-*` nur `forklift`); wer `VT-FTS` in den Fuhrpark nimmt, muss die Wege ergänzen.
+  - Die angehobene Schranke im JIS-Test (≤ 10 Gestelle) trägt der `sim-validator` fachlich mit: Mit der Leergestell-Abholung steht höchstens ein Leergestell am Verbauort; die Spitzen (6 bis 9) sind volle Gestelle während Stillständen. A-47 nennt „im Mittel ≈ 3, bei längerem Bandstillstand bis ≈ 10“.
+
+**Gesamturteil:** **nicht bestanden** (V-23, gering). FTS, geplante Störereignisse, Leergut-Ladungsträgererhaltung und die Befunde V-20 und V-22 bestanden.
+
+## Prüflauf 10 – Bestätigung der Korrekturen vor dem Pull Request M2
+
+| Merkmal        | Angabe                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Datum          | 2026-12-04                                                                                                                                                   |
+| Geprüfter Code | `ac2e06a` (isolierter Worktree; Gegenprobe der neuen Tests auf `4a8f885`); `src/sim` und `src/domain` bis `8eb29db` unverändert                              |
+| Gegenstand     | Bestätigung von V-23 (behoben in `e212973`) sowie der Änderungen „Durchlaufzeit ab Einsteuern“ (K-neu-1) und „Auslastung Stapler und FTS getrennt“ (H-neu-3) |
+
+Neue bzw. erweiterte Tests: `tests/validation/little-jis.test.ts` (3), `tests/validation/pool-kpis.test.ts` (13), `tests/validation/empties-return.test.ts` (+3 zur Torbelegung). Die einschlägigen Fälle schlagen auf `4a8f885` fehl und erkennen damit die behobenen Fehler. Suite danach: 72 Dateien, 569 Tests, alle bestanden.
+
+| Referenzfall                                                                   | Erwartet                                                        | Simuliert (95-%-KI)                                              | Urteil    |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------- | --------- |
+| K-neu-1: deterministische JIS-Linie (7 Stationen, Takt 72 s, Vorlauf 97 Takte) | W = n · Takt = 504 s, L = 7, λ = 50/h                           | 504 s, 7, 50/h; Little-Abweichung 0 (rel. < 10⁻⁹)                | bestanden |
+| Gegenprobe auf `4a8f885`                                                       | –                                                               | W = 7 488 s = (7 + 97) · 72 s, Abweichung −13,9                  | erkannt   |
+| Little Demo v1 (JIS), 10 Rep., L − λ̂Ŵ                                          | 0                                                               | −0,0037 [−0,0128; 0,0055]; Ŵ = 632,6 s [625,7; 639,6]            | bestanden |
+| Little Demo v1, Vertauschung 5 %, Falschteil 1 %, Vorlauf 100 min, 10 Rep.     | 0                                                               | 0,0183 [−0,0126; 0,0491]                                         | bestanden |
+| Little Demo v0 (bestehender Test)                                              | 0 im KI                                                         | 0 im KI                                                          | bestanden |
+| V-23: Standzeit bei 1 LE und 1 Leergut                                         | 133,353 s                                                       | 133,353 s (vorher 113,353 s)                                     | bestanden |
+| Torbelegung: zweiter LKW an einem Tor (Ankunft 3 300 s)                        | Wartezeit 103,353 s                                             | exakt (auf `4a8f885`: 83,353 s)                                  | bestanden |
+| Torbelegung Demo v1, Rep. 0 und 1, alle 20 Ereignisse                          | laufende Leergutaufträge ≤ Stapler je Tor; keine frühe Freigabe | Maximum 1; 0 vorzeitige Freigaben                                | bestanden |
+| Erhaltung GLT bis zum Shuttle, je Sachnummer, Platz und JIS-Position           | exakt                                                           | exakt                                                            | bestanden |
+| Reproduzierbarkeit, Kausalität                                                 | gleicher Seed ⇒ gleicher Log-Hash; Zeit monoton                 | so                                                               | bestanden |
+| Regression `4a8f885` → `ac2e06a`, Demo v0                                      | unverändert                                                     | Log-Hash Rep. 0 und 1 identisch; neu nur `traffic.deadlocksOpen` | bestanden |
+| H-neu-3: Auslastung je Fahrzeugart (nur FTS, nur Stapler, gemischt, Kalender)  | Σ belegt / Σ verfügbar je Art; fehlende Art ohne Kennzahl       | rel. < 10⁻⁹; Kennzahl der fehlenden Art fehlt                    | bestanden |
+| Schemaregeln Auftragsarten (`truck`, `storageRack`) und Laufzeitmeldung        | genau die fehlende Auftragsart wird gemeldet                    | so                                                               | bestanden |
+| H-neu-1: `traffic.deadlocksOpen` mit bzw. ohne Ausweichweg                     | offen 0 / aufgelöst 1 bzw. offen 1 / aufgelöst 0                | so                                                               | bestanden |
+
+**Hinweise (kein Fehler im Simulationskern):**
+
+- Durch V-23 arbeitet bei der Leergut-Rückverladung durchgehend höchstens ein Stapler je Tor (vorher zeitweise zwei). Im Demo v1 steigt die LKW-Standzeit dadurch um ≈ 20 % (Rep. 0: 66,2 → 79,9 min), die Torwartezeit auf 0,4–0,6 min. Fachliche Bewertung durch den `logistik-reviewer` (A-35, A-36).
+- `forklift.distanceKm` summiert weiterhin die Fahrwege von Staplern und FTS; die Definition in `datenmodell.md` (Abschn. 3.1) nennt das ausdrücklich.
+- Der Einzellauf-Test zu Little in `src/sim/model/jis.test.ts` ist schwach; die belastbare Prüfung mit Konfidenzintervall steht in `tests/validation/little-jis.test.ts`.
+
+**Gesamturteil:** **bestanden**. Keine neuen Befunde.
+
+## Offene Befunde nach Prüflauf 10
+
+| Nr.  | Schwere | Gegenstand                                                                                                                                                  | Status                                            |
+| ---- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| V-9  | gering  | Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen sind nicht öffentlich ausgegeben; die Validierungstests lesen interne Felder nur lesend | offen; Little für Puffer und Supermarkt ungeprüft |
+| V-23 | gering  | Torfreigabe bei Leergut-Rückverladung 20 s zu früh                                                                                                          | behoben in `e212973`, bestätigt in Prüflauf 10    |

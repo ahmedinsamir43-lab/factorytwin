@@ -1,4 +1,6 @@
 import { format, translate, type MessageKey } from '../i18n';
+import { formatCalendarClock, formatSimClock } from '../render/interpolation';
+import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
 
 /** Übersetzungsfunktion für die aktuelle Sprache, optional mit Platzhaltern {name}. */
@@ -21,4 +23,18 @@ export function useNumberFormat(): (v: number, digits: number) => string {
       maximumFractionDigits: digits,
     });
   };
+}
+
+/**
+ * Zeitpunkt der Simulation wie die Laufuhr: mit Schichtkalender als Wochentag und Uhrzeit, sonst als
+ * Simulationstag ab 06:00 (gemeinsam für Banner und Zeitleiste, Befund M-3).
+ */
+export function useFormatWhen(): (seconds: number) => string {
+  const t = useT();
+  const calendar = useScenarioStore((s) => s.scenario?.calendar);
+  const weekdays = t('run.weekdays').split(',');
+  return (s) =>
+    calendar
+      ? formatCalendarClock(s, calendar.startWeekday, calendar.startTime ?? '00:00', weekdays)
+      : formatSimClock(s, 6, t('run.day'));
 }

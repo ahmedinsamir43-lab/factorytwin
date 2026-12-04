@@ -4,9 +4,10 @@ import { distSchema } from './dist';
 
 /**
  * Szenario-Schema, Version 1 (docs/datenmodell.md, Abschn. 1; ADR-0005).
- * Umfang M1: Layout, Teilestamm, Stückliste, getaktete Linie, Kanban mit Routenzug, Experiment.
- * Spätere Meilensteine ergänzen Teilmodelle (Lager, Stapler, Schichtmodell, Personal) innerhalb
- * von schemaVersion 1, solange keine Veröffentlichung erfolgt ist.
+ * Umfang bis M2: Layout, Teilestamm, Stückliste, getaktete Linie, Kanban mit Routenzug,
+ * Wareneingang, Lager, Stapler und FTS, Bestellpunktverfahren, JIS, Leergut, Störungen,
+ * Schichtkalender, Personal, Wirtschaftlichkeit und Experiment. Spätere Meilensteine ergänzen
+ * Teilmodelle innerhalb von schemaVersion 1, solange keine Veröffentlichung erfolgt ist.
  */
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'ID: Buchstaben, Ziffern, . _ -');
@@ -97,6 +98,11 @@ export const layoutObjectSchema = z.discriminatedUnion('type', [
     truckOverheadS: distSchema.optional(),
     /** Leergut-Rückverladung aus diesem Leergutplatz auf die Shuttles (US-210). */
     emptiesFromId: id.optional(),
+    /**
+     * Leer-LT je Staplerspiel bei der Rückverladung (gestapelt, eine Lastaufnahme je Stapel);
+     * Standard 1. Leere Gitterboxen lassen sich 3- bis 5-fach stapeln (A-57).
+     */
+    emptiesPerTrip: posInt.optional(),
   }),
   z.object({ ...objectBase, type: z.literal('buffer'), capacityUnits: posInt }),
   z.object({ ...objectBase, type: z.literal('emptiesArea'), capacityLT: posInt }),

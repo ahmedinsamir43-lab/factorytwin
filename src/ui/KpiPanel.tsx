@@ -39,6 +39,14 @@ function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
         </button>
       </dt>
       <dd>
+        {warn && (
+          <>
+            <span className="warn-icon" aria-hidden="true">
+              ⚠{' '}
+            </span>
+            <span className="sr-only">{t('panel.warnOutOfRange')}: </span>
+          </>
+        )}
         {shown} <span className="unit">{unit}</span>
       </dd>
       {open && <dd className="def">{definition}</dd>}

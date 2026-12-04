@@ -6,7 +6,7 @@
 
 FactoryTwin is a browser-based application for layout planning and discrete-event material flow simulation of an automotive pre-assembly area (demo: cockpit pre-assembly from an OEM perspective). A hall layout is edited on a 1 m grid, the supply of the assembly line by kanban and tugger train runs reproducibly in accelerated time, and key figures such as output, lead time and line stoppage caused by missing parts are shown live. The project is a **digital model** (no coupling to real data, see section “Classification”); all scenario data is synthetic.
 
-**Status:** Milestone M1 (MVP) completed. What follows only in M2 to M5 is marked in the section “Scope”.
+**Status:** Milestone M1 (MVP) completed; M2 (material handling equipment, warehouse, goods receipt, failures, shifts, staffing, JIS, AGV) implemented, pull request open. What follows only in M3 to M5 is marked in the section “Scope”.
 
 ## Demonstration
 
@@ -31,7 +31,7 @@ Objectives:
 ### Implemented in M1 (US-101 to US-115)
 
 - **Layout editor:** place, move, rotate and delete stations, line racks, supermarket, buffers, empties area and staging areas on a 1 m grid; draw traffic ways; undo/redo; keyboard operation via the object list.
-- **Rule check:** collisions, objects outside the hall, blocked traffic ways and access points not connected to a way are marked; starting with violations is blocked. The width check according to ASR A1.8 follows with US-207 (M2).
+- **Rule check:** collisions, objects outside the hall, blocked traffic ways and access points not connected to a way are marked; starting with violations is blocked. The width check according to ASR A1.8 has been implemented since US-207 (M2).
 - **Way graph:** an axis-parallel traffic way network becomes a graph (one-way, vehicle release); shortest paths by Dijkstra.
 - **Takted assembly line:** synchronous mode (stoppage causes missing part and takt overrun) and asynchronous mode with buffers and blocking; stochastic processing times.
 - **Material demand:** part master and bill of materials per station; consumption at the start of processing; line racks with capacity.
@@ -43,14 +43,25 @@ Objectives:
 - **User interface** in two languages (German, English).
 - **Validation** against analytical reference cases (section “Validation”).
 
+### Implemented in M2 (US-201 to US-213)
+
+- **Goods receipt and warehouse:** truck time windows with delay, docks with per-truck overhead, unloading into a goods-receipt zone, put-away into a warehouse with capacity in storage locations; call-off by consumption (A-30, A-31, A-35).
+- **Transport pool:** forklifts and automated guided vehicles (AGV) in one order queue with priority classes (line before supermarket before put-away), dispatch to the nearest free vehicle and permitted job kinds per vehicle type ([ADR-0011](docs/adr/0011-transportpool-mit-vorrangklassen-und-auftragsarten.md), German).
+- **Reorder-point control (s, Q):** for GLT staging areas and supermarket replenishment from the warehouse; empties in a combined trip; return of empties to shipping (A-36, A-53).
+- **JIS (just-in-sequence):** wiring harness from the supplier with sequence chain, sequence racks, swaps, wrong parts and emergency supply ([ADR-0012](docs/adr/0012-jis-sequenzmodell.md), German).
+- **Traffic control:** segment reservation per directed edge, waiting times, deadlock detection and resolution by re-planning ([ADR-0013](docs/adr/0013-deadlock-aufloesung-durch-umplanung.md), German).
+- **Failures:** MTBF/MTTR for stations and vehicles with interruption and resumption; planned disruption events (supplier delay, vehicle and station outage).
+- **Shift model and staffing:** shift calendar with breaks, night work, extra and cancelled shifts; staff per role and shift bound to stations, vehicles and jobs; KPIs per shift, staff utilisation and staff costs ([ADR-0009](docs/adr/0009-schicht-und-personalmodell.md), [ADR-0014](docs/adr/0014-betriebszeit-als-bezugsgroesse.md), German).
+- **Rule check:** width check based on ASR A1.8 and reachability per vehicle kind (A-46).
+- **Demo scenario v1** (`scenarios/demo-cockpit.json`) with all M2 sub-models; reference scenario v0 (`scenarios/reference/`) for regression.
+
 ### Planned (not yet implemented)
 
-| Milestone | Content                                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M2        | Goods receipt, warehouse, forklifts, reorder-point control, blocking on ways, failures (MTBF/MTTR), shift model, staffing, width check of traffic ways |
-| M3        | Dashboard, replications in a worker pool, A/B comparison with common random numbers, heatmap, from-to matrix, CSV export, isometric view (US-309)      |
-| M4        | Missions with budget and restrictions; optional data import                                                                                            |
-| M5        | Final demo scenario, GIF, complete the English interface, smoke test                                                                                   |
+| Milestone | Content                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M3        | Dashboard, replications in a worker pool, A/B comparison with common random numbers, heatmap, from-to matrix, CSV export, isometric view (US-309) |
+| M4        | Missions with budget and restrictions; optional data import                                                                                       |
+| M5        | Final demo scenario, GIF, complete the English interface, smoke test                                                                              |
 
 Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
 
@@ -65,11 +76,13 @@ Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
 - _Kanban_: pull control by cards. When a container at the point of use is empty, the card is released and triggers replenishment. The number of cards determines the coverage of the loop.
 - _Tugger train_: vehicle with trailers that serves stops on a schedule, delivers full containers and takes empties back.
 - _Small load carrier (KLT)_ (VDA container) and _large load carrier (GLT)_: container classes.
-- Reorder-point control and JIS (just-in-sequence delivery) are planned for M2. In the demo scenario, the corresponding parts are placeholders that are available without limit in M1.
+- _Reorder-point control (s, Q)_: if the inventory position (full load carriers plus open orders) falls below the reorder point s, Q load carriers are requested from the warehouse (A-53).
+- _JIS_ (just-in-sequence delivery): the supplier delivers variant-specific parts in the sequence of the assembly line on sequence racks; the call-off is made per unit with a fixed lead time (ADR-0012).
+- _Operating time_: calendar time without breaks and off-shift time; takt, schedule, failure clocks and utilisation refer to it (ADR-0014).
 
 **Kanban sizing.** The number of cards in the demo scenario follows K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) with demand D, replenishment lead time T_WBZ, fill quantity C and a variance-based safety stock SB; the term +1 is the partly consumed container. Derivation and rationale: [ADR-0010](docs/adr/0010-kanban-dimensionierung.md) (German).
 
-**KPIs** (definitions in the user interface): output (units/h), lead time, WIP, line stoppage by cause, missing-part events, utilisation and tour time of the tugger train, load factor, distance. The Little's law check compares the measured inventory with the product of arrival rate and lead time. The evaluation period is half-open: [end of warm-up, end of run).
+**KPIs** (definitions in the user interface): output (units/h), lead time, WIP, line stoppage by cause, missing-part events, utilisation and tour time of the tugger train, load factor, distance; since M2 additionally utilisation of forklifts and AGV (separately), goods receipt (waiting time, dwell time at the dock), warehouse fill level, empties stock, JIS sequence errors, waiting times and deadlocks on the ways, stoppage share, staff utilisation, output per staff hour and staff costs. Lead time counts from release into the line (A-54). The Little's law check compares the measured inventory with the product of arrival rate and lead time. The evaluation period is half-open: [end of warm-up, end of run).
 
 ## Architecture
 
@@ -119,12 +132,12 @@ Further documents (all in German):
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetic data set with planning calculation and results v0    |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Default parameters and assumptions with source and status      |
 | [docs/validierung.md](docs/validierung.md)       | Validation report                                              |
-| [docs/adr/](docs/adr/)                           | Architecture decisions (ADR-0001 to ADR-0010)                  |
+| [docs/adr/](docs/adr/)                           | Architecture decisions (ADR-0001 to ADR-0014)                  |
 | [docs/quellen.md](docs/quellen.md)               | Literature, standards, guidelines                              |
 
 ## Validation
 
-The simulation core and the factory model are checked against analytical reference cases: M/M/1, Little's law, D/D/1, deterministic flow line, tugger train tour time, kanban card formula, conservation laws per part number, reproducibility and causality. Stochastic cases pass if the analytical value lies within the 95 % confidence interval of at least 10 replications. Latest run (run 5): **passed**; V-9 remains open (counters for card and load carrier states and buffer KPIs are not yet output, so Little's law for buffers and supermarket can only be checked from M2).
+The simulation core and the factory model are checked against analytical reference cases: M/M/1, Little's law, D/D/1, deterministic flow line, tugger train tour time, kanban card formula, conservation laws per part number, reproducibility and causality. Stochastic cases pass if the analytical value lies within the 95 % confidence interval of at least 10 replications. M2 added reference cases for forklift and AGV travel times, dock processes, reorder-point triggering, segment reservation, deadlock resolution, failures, shift calendar, staff costs, JIS sequence fidelity and conservation of empty load carriers (runs 6 to 9). Each of these runs found findings (V-10 to V-23); V-10 to V-22 are fixed and confirmed, V-23 is fixed and is to be confirmed in run 10. V-9 remains open (counters for card and load carrier states and buffer KPIs are not output publicly, so Little's law for buffers and supermarket remains unchecked).
 
 Results, findings and commit references: [docs/validierung.md](docs/validierung.md) (German). The simulation results of the demo scenario are in [docs/demo-szenario.md](docs/demo-szenario.md), section 10.
 
@@ -152,8 +165,10 @@ FactoryTwin is a **digital model**: all input data is entered manually (scenario
 - The demo line has 7 stations with condensed work content; real cockpit pre-assembly lines have considerably more (rule of thumb of the `logistik-reviewer`: 10 to 20).
 - Vehicles travel at constant speed without acceleration, cornering slowdown and swept paths (A-02). Travel times tend to be underestimated.
 - One stop per line rack, no expedited supply (special trips): a missing part waits for the next scheduled stop (A-18, A-23).
-- In M1 the supermarket is replenished without limit; GLT parts and the wiring harness are placeholders (A-10, A-19). Goods receipt, warehouse, forklifts, failures, shift model and staffing are not yet part of the model; the corresponding values in `docs/modellannahmen.md` apply from M2.
-- Empties leave the system when dropped at the supermarket station and are not returned to shipping (A-24).
+- Goods receipt, warehouse, forklifts, AGV, failures, shift model, staffing and JIS are part of the model since M2. Their parameters are assumptions and not calibrated to a real plant (`docs/modellannahmen.md`). The AGV is a catalogue type in the demo scenario but not in the fleet; there is no AGV fleet management (A-51).
+- GLT empties are returned to shipping (A-36); KLT empties leave the system when dropped at the supermarket station (A-24). Empty racks of the JIS supplier leave the system at the dock (A-47).
+- Vehicles stop at access points beside the way; oncoming traffic on narrow ways and following within one edge are simplified, so waiting times tend to be underestimated (A-34). No deadlocks occur in the demo layout; the resolution is validated on synthetic layouts (ADR-0013).
+- Persons are not simulated; relief workers, multi-skilling and walking routes of pickers are missing (A-12, A-45).
 - Synchronous line without relief workers and without working into the following station (A-03).
 - Known open finding V-9 (see section “Validation”).
 - All default parameters without a source have the status **assumption** (“Annahme”); references marked `[Quelle prüfen]` (source to be verified) still have to be checked against the original ([docs/modellannahmen.md](docs/modellannahmen.md)).

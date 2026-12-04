@@ -394,6 +394,23 @@ export const en: Record<MessageKey, string> = {
   'traffic.segment': '{way} from {x1}/{y1} to {x2}/{y2} m ({len} m)',
   'traffic.note':
     'Mean over {h} h evaluation period (calendar time including breaks) of one run; both directions combined. Waiting: waiting in front of occupied sections. The traffic flow aggregates all trips per vehicle type; it does not show individual trips.',
+  'flow.title': 'From-to matrix',
+  'flow.load': 'Load',
+  'flow.load.all': 'Full and empty',
+  'flow.load.full': 'Full containers',
+  'flow.load.empty': 'Empty containers',
+  'flow.measure': 'Measure',
+  'flow.unit.lt': 'load carriers',
+  'flow.unit.ltm': 'load carrier·m',
+  'flow.none': 'No load carriers were moved during the evaluation period.',
+  'flow.summary':
+    'Moved during the evaluation period ({h} h): {lt} load carriers, transport performance {ltm} thousand load carrier·m, mean transport distance {d} m.',
+  'flow.caption':
+    'Rows: source, columns: sink; values in {unit} over the evaluation period of one run',
+  'flow.corner': 'from ↓ · to →',
+  'flow.sum': 'Total',
+  'flow.note':
+    'Counted on delivery at the destination (full) or on pick-up (tugger empties). Load carrier·m = load carriers × shortest permitted path between the access points; actual detours (tugger loop, evasion) are shown by the travel distance. Tugger trains, forklifts and AGVs are combined.',
   'cmp.title': 'Variant comparison',
   'cmp.actions': 'Variant comparison actions',
   'cmp.blocked': 'Comparison locked: {parts}. The rule check in the layout view lists them.',

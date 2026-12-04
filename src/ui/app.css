@@ -49,6 +49,9 @@
   --state-missing-text: #ffffff;
   --state-staffing-bg: #e65100;
   --state-staffing-text: #000000;
+  /* Schrift auf schattierten Zellen (Von-Nach-Matrix), Wahl nach höherem Kontrast */
+  --on-fill-dark: #000000;
+  --on-fill-light: #ffffff;
   --state-failure-bg: #6a1b9a;
   --state-failure-text: #ffffff;
   --state-warn-bg: #f9a825;
@@ -1190,4 +1193,38 @@ button.primary[aria-disabled='true'] {
 .traffic-top ol {
   margin: 0.25rem 0 0;
   padding-left: 1.25rem;
+}
+
+.flow-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+
+.flow-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.flow-table thead th {
+  white-space: normal;
+  min-width: 4.5rem;
+  vertical-align: bottom;
+}
+
+.flow-cell.flow-dark {
+  color: var(--on-fill-dark);
+}
+
+.flow-cell.flow-light {
+  color: var(--on-fill-light);
+}
+
+.flow-empty {
+  color: var(--text-muted);
+}
+
+.flow-total {
+  font-weight: 600;
 }

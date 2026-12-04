@@ -1,4 +1,5 @@
 import type { MessageKey } from '../i18n';
+import type { MainView } from '../store/ui-store';
 
 /**
  * Geführte Einführung (US-406, A-77): fünf Schritte entlang des Demo-Drehbuchs
@@ -14,6 +15,8 @@ export interface TourStep {
   readonly title: MessageKey;
   readonly text: MessageKey;
   readonly action?: { readonly kind: TourAction; readonly label: MessageKey };
+  /** Ansicht, in der das Ziel sichtbar ist; wird beim Betreten des Schritts gesetzt. */
+  readonly view?: MainView;
 }
 
 export const TOUR_STEPS: readonly TourStep[] = [
@@ -48,6 +51,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'flow',
     target: '.traffic-panel',
+    view: 'layout',
     title: 'tour.flow.title',
     text: 'tour.flow.text',
     action: { kind: 'showLayout', label: 'tour.flow.action' },

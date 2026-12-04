@@ -62,9 +62,12 @@ export function App() {
   const [importOpen, setImportOpen] = useState(false);
   // Geführte Einführung (US-406): beim ersten Besuch automatisch, sonst über den Kopf
   const [tourStep, setTourStep] = useState<number | undefined>(() => (tourSeen() ? undefined : 0));
+  const tourButton = useRef<HTMLButtonElement>(null);
   const closeTour = () => {
     markTourSeen();
     setTourStep(undefined);
+    // Fokus nicht auf body fallen lassen (UI-Review US-406 M1)
+    tourButton.current?.focus();
   };
   // Bei aktiver Mission stehen die Stellhebel direkt unter dem Auftrag (UI-Review US-402 H2)
   const missionActive = useMissionStore((s) => s.mission !== undefined);
@@ -218,10 +221,10 @@ export function App() {
             />
           )}
           <button
+            ref={tourButton}
             onClick={() => {
               setTourStep(0);
             }}
-            aria-pressed={tourStep !== undefined}
           >
             {t('menu.tour')}
           </button>
@@ -350,7 +353,7 @@ export function App() {
         </aside>
       </main>
       {tourStep !== undefined && (
-        <GuidedTour step={tourStep} onStep={setTourStep} onClose={closeTour} />
+        <GuidedTour step={tourStep} onStep={setTourStep} onClose={closeTour} onLoadDemo={demo} />
       )}
       <footer className="app-footer">
         <RunControls />

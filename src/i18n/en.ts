@@ -841,21 +841,22 @@ export const en: Record<MessageKey, string> = {
   'tour.layout.text':
     'Cockpit pre-assembly at an OEM: trucks deliver at the goods-receipt dock, forklifts put away and supply the line with large load carriers. A tugger train runs a fixed loop from the supermarket and brings small load carriers by kanban to the line racks of the seven takt stations.',
   'tour.layout.action': 'Load demo',
+  'tour.needDemo': 'Load the demo first (step 1).',
   'tour.run.title': 'Simulation in time-lapse',
   'tour.run.text':
     'The run is discrete-event: stations follow the takt, the tugger train runs its timetable, forklifts serve call-offs by priority. The KPIs on the right show output and line stoppages – in the baseline, station ST-040 regularly runs out of the LHD airbag.',
   'tour.run.action': 'Start simulation',
-  'tour.mission.title': 'Mission: eliminate shortages',
+  'tour.mission.title': 'Missions: planning tasks with a budget',
   'tour.mission.text':
     'Missions are planning tasks with goals, constraints and a budget. Levers are cards per kanban loop, tugger cycle, vehicles and staffing. A check runs 10 replications with common random numbers and compares with the baseline.',
   'tour.mission.action': 'Show missions',
   'tour.analysis.title': 'Analysis with confidence intervals',
   'tour.analysis.text':
-    'The analysis view runs replications in the background. Each KPI gets a 95 % confidence interval; the A/B comparison uses paired differences. The Welch chart checks the warm-up period.',
+    'The analysis repeats the run with different random numbers. Each KPI thus gets a range (95 % confidence interval), and two variants can be compared fairly.',
   'tour.analysis.action': 'Open analysis',
   'tour.flow.title': 'Material flow and validation',
   'tour.flow.text':
-    'After a run, traffic heat map, spaghetti diagram, from-to matrix and Sankey diagram show where in-plant traffic concentrates. The Little check in the dashboard and the validation report (docs/validierung.md) document model quality; the project is a digital model, not a digital twin.',
+    'After a run, the heat map and spaghetti diagram show where in-plant traffic concentrates. The project is a digital model with documented validation, not a digital twin.',
   'tour.flow.action': 'Back to layout',
   // Missions with disruptions (US-403)
   'mission.tugger-outage.title': 'Robust against tugger train breakdown',

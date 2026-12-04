@@ -1,30 +1,18 @@
 import { useEffect, useId, useRef } from 'react';
-import demoJson from '../../scenarios/demo-cockpit.json';
-import { validateScenario } from '../io/scenario-json';
-import { useComparisonStore } from '../store/comparison-store';
-import { useExperimentStore } from '../store/experiment-store';
-import { useMissionStore } from '../store/mission-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
 import { TOUR_STEPS, stepAfter, type TourAction } from './tour';
 import { useT } from './useT';
 
-function runAction(kind: TourAction): void {
+function runAction(kind: TourAction, loadDemo: () => void): void {
   const ui = useUiStore.getState();
   switch (kind) {
-    case 'loadDemo': {
-      const r = validateScenario(demoJson);
-      if (!r.ok) return;
-      useRunStore.getState().reset();
-      useExperimentStore.getState().reset();
-      useComparisonStore.getState().reset();
-      useMissionStore.getState().abort();
-      useScenarioStore.getState().load(r.scenario);
-      ui.select(undefined);
+    case 'loadDemo':
+      // dieselbe Funktion wie im Kopf, mit Rückfrage vor Verlust des Bearbeitungsstands (UI-Review H1)
+      loadDemo();
       ui.setView('layout');
       return;
-    }
     case 'startRun': {
       const sc = useScenarioStore.getState().scenario;
       if (!sc) return;
@@ -58,15 +46,24 @@ export function GuidedTour({
   step,
   onStep,
   onClose,
+  onLoadDemo,
 }: {
   step: number;
   onStep: (step: number) => void;
   onClose: () => void;
+  onLoadDemo: () => void;
 }) {
   const t = useT();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const hasScenario = useScenarioStore((st) => st.scenario !== undefined);
   const s = TOUR_STEPS[step];
+
+  // Zielbereich sichtbar machen, z. B. die Layoutansicht für den Materialfluss (UI-Review M3)
+  useEffect(() => {
+    if (s?.view) useUiStore.getState().setView(s.view);
+  }, [s]);
 
   // Hervorhebung des Zielbereichs; das Ziel kann erst nach einer Aktion erscheinen
   useEffect(() => {
@@ -93,7 +90,9 @@ export function GuidedTour({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      // Escape nur in der Karte selbst: sonst schlösse es Dialoge und Platzierung mit (UI-Review H2)
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      if (e.target instanceof Node && card.current?.contains(e.target)) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -105,6 +104,7 @@ export function GuidedTour({
   const next = stepAfter(step, 1);
   return (
     <section
+      ref={card}
       className="tour-card"
       role="dialog"
       aria-modal="false"
@@ -124,12 +124,16 @@ export function GuidedTour({
         <p>
           <button
             type="button"
+            disabled={s.action.kind === 'startRun' && !hasScenario}
             onClick={() => {
-              if (s.action) runAction(s.action.kind);
+              if (s.action) runAction(s.action.kind, onLoadDemo);
             }}
           >
             {t(s.action.label)}
           </button>
+          {s.action.kind === 'startRun' && !hasScenario && (
+            <span className="muted small"> {t('tour.needDemo')}</span>
+          )}
         </p>
       )}
       <div className="tour-nav">

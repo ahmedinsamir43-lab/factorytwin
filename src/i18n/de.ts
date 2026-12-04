@@ -843,21 +843,22 @@ export const de = {
   'tour.layout.text':
     'Cockpit-Vormontage eines OEM: Die Lkw liefern am Wareneingang (Dock) an, Stapler lagern ein und versorgen das Band mit Gitterboxen. Ein Routenzug fährt vom Supermarkt eine feste Schleife und bringt Kleinladungsträger nach Kanban an die Linienregale der sieben Taktstationen.',
   'tour.layout.action': 'Demo laden',
+  'tour.needDemo': 'Erst Demo laden (Schritt 1).',
   'tour.run.title': 'Simulation im Zeitraffer',
   'tour.run.text':
     'Der Lauf ist ereignisdiskret: Stationen takten, der Routenzug fährt seinen Fahrplan, Stapler bedienen Abrufe nach Vorrang. Die Kennzahlen rechts zeigen Ausbringung und Bandstillstände – in der Ausgangslage fehlt an ST-040 regelmäßig der Airbag LL.',
   'tour.run.action': 'Simulation starten',
-  'tour.mission.title': 'Mission: Fehlteile beseitigen',
+  'tour.mission.title': 'Missionen: Planungsaufgaben mit Budget',
   'tour.mission.text':
     'Missionen sind Planungsaufgaben mit Zielen, Restriktionen und Budget. Stellhebel sind Kartenzahl je Kanban-Kreis, Routenzugzyklus, Fahrzeuge und Besetzung. Eine Prüfung rechnet 10 Replikationen mit gemeinsamen Zufallszahlen und vergleicht mit der Ausgangslage.',
   'tour.mission.action': 'Missionen zeigen',
   'tour.analysis.title': 'Auswertung mit Konfidenzintervallen',
   'tour.analysis.text':
-    'In der Auswertung laufen Replikationen im Hintergrund. Jede Kennzahl erhält ein 95-%-Konfidenzintervall; der Variantenvergleich A/B nutzt gepaarte Differenzen. Die Welch-Karte prüft die Einschwingphase.',
+    'Die Auswertung wiederholt den Lauf mit verschiedenen Zufallszahlen. Jede Kennzahl erhält so eine Spannweite (95-%-Konfidenzintervall), und zwei Varianten lassen sich fair vergleichen.',
   'tour.analysis.action': 'Auswertung öffnen',
   'tour.flow.title': 'Materialfluss und Validierung',
   'tour.flow.text':
-    'Nach einem Lauf zeigen Verkehrs-Heatmap, Spaghetti-Diagramm, Von-Nach-Matrix und Sankey-Diagramm die Schwerpunkte des innerbetrieblichen Verkehrs. Die Little-Prüfung im Dashboard und der Validierungsbericht (docs/validierung.md) belegen die Modellgüte; das Projekt ist ein digitales Modell, kein digitaler Zwilling.',
+    'Nach einem Lauf zeigen Heatmap und Spaghetti-Diagramm, wo sich der innerbetriebliche Verkehr ballt. Das Projekt ist ein digitales Modell mit dokumentierter Validierung, kein digitaler Zwilling.',
   'tour.flow.action': 'Zur Layoutansicht',
   // Missionen mit Störereignissen (US-403)
   'mission.tugger-outage.title': 'Robust bei Routenzugausfall',

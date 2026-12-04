@@ -38,6 +38,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   // Stammdaten sind in Missionen fest, sonst verlöre der Score seine Aussage (UI-Review H2)
   const inMission = useMissionStore((s) => s.mission !== undefined);
   const ref = useRef<HTMLDialogElement>(null);
+  const kindSelect = useRef<HTMLSelectElement>(null);
   const id = useId();
   const [kind, setKind] = useState<ImportKind>('parts');
   const [mode, setMode] = useState<ImportMode>('merge');
@@ -53,6 +54,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     // Fokus nach dem Schließen an den auslösenden Knopf zurückgeben (UI-Review H5)
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (d && !d.open) d.showModal();
+    // autoFocus greift vor showModal nicht; Fokus gezielt auf das erste Feld (UI-Review M7)
+    kindSelect.current?.focus();
     return () => {
       opener?.focus();
     };
@@ -144,15 +147,23 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       <p className="muted small" id={`${id}-intro`}>
         {t('import.intro')}
       </p>
-      {inMission && <p className="warn-note small">{t('import.missionLocked')}</p>}
-      {!runIdle && <p className="muted small">{t('lever.locked')}</p>}
+      {inMission && (
+        <p className="warn-note small" id={`${id}-mission`}>
+          {t('import.missionLocked')}
+        </p>
+      )}
+      {!runIdle && (
+        <p className="muted small" id={`${id}-run`}>
+          {t('lever.locked')}
+        </p>
+      )}
 
       <div className="import-row">
         <label>
           <span>{t('import.kind')}</span>
           <select
+            ref={kindSelect}
             value={kind}
-            autoFocus
             onChange={(e) => {
               chooseKind(e.target.value as ImportKind);
             }}
@@ -264,8 +275,9 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          <div className="import-report" aria-live="polite">
-            <p className={records.length === 0 ? 'error' : 'small'}>
+          <div className="import-report">
+            {/* nur die Zusammenfassung ansagen, nicht die ganze Fehlertabelle (UI-Review M6) */}
+            <p className={records.length === 0 ? 'error' : 'small'} aria-live="polite">
               {t('import.summary', { ok: records.length, errors: errors.length })}
             </p>
             {errors.length > 0 && (
@@ -353,7 +365,17 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             </p>
           )}
           <div className="import-actions">
-            <button type="button" className="primary" disabled={!canApply} onClick={take}>
+            <button
+              type="button"
+              className="primary"
+              disabled={!canApply}
+              // Grund der Sperre am Knopf verknüpfen (UI-Review M5)
+              aria-describedby={
+                [inMission && `${id}-mission`, !runIdle && `${id}-run`].filter(Boolean).join(' ') ||
+                undefined
+              }
+              onClick={take}
+            >
               {errors.length > 0 && records.length > 0
                 ? t('import.applyValid', { n: records.length })
                 : t('import.apply')}

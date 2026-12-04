@@ -3,6 +3,7 @@ import demoJson from '../../scenarios/demo-cockpit.json';
 import type { Locale } from '../i18n';
 import { parseScenarioJson, serializeScenario, validateScenario } from '../io/scenario-json';
 import { autosave, exportFileName, restoreAutosave } from '../store/persistence';
+import { useComparisonStore } from '../store/comparison-store';
 import { useExperimentStore } from '../store/experiment-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
@@ -128,6 +129,7 @@ export function App() {
       return;
     useRunStore.getState().reset();
     useExperimentStore.getState().reset();
+    useComparisonStore.getState().reset();
     loadDemo();
     useUiStore.getState().setRestoredNotice(false);
   };
@@ -145,6 +147,7 @@ export function App() {
     if (r.ok) {
       useRunStore.getState().reset();
       useExperimentStore.getState().reset();
+      useComparisonStore.getState().reset();
       useScenarioStore.getState().load(r.scenario);
       useUiStore.getState().select(undefined);
       setLoadError(undefined);

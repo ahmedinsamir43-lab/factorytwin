@@ -1037,3 +1037,31 @@ button.primary[aria-disabled='true'] {
 .exp-table-wrap {
   overflow-x: auto;
 }
+
+/* Variantenvergleich (US-303) */
+.cmp-changes {
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 1.2rem;
+}
+
+.cmp-actions {
+  flex-wrap: wrap;
+  margin: 0.4rem 0;
+}
+
+.cmp-verdict {
+  white-space: nowrap;
+}
+
+.cmp-verdict.better,
+.cmp-verdict.worse {
+  font-weight: 600;
+}
+
+.cmp-verdict.better {
+  color: var(--ok);
+}
+
+.cmp-verdict.worse {
+  color: var(--error);
+}

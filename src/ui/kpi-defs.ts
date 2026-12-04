@@ -17,30 +17,80 @@ export interface KpiDef {
   readonly rare?: boolean;
   /** Teilgröße der vorangehenden Kennzahl („davon …“). */
   readonly sub?: boolean;
+  /**
+   * Günstige Richtung für den Variantenvergleich (US-303); ohne Angabe ist die Kennzahl
+   * zielneutral (z. B. Auslastung: höher ist weder per se besser noch schlechter).
+   */
+  readonly better?: 'higher' | 'lower';
 }
 
 /** Kernkennzahlen (US-113), jeweils mit Einheit, Bezugszeitraum und Definition. */
 export const KPI_DEFS: readonly KpiDef[] = [
-  { key: 'throughputPerH', unit: 'unit.pcsPerH', format: 'num', digits: 1 },
-  { key: 'leadTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
+  { key: 'throughputPerH', unit: 'unit.pcsPerH', format: 'num', digits: 1, better: 'higher' },
+  { key: 'leadTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1, better: 'lower' },
   { key: 'wipMean', unit: 'unit.pcs', format: 'num', digits: 2 },
-  { key: 'stopShare', unit: '%', format: 'pct', digits: 1 },
-  { key: 'stopMissingPartMin', unit: 'unit.min', format: 'num', digits: 0, sub: true, rare: true },
-  { key: 'stopOverrunMin', unit: 'unit.min', format: 'num', digits: 0, sub: true, rare: true },
-  { key: 'stopFailureMin', unit: 'unit.min', format: 'num', digits: 0, sub: true, rare: true },
-  { key: 'missingPartEvents', unit: '', format: 'num', digits: 0, rare: true },
+  { key: 'stopShare', unit: '%', format: 'pct', digits: 1, better: 'lower' },
+  {
+    key: 'stopMissingPartMin',
+    unit: 'unit.min',
+    format: 'num',
+    digits: 0,
+    sub: true,
+    rare: true,
+    better: 'lower',
+  },
+  {
+    key: 'stopOverrunMin',
+    unit: 'unit.min',
+    format: 'num',
+    digits: 0,
+    sub: true,
+    rare: true,
+    better: 'lower',
+  },
+  {
+    key: 'stopFailureMin',
+    unit: 'unit.min',
+    format: 'num',
+    digits: 0,
+    sub: true,
+    rare: true,
+    better: 'lower',
+  },
+  { key: 'missingPartEvents', unit: '', format: 'num', digits: 0, rare: true, better: 'lower' },
   { key: 'tugger.utilization', unit: '%', format: 'pct', digits: 1 },
   { key: 'tugger.tourTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
   { key: 'tugger.loadFactorMean', unit: '%', format: 'pct', digits: 1 },
-  { key: 'tugger.distanceKm', unit: 'unit.km', format: 'num', digits: 2 },
+  { key: 'tugger.distanceKm', unit: 'unit.km', format: 'num', digits: 2, better: 'lower' },
   { key: 'forklift.utilization', unit: '%', format: 'pct', digits: 1, optional: true },
   { key: 'agv.utilization', unit: '%', format: 'pct', digits: 1, optional: true },
-  { key: 'forklift.lineLeadTimeMeanMin', unit: 'unit.min', format: 'num', digits: 1 },
-  { key: 'inbound.dwellMeanMin', unit: 'unit.min', format: 'num', digits: 0 },
+  {
+    key: 'forklift.lineLeadTimeMeanMin',
+    unit: 'unit.min',
+    format: 'num',
+    digits: 1,
+    better: 'lower',
+  },
+  { key: 'inbound.dwellMeanMin', unit: 'unit.min', format: 'num', digits: 0, better: 'lower' },
   { key: 'storage.fillMean', unit: '%', format: 'pct', digits: 0 },
-  { key: 'traffic.waitTotalMin', unit: 'unit.min', format: 'num', digits: 1 },
-  { key: 'traffic.deadlocksOpen', unit: '', format: 'num', digits: 0, warnAbove: 0, rare: true },
-  { key: 'traffic.deadlocksResolved', unit: '', format: 'num', digits: 0, rare: true },
+  { key: 'traffic.waitTotalMin', unit: 'unit.min', format: 'num', digits: 1, better: 'lower' },
+  {
+    key: 'traffic.deadlocksOpen',
+    unit: '',
+    format: 'num',
+    digits: 0,
+    warnAbove: 0,
+    rare: true,
+    better: 'lower',
+  },
+  {
+    key: 'traffic.deadlocksResolved',
+    unit: '',
+    format: 'num',
+    digits: 0,
+    rare: true,
+    better: 'lower',
+  },
 ];
 
 /** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */

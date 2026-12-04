@@ -6,6 +6,7 @@ import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useChartTheme } from './dashboard/chart-theme';
 import { EChart } from './dashboard/EChart';
+import ComparisonPanel from './ComparisonPanel';
 import ExperimentPanel from './ExperimentPanel';
 import {
   INVENTORY_GROUPS,
@@ -31,6 +32,7 @@ export default function Dashboard() {
     <section className="dashboard" aria-labelledby="dash-title">
       <RunAnalysis />
       <ExperimentPanel />
+      <ComparisonPanel />
     </section>
   );
 }

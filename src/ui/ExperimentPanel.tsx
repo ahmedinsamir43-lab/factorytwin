@@ -7,6 +7,7 @@ import {
   RECOMMENDED_REPLICATIONS,
   useExperimentStore,
 } from '../store/experiment-store';
+import { useComparisonStore } from '../store/comparison-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
@@ -89,6 +90,7 @@ export default function ExperimentPanel() {
   const scenario = useScenarioStore((s) => s.scenario);
   const revision = useScenarioStore((s) => s.revision);
   const runStatus = useRunStore((s) => s.status);
+  const cmpRunning = useComparisonStore((s) => s.status === 'running');
   const exp = useExperimentStore();
   const reps = scenario?.experiment.replications ?? RECOMMENDED_REPLICATIONS;
   const warmUpS = scenario?.experiment.warmUpS ?? 0;
@@ -136,7 +138,7 @@ export default function ExperimentPanel() {
         d.experiment.warmUpS = warmValue;
       });
   };
-  const canStart = !locked && repValue !== undefined && warmValue !== undefined;
+  const canStart = !locked && !cmpRunning && repValue !== undefined && warmValue !== undefined;
   const start = () => {
     if (!canStart) return;
     commitReps();

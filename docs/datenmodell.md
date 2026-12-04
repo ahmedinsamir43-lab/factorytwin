@@ -584,6 +584,14 @@ Die Kennzahlen stehen als `kpis: Record<string, number>` im Laufergebnis. Bei me
 | `personnel.paidH`, `personnel.outputPerPersonH`                                                                                                               | bezahlte Personalstunden gesamt; fertige Einheiten je Personalstunde                                                                        | h, Stk/Ph              | Auswertungszeitraum                                                         |
 | `personnel.costEur`, `personnel.costEurPerUnit`, `personnel.logisticsCostEurPerUnit`                                                                          | Personalkosten mit Schichtzuschlägen (A-43); je Einheit; nur Logistikrollen je Einheit                                                      | EUR, EUR/Stk           | Auswertungszeitraum                                                         |
 
+**Flusskennzahlen je Bereich (V-9, Prüflauf 22).** Für den Verbauort (`lineSide.*`) und den Supermarkt (`supermarket.*`) liefert das Laufergebnis fünf Kennzahlen aus einer stückgenauen FIFO-Buchung (A-79). Bezug ist der Auswertungszeitraum; Bestand und Stück zählen Einzelteile, nicht Ladungsträger.
+
+- `stockPcsMean` (Stk): zeitgewichteter Mittelwert des Bestands im Bereich, L.
+- `departedPcsPerH` (Stk/h): abgegangene Stücke je Kalenderstunde, λ.
+- `sojournMeanMin` (min): mittlere Verweildauer der im Zeitraum abgegangenen Stücke, W.
+- `littleDeviation` (Anteil): (L − λ·W) / L. **Hinweis H-39:** Der Wert wird vom Randterm (R_E − R_A) / T bestimmt, solange das Fenster nicht viele W lang ist und nicht in derselben Wochenphase beginnt und endet. Im 24-h-Fenster des Demos (W ≈ 6,5–8 h im Supermarkt) ergibt sich so −2,1 % für den Supermarkt, ohne Rechenfehler. Aussagekräftig ist die Kennzahl erst über volle Kalenderwochen (T ≥ 20 · W). Die Warnschwelle von 5 % der Linienkennzahl `littleDeviation` ist nicht ohne diesen Hinweis zu übertragen.
+- `flowIdentityError` (Anteil): relative Abweichung der exakten Identität ∫N dt = Σ Verweildauern im Fenster (abgegangene und am Ende vorhandene Stücke); soll rechnerisch bei 0 liegen (Prüfung mit 10⁻⁹).
+
 `forklift.queueLength` ist ein Momentwert und kein Zeitmittel (Hinweis `sim-validator`, Prüflauf 6); eine Umstellung auf ein Zeitmittel ist nicht erfolgt. Zusätzlich liefert das Laufergebnis `edgeWaitS` (Wartezeit je Kante), `deadlocks` (Protokoll mit Agenten, Kanten und `resolvedBy`), `conservation` (Erhaltungsbilanz je Platz), `stockMean`, `stationStates` und `tuggerStates` (Zustandszeiten; enthält auch Stapler und FTS) sowie `missingPartEvents` je Sachnummer. Der tatsächliche Aufbau von `RunResult` steht in `src/sim/model/factory-model.ts`; die folgende Darstellung ist der ursprüngliche Entwurf.
 
 ```ts

@@ -93,6 +93,12 @@ export const OBJECT_HEIGHT_M: Readonly<Record<LayoutObject['type'], number>> = {
 
 export const objectHeight = (type: LayoutObject['type']): number => OBJECT_HEIGHT_M[type];
 
+/**
+ * Waagerechte Breite der Deckfläche durch ihren Mittelpunkt in der 2:1-Isometrie (m): √2·min(w, h).
+ * Bei länglichen Grundflächen begrenzen die beiden langen Kanten die Zeile (UI-Review US-309 M-b).
+ */
+export const rhombusLabelWidth = (w: number, h: number): number => Math.SQRT2 * Math.min(w, h);
+
 export interface BoxFaces {
   /** Deckfläche, rechte Seite (Normale +x) und Vorderseite (Normale +y) als Punktfolgen. */
   readonly top: readonly Point[];

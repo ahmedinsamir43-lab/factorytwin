@@ -98,13 +98,18 @@ export function Toolbar() {
       <span className="sep" />
       <button
         disabled={!canvasEditable || selection?.kind !== 'object'}
+        aria-describedby={isoHint}
         onClick={() => {
           if (selection?.kind === 'object') st().rotateObject(selection.id);
         }}
       >
         ⟳ {t('tool.rotate')}
       </button>
-      <button disabled={!canvasEditable || !selection || !canDelete} onClick={remove}>
+      <button
+        disabled={!canvasEditable || !selection || !canDelete}
+        aria-describedby={isoHint}
+        onClick={remove}
+      >
         ✕ {t('tool.delete')}
       </button>
       <span className="sep" />

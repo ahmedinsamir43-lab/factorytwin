@@ -27,6 +27,7 @@ import {
   insidePolygon,
   objectHeight,
   paintOrder,
+  rhombusLabelWidth,
   project,
   projectedBounds,
   projectionOf,
@@ -78,6 +79,8 @@ export interface LiveState {
   readonly running: boolean;
 }
 
+/** Kantenlänge der Stationsplakette in px. */
+const STATION_BADGE_PX = 22;
 /** Bildschirmgröße der Beschriftungen in px, unabhängig vom Zoom (Befund H5). */
 const LABEL_PX = 12;
 const TEXT_RES = 2;
@@ -93,9 +96,20 @@ interface ScreenLabel {
   readonly rhombus?: boolean;
   /** Gleichartige Objekte werden einheitlich beschriftet oder nicht (UI-Review US-309 H4). */
   readonly group?: string;
+  /** Platz in px, der neben der Beschriftung frei bleiben muss (Stationsplakette in der Isometrie). */
+  readonly reservePx?: number;
+}
+
+/** Fahrzeugetiketten in der Oberflächensprache (UI-Review US-309 M-c). */
+export interface VehicleTexts {
+  readonly oneFull: string;
+  readonly oneEmpty: string;
+  readonly full: string;
+  readonly empty: string;
 }
 
 interface StationView {
+  readonly objId: string;
   readonly badge: Graphics;
   readonly symbol: Text;
   readonly count: Text;
@@ -149,6 +163,14 @@ export class FactoryScene {
   private tool: Tool = 'select';
   private editable = true;
   private labels: ScreenLabel[] = [];
+  /** Objektbeschriftungen der Quader (Isometrie), für die Zeile aus Plakette und Name. */
+  private readonly solidLabels = new Map<string, Text>();
+  private vehicleTexts: VehicleTexts = {
+    oneFull: '1 LE',
+    oneEmpty: '1 leer',
+    full: 'voll',
+    empty: 'leer',
+  };
   private readonly stationViews = new Map<string, StationView>();
   private readonly rackBars = new Map<
     string,
@@ -250,6 +272,13 @@ export class FactoryScene {
    * Wechselt das Farbschema ohne Neuladen (US-310): statische Ebenen, Maßstab und alle
    * Live-Ansichten (Plaketten, Halos, Fahrzeuge) werden mit den neuen Farben neu aufgebaut.
    */
+  /** Sprache der Fahrzeugetiketten; Etiketten werden beim nächsten Bild neu gesetzt. */
+  setVehicleTexts(texts: VehicleTexts): void {
+    this.vehicleTexts = texts;
+    for (const v of this.vehicleViews.values()) v.labelValue = '';
+    this.lastDrawn = { snap: undefined, t: Number.NaN };
+  }
+
   setTheme(dark: boolean): void {
     const next = canvasTheme(dark);
     if (next === this.theme) return;
@@ -466,7 +495,9 @@ export class FactoryScene {
 
   private scaleLabel(l: ScreenLabel): void {
     l.text.scale.set(1 / this.world.scale.x);
-    const fits = () => l.text.width <= l.maxWidthM - (l.rhombus ? 2 * l.text.height : 0);
+    const fits = () =>
+      l.text.width <=
+      l.maxWidthM - (l.rhombus ? 2 * l.text.height : 0) - (l.reservePx ?? 0) / this.world.scale.x;
     if (l.full !== undefined) l.text.text = l.full;
     let ok = fits();
     if (!ok && l.alt !== undefined) {
@@ -487,11 +518,19 @@ export class FactoryScene {
   private makeRhombusLabel(obj: LayoutObject, color: number): Text {
     const full = shortName(obj);
     const alt = obj.id.length < full.length ? obj.id : undefined;
-    const t = this.makeLabel(full, (obj.rect.w + obj.rect.h) * Math.SQRT1_2, color);
+    const t = this.makeLabel(full, rhombusLabelWidth(obj.rect.w, obj.rect.h), color);
     const i = this.labels.length - 1;
     const l = this.labels[i];
     if (l) {
-      this.labels[i] = { ...l, full, rhombus: true, group: obj.type, ...(alt ? { alt } : {}) };
+      this.labels[i] = {
+        ...l,
+        full,
+        rhombus: true,
+        group: obj.type,
+        ...(alt ? { alt } : {}),
+        // Stationen tragen im Lauf Plakette und Namen in einer Zeile (UI-Review US-309 H-a)
+        ...(obj.type === 'station' ? { reservePx: STATION_BADGE_PX + 4 } : {}),
+      };
       this.scaleLabel(this.labels[i]);
     }
     return t;
@@ -529,6 +568,7 @@ export class FactoryScene {
       });
     }
     this.labels = [];
+    this.solidLabels.clear();
     const g = this.gridLayer.clear();
     g.rect(0, 0, s.layout.widthM, s.layout.depthM).fill({ color: t.hall });
     for (let x = 0; x <= s.layout.widthM; x++) {
@@ -612,11 +652,11 @@ export class FactoryScene {
           true,
         );
         const k = 1 / this.world.scale.x;
-        // Draufsicht: an der Ecke des Umrisses; Isometrie: an der hinteren Ecke der Deckfläche
-        const q =
-          this.projection.mode === 'iso'
-            ? this.pt(r.x - 0.25, r.y - 0.25, obj ? objectHeight(obj.type) : 0)
-            : { x: r.x - 0.25, y: r.y - 0.25 };
+        // Draufsicht: an der Ecke des Umrisses; Isometrie: über der Mitte der Deckfläche, damit es
+        // keine Nachbarbeschriftung verdeckt (UI-Review US-309 N-a)
+        const iso = this.projection.mode === 'iso';
+        const c = this.pt(r.x + r.w / 2, r.y + r.h / 2, obj ? objectHeight(obj.type) : 0);
+        const q = iso ? { x: c.x - 17 * k, y: c.y - 14 * k } : { x: r.x - 0.25, y: r.y - 0.25 };
         bg.roundRect(q.x, q.y - 18 * k, 34 * k, 18 * k, 3 * k).fill({
           color: this.theme.violation,
         });
@@ -760,6 +800,7 @@ export class FactoryScene {
       const l = this.makeRhombusLabel(obj, t.objectLabel);
       l.anchor.set(0.5);
       l.position.set(center.x, center.y);
+      this.solidLabels.set(obj.id, l);
       c.addChild(l);
       if (faces.length > 0) {
         c.eventMode = 'static';
@@ -840,6 +881,7 @@ export class FactoryScene {
         const count = this.makeLabel('', 99, this.theme.missingCount, 12, true);
         this.liveLayer.addChild(badge, symbol, count);
         this.stationViews.set(obj.name, {
+          objId: obj.id,
           badge,
           symbol,
           count,
@@ -894,15 +936,26 @@ export class FactoryScene {
       if (v.key === key) continue;
       v.key = key;
       const style = stationStateStyle[st.state];
-      const size = 22 * k; // Badge in Bildschirmgröße (Befund H5)
-      // Isometrie: links neben der linken Ecke der Deckfläche, damit die Beschriftung frei bleibt
-      // (UI-Review US-309 H3); Draufsicht: innen an der unteren linken Ecke
+      const size = STATION_BADGE_PX * k; // Badge in Bildschirmgröße (Befund H5)
+      // Isometrie: Plakette und Name als eine Zeile mittig auf der Deckfläche der eigenen Station,
+      // damit der Zustand eindeutig zugeordnet ist (UI-Review US-309 H-a); Draufsicht: innen an der
+      // unteren linken Ecke
       const iso = this.projection.mode === 'iso';
-      const anchor = iso
-        ? this.pt(v.rect.x, v.rect.y + v.rect.h, v.height)
-        : { x: v.rect.x + 0.3, y: v.rect.y + v.rect.h - 0.3 };
-      const x0 = iso ? anchor.x - size - 2 * k : anchor.x;
-      const y0 = iso ? anchor.y - size / 2 : anchor.y - size;
+      let x0: number;
+      let y0: number;
+      if (iso) {
+        const c = this.pt(v.rect.x + v.rect.w / 2, v.rect.y + v.rect.h / 2, v.height);
+        const label = this.solidLabels.get(v.objId);
+        const gap = 4 * k;
+        const lw = label?.visible ? label.width : 0;
+        const total = size + (lw > 0 ? gap + lw : 0);
+        x0 = c.x - total / 2;
+        y0 = c.y - size / 2;
+        if (label && lw > 0) label.position.set(x0 + size + gap + lw / 2, c.y);
+      } else {
+        x0 = v.rect.x + 0.3;
+        y0 = v.rect.y + v.rect.h - 0.3 - size;
+      }
       v.badge
         .clear()
         .roundRect(x0, y0, size, size, size * 0.2)
@@ -912,8 +965,8 @@ export class FactoryScene {
       v.symbol.style.fill = style.symbolColor;
       v.symbol.position.set(x0 + 5 * k, y0 + 2 * k);
       v.count.text = st.missingCount > 0 ? `${String(st.missingCount)}× !` : '';
-      // Isometrie: Fehlteilzähler unter der Plakette statt in die Nachbarstation
-      if (iso) v.count.position.set(x0, y0 + size + 2 * k);
+      // Isometrie: Fehlteilzähler über der Plakette, noch auf der Deckfläche der Station
+      if (iso) v.count.position.set(x0, y0 - 15 * k);
       else v.count.position.set(x0 + size + 4 * k, y0 + 4 * k);
     }
     const fill = new Map<string, { full: number; max: number }>();
@@ -1013,8 +1066,8 @@ export class FactoryScene {
       view.body.rotation = p.angle;
       const text =
         veh.kind !== 'tugger'
-          ? `${veh.id} ${tuggerStateStyle[veh.state].symbol}${veh.fullOnBoard > 0 ? ' · 1 LE' : veh.emptyOnBoard > 0 ? ' · 1 leer' : ''}`
-          : `${veh.id} ${tuggerStateStyle[veh.state].symbol}  ${String(veh.fullOnBoard)} voll · ${String(veh.emptyOnBoard)} leer`;
+          ? `${veh.id} ${tuggerStateStyle[veh.state].symbol}${veh.fullOnBoard > 0 ? ` · ${this.vehicleTexts.oneFull}` : veh.emptyOnBoard > 0 ? ` · ${this.vehicleTexts.oneEmpty}` : ''}`
+          : `${veh.id} ${tuggerStateStyle[veh.state].symbol}  ${String(veh.fullOnBoard)} ${this.vehicleTexts.full} · ${String(veh.emptyOnBoard)} ${this.vehicleTexts.empty}`;
       if (text !== view.labelValue) {
         view.label.text = text;
         view.labelValue = text;

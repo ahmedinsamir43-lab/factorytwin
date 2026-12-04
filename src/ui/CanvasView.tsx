@@ -70,6 +70,16 @@ export function CanvasView() {
     sceneRegistry.get()?.setTheme(theme === 'dark');
   }, [theme]);
 
+  // Fahrzeugetiketten in der Oberflächensprache (UI-Review US-309 M-c)
+  useEffect(() => {
+    sceneRegistry.get()?.setVehicleTexts({
+      oneFull: t('vehicle.label.oneFull'),
+      oneEmpty: t('vehicle.label.oneEmpty'),
+      full: t('vehicle.label.full'),
+      empty: t('vehicle.label.empty'),
+    });
+  }, [t]);
+
   useEffect(() => {
     sceneRegistry.get()?.setTool(tool);
   }, [tool]);

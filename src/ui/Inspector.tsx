@@ -2,7 +2,7 @@ import { stationStateStyle, tuggerStateStyle, vehicleAlert } from '../render/pal
 
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { useEditable } from './editing';
+import { useCanvasEditable, useEditable } from './editing';
 import { useT } from './useT';
 import { violationTarget, violationText } from './violation-text';
 
@@ -24,6 +24,9 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 export function Inspector() {
   const t = useT();
   const editable = useEditable();
+  // Löschen nur in der Draufsicht, wie Werkzeugleiste und Entf-Taste (UI-Review US-309 M-d)
+  const canvasEditable = useCanvasEditable();
+  const isoHint = editable && !canvasEditable ? 'iso-hint' : undefined;
   const selection = useUiStore((s) => s.selection);
   const scenario = useScenarioStore((s) => s.scenario);
   const violations = useScenarioStore((s) => s.violations);
@@ -119,7 +122,8 @@ export function Inspector() {
               </select>
             </label>
             <button
-              disabled={!editable}
+              disabled={!canvasEditable}
+              aria-describedby={isoHint}
               onClick={() => {
                 st().deleteWay(way.id);
                 useUiStore.getState().select(undefined);

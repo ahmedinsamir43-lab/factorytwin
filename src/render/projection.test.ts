@@ -8,6 +8,7 @@ import {
   paintOrder,
   project,
   projectedBounds,
+  rhombusLabelWidth,
   unproject,
 } from './projection';
 
@@ -120,6 +121,29 @@ describe('Projektion (US-309)', () => {
     ];
     expect(insidePolygon(sq, 1, 1)).toBe(true);
     expect(insidePolygon(sq, 3, 1)).toBe(false);
+  });
+
+  it('Beschriftungsbreite auf der Deckfläche: √2·min(w, h)', () => {
+    // waagerechte Linie durch den Mittelpunkt, Endpunkte auf den Kanten der projizierten Grundfläche
+    for (const [w, h] of [
+      [4, 2],
+      [6, 4],
+      [20, 10],
+      [3, 3],
+    ] as const) {
+      const f = boxFaces(ISO_VIEW, { x: 0, y: 0, w, h }, 0);
+      const c = project(ISO_VIEW, w / 2, h / 2);
+      // Schnitt der Waagerechten y = c.y mit dem Rand des Vierecks
+      const xs: number[] = [];
+      for (let i = 0; i < 4; i++) {
+        const a = f.top[i];
+        const b = f.top[(i + 1) % 4];
+        if (!a || !b || a.y === b.y) continue;
+        const s = (c.y - a.y) / (b.y - a.y);
+        if (s >= -1e-12 && s <= 1 + 1e-12) xs.push(a.x + s * (b.x - a.x));
+      }
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(rhombusLabelWidth(w, h), 9);
+    }
   });
 
   it('Darstellungshöhen sind nichtnegativ und für jede Objektart definiert', () => {

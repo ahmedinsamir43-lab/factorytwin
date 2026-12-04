@@ -862,7 +862,7 @@ export const de = {
   // Missionen mit Störereignissen (US-403)
   'mission.tugger-outage.title': 'Robust bei Routenzugausfall',
   'mission.tugger-outage.brief':
-    'Am Montag um 17:30 fällt der Routenzug für 60 min aus; einen Ersatzzug gibt es nicht. Halte den Bandstillstand durch Fehlteile trotzdem bei höchstens 25 min je Tag und steigere die Ausbringung um 10 %. Der Bestand am Verbauort darf höchstens um 50 % wachsen, das Budget für Ladungsträger beträgt 800 €.',
+    'Am Montag um 17:30 fällt der Routenzug für 60 min aus; ein Ersatzfahrzeug gibt es nicht. Halte den Bandstillstand durch Fehlteile trotzdem bei höchstens 25 min je Tag und steigere die Ausbringung um 10 %. Der Bestand am Verbauort darf höchstens um 50 % wachsen, das Investitionsbudget beträgt 800 €.',
   'mission.disruptions': 'Störereignisse',
   'mission.disruption.vehicleDown': '{kind} {id} fällt am {at} für {min} min aus',
   'mission.disruption.stationDown': 'Station {id} fällt am {at} für {min} min aus',

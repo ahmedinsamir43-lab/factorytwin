@@ -860,7 +860,7 @@ export const en: Record<MessageKey, string> = {
   // Missions with disruptions (US-403)
   'mission.tugger-outage.title': 'Robust against tugger train breakdown',
   'mission.tugger-outage.brief':
-    'On Monday at 17:30 the tugger train breaks down for 60 min; there is no replacement. Keep line stoppage from missing parts at no more than 25 min per day all the same and raise output by 10 %. Point-of-use stock may grow by at most 50 %; the budget for load carriers is 800 €.',
+    'On Monday at 17:30 the tugger train breaks down for 60 min; there is no replacement vehicle. Keep line stoppage from missing parts at no more than 25 min per day all the same and raise output by 10 %. Point-of-use stock may grow by at most 50 %; the investment budget is 800 €.',
   'mission.disruptions': 'Disruptions',
   'mission.disruption.vehicleDown': '{kind} {id} breaks down on {at} for {min} min',
   'mission.disruption.stationDown': 'Station {id} breaks down on {at} for {min} min',

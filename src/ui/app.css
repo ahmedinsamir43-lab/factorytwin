@@ -807,6 +807,8 @@ h3.small {
 
 .dashboard {
   display: grid;
+  /* minmax(0, 1fr): Diagramme schrumpfen beim Verkleinern mit (UI-Review US-301, H2) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 72rem;
 }
@@ -832,6 +834,7 @@ h3.small {
 }
 
 .dash-card {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;

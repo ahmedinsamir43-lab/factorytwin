@@ -222,6 +222,7 @@ export const en: Record<MessageKey, string> = {
   'dash.tab.layout': 'Layout',
   'dash.tab.analysis': 'Analysis',
   'dash.title': 'Run analysis',
+  'dash.loading': 'Loading analysis …',
   'dash.empty':
     'The analysis is available once the run has finished. “Run to end” computes the remainder at full speed.',
   'dash.period': 'Evaluation period {from} to {to}',

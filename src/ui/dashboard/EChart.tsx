@@ -1,6 +1,5 @@
 import { BarChart, LineChart } from 'echarts/charts';
 import {
-  AriaComponent,
   GridComponent,
   LegendComponent,
   MarkAreaComponent,
@@ -18,7 +17,6 @@ echarts.use([
   LegendComponent,
   TooltipComponent,
   MarkAreaComponent,
-  AriaComponent,
   CanvasRenderer,
 ]);
 
@@ -58,5 +56,11 @@ export function EChart({
     chart.current?.setOption(option, { notMerge: true });
   }, [option]);
 
-  return <div ref={host} className="echart" role="img" aria-label={label} style={{ height }} />;
+  // Eigener Name für Screenreader; die Zeichenfläche selbst ist verborgen, die Tabellenansicht ist
+  // die zugängliche Alternative (H1: kein englischer ECharts-Autotext)
+  return (
+    <div role="img" aria-label={label}>
+      <div ref={host} className="echart" aria-hidden="true" style={{ height }} />
+    </div>
+  );
 }

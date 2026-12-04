@@ -72,6 +72,8 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Von Bedienelementen bereits verarbeitete Tasten (z. B. Reiter) nicht erneut auswerten (K1)
+      if (e.defaultPrevented) return;
       const target = e.target;
       if (
         target instanceof HTMLInputElement ||
@@ -87,6 +89,8 @@ export function App() {
         useUiStore.getState().setTool('select');
         return;
       }
+      // Layoutkürzel nur in der Layoutansicht: in der Auswertung ist die Zeichenfläche verdeckt (K1)
+      if (useUiStore.getState().view !== 'layout') return;
       if (!isEditable()) return;
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -227,18 +231,6 @@ export function App() {
         <div className="stage">
           <CanvasView />
           <StopBanner />
-          {view === 'analysis' && (
-            <div
-              className="dash-overlay"
-              role="tabpanel"
-              id="panel-analysis"
-              aria-labelledby="tab-analysis"
-            >
-              <Suspense fallback={<p className="muted">…</p>}>
-                <Dashboard />
-              </Suspense>
-            </div>
-          )}
           <div className="view-tabs" role="tablist" aria-label={t('app.view')}>
             {VIEWS.map((v) => (
               <button
@@ -252,9 +244,21 @@ export function App() {
                   useUiStore.getState().setView(v);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                  const i = VIEWS.indexOf(v);
+                  const target =
+                    e.key === 'ArrowRight'
+                      ? (i + 1) % VIEWS.length
+                      : e.key === 'ArrowLeft'
+                        ? (i + VIEWS.length - 1) % VIEWS.length
+                        : e.key === 'Home'
+                          ? 0
+                          : e.key === 'End'
+                            ? VIEWS.length - 1
+                            : undefined;
+                  if (target === undefined) return;
                   e.preventDefault();
-                  const next = VIEWS[(VIEWS.indexOf(v) + 1) % VIEWS.length] ?? 'layout';
+                  e.stopPropagation();
+                  const next = VIEWS[target] ?? 'layout';
                   useUiStore.getState().setView(next);
                   document.getElementById(`tab-${next}`)?.focus();
                 }}
@@ -263,6 +267,25 @@ export function App() {
               </button>
             ))}
           </div>
+          {view === 'analysis' && (
+            <div
+              className="dash-overlay"
+              role="tabpanel"
+              id="panel-analysis"
+              aria-labelledby="tab-analysis"
+              tabIndex={0}
+            >
+              <Suspense
+                fallback={
+                  <p className="muted" role="status">
+                    {t('dash.loading')}
+                  </p>
+                }
+              >
+                <Dashboard />
+              </Suspense>
+            </div>
+          )}
         </div>
         <aside className="sidebar">
           <KpiPanel />

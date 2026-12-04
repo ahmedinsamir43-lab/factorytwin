@@ -223,6 +223,7 @@ export const de = {
   'dash.tab.layout': 'Layout',
   'dash.tab.analysis': 'Auswertung',
   'dash.title': 'Auswertung des Laufs',
+  'dash.loading': 'Auswertung wird geladen …',
   'dash.empty':
     'Die Auswertung steht nach Laufende zur Verfügung. „Bis Laufende“ rechnet den Rest im Schnelldurchlauf.',
   'dash.period': 'Auswertungszeitraum {from} bis {to}',

@@ -113,11 +113,18 @@ export function inventoryOption(th: ChartTheme, inp: InventoryInput): EChartsCor
   const end = t[t.length - 1] ?? 0;
   return {
     animation: false,
-    aria: { enabled: true },
+    aria: { enabled: false },
     color: keys.map((_k, i) => th.series[i % th.series.length] ?? th.text),
     textStyle: { color: th.text },
-    grid: { left: 8, right: 16, top: 48, bottom: 8, containLabel: true },
-    legend: { type: 'scroll', top: 0, textStyle: { color: th.text }, show: keys.length > 1 },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 48,
+      bottom: 8,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+    },
+    legend: { type: 'plain', top: 0, textStyle: { color: th.text }, show: keys.length > 1 },
     tooltip: {
       trigger: 'axis',
       ...tooltipCommon(th),
@@ -186,10 +193,17 @@ export function stateShareOption(th: ChartTheme, inp: StateShareInput): EChartsC
   );
   return {
     animation: false,
-    aria: { enabled: true },
+    aria: { enabled: false },
     textStyle: { color: th.text },
-    grid: { left: 8, right: 16, top: 48, bottom: 8, containLabel: true },
-    legend: { type: 'scroll', top: 0, textStyle: { color: th.text } },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 48,
+      bottom: 8,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+    },
+    legend: { type: 'plain', top: 0, textStyle: { color: th.text } },
     tooltip: {
       trigger: 'item',
       ...tooltipCommon(th),
@@ -286,9 +300,16 @@ export function paretoOption(
 ): EChartsCoreOption {
   return {
     animation: false,
-    aria: { enabled: true },
+    aria: { enabled: false },
     textStyle: { color: th.text },
-    grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 32,
+      bottom: 8,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+    },
     tooltip: {
       trigger: 'item',
       ...tooltipCommon(th),

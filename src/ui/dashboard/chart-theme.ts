@@ -10,6 +10,8 @@ export function readChartTheme(root: HTMLElement = document.documentElement): Ch
     muted: v('--text-muted'),
     border: v('--border'),
     surface: v('--surface'),
+    critical: v('--state-missing-bg'),
+    warn: v('--state-warn-bg'),
     series: Array.from({ length: 8 }, (_x, i) => v(`--series-${String(i + 1)}`)),
   };
 }

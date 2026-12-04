@@ -1,9 +1,10 @@
-import { BarChart, LineChart } from 'echarts/charts';
+import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import {
   GridComponent,
   LegendComponent,
   MarkAreaComponent,
   TooltipComponent,
+  VisualMapPiecewiseComponent,
 } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import type { EChartsCoreOption } from 'echarts/core';
@@ -13,10 +14,12 @@ import { useEffect, useRef } from 'react';
 echarts.use([
   LineChart,
   BarChart,
+  HeatmapChart,
   GridComponent,
   LegendComponent,
   TooltipComponent,
   MarkAreaComponent,
+  VisualMapPiecewiseComponent,
   CanvasRenderer,
 ]);
 

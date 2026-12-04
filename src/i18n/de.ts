@@ -63,7 +63,7 @@ export const de = {
     'Relative Abweichung (L − λ·W) / L; nahe 0 bedeutet konsistente Kennzahlen.',
   'kpi.stopShare': 'Bandstillstand',
   'kpi.stopShare.def':
-    'Anteil der Auswertungszeit, in der die Linie wegen Fehlteil oder Taktüberschreitung stand.',
+    'Anteil der Betriebszeit der Linie (ohne Pausen und schichtfreie Zeit), in der sie wegen Störung, Personalmangel, Fehlteil oder Taktüberschreitung stand; ein bei Laufende andauernder Stillstand zählt mit.',
   'kpi.stopMissingPartMin': 'davon Fehlteile',
   'kpi.stopMissingPartMin.def':
     'Stillstandsdauer, deren Ursache ein fehlendes Teil an der zuletzt fertigen Station war.',
@@ -268,13 +268,27 @@ export const de = {
   'dash.pareto.note':
     'Zeitbezug: Auswertungszeitraum; Σ = kumulierter Anteil am gesamten abgeschlossenen Bandstillstand. Ein bei Laufende noch andauernder Stillstand ist nicht enthalten.',
   'dash.pareto.none': 'Im Auswertungszeitraum gab es keinen Bandstillstand.',
+  'dash.pareto.sum':
+    'Σ {sum} min abgeschlossene Stillstände im Auswertungszeitraum; zusätzlich bei Laufende andauernd: {ongoing} min (nicht im Pareto).',
   'dash.pareto.other': 'übrige',
   'dash.pareto.stops': 'Stillstände',
   'dash.cause.missingPart': 'Fehlteil',
   'dash.cause.failure': 'Störung',
   'dash.cause.staffing': 'Personalmangel',
   'dash.cause.overrun': 'Taktüberschreitung',
+  'dash.unit.ltEq': 'LT-Äquivalente',
   'dash.unit.min': 'min',
+  'dash.parts.title': 'Bestand je Sachnummer am Linienregal',
+  'dash.parts.note':
+    'Zeile = Regalplatz einer Sachnummer, Spalte = Rasterpunkt ({m} min). Wert = Bestand in Ladungsträger-Äquivalenten einschließlich Anbruch (Stück ÷ Füllmenge); Stufen nach dem Zweibehälterprinzip. Minimum und Fehlteilereignisse in der Tabelle sind exakt über den Auswertungszeitraum, nicht aus dem Raster.',
+  'dash.reach.empty': 'leer (0)',
+  'dash.reach.last': '≤ 1 LT (Reserve angebrochen)',
+  'dash.reach.low': '1–2 LT',
+  'dash.reach.ok': '> 2 LT',
+  'dash.col.slot': 'Regalplatz / Sachnummer',
+  'dash.col.minPcs': 'Minimum (Stk, exakt)',
+  'dash.col.missingEvents': 'Fehlteilereignisse',
+  'dash.col.emptyShare': 'Rasteranteil leer (%)',
   'dash.warmUp': 'Einschwingphase',
 } as const;
 

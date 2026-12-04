@@ -6,6 +6,9 @@ import {
   inventoryOption,
   paretoOption,
   paretoRows,
+  partHeatmapOption,
+  partSeriesKeys,
+  reachLevel,
   stateShareOption,
   timeAxisInterval,
   type ChartTheme,
@@ -16,6 +19,8 @@ const th: ChartTheme = {
   muted: '#555555',
   border: '#dddddd',
   surface: '#ffffff',
+  critical: '#b3261e',
+  warn: '#f9a825',
   series: ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006', '#000007', '#000008'],
 };
 
@@ -153,5 +158,58 @@ describe('Dashboard: Stillstands-Pareto', () => {
     const bars = opt.series[0];
     expect(bars?.data[0]?.itemStyle.color).toBe('#c62828');
     expect(bars?.label.formatter({ dataIndex: rows.length - 1 })).toBe('Σ 100 %');
+  });
+});
+
+describe('Dashboard: Bestand je Sachnummer (K2/H4)', () => {
+  const ps = {
+    intervalS: 60,
+    t: [0, 60, 120],
+    values: {
+      'slot:LR-1/A-1': [3, 0, 5],
+      'slot:LR-1/A-2': [1, Number.NaN, 2],
+      'slot:SM-1/A-1': [9, 9, 9],
+      'slots:LR-1': [4, 0, 7],
+    },
+  };
+  it('nur Plätze an Linienregalen, sortiert', () => {
+    expect(partSeriesKeys(ps, objects)).toEqual(['slot:LR-1/A-1', 'slot:LR-1/A-2']);
+  });
+  it('Stufen in LT-Äquivalenten (Zweibehälterprinzip): leer, ≤ 1, ≤ 2, > 2', () => {
+    expect([0, 0.2, 1, 1.5, 2, 2.01, 10].map(reachLevel)).toEqual([
+      'empty',
+      'last',
+      'last',
+      'low',
+      'low',
+      'ok',
+      'ok',
+    ]);
+  });
+  it('eine Zelle je Platz und Rasterpunkt, Lücken entfallen; Zustandsfarben für leer/letzter LT', () => {
+    const keys = partSeriesKeys(ps, objects);
+    const o = partHeatmapOption(th, {
+      series: ps,
+      keys,
+      name: (k) => k.slice(5),
+      levelLabel: (l) => l,
+      unit: 'LT',
+      timeAxis: 'Zeit',
+      formatTime: String,
+      formatValue: String,
+    }) as {
+      series: { data: number[][] }[];
+      visualMap: { pieces: { color: string; label: string }[] };
+      yAxis: { data: string[] };
+    };
+    expect(o.series[0]?.data).toHaveLength(5);
+    expect(o.series[0]?.data).toContainEqual([1, 0, 0]);
+    expect(o.yAxis.data).toEqual(['LR-1/A-1', 'LR-1/A-2']);
+    expect(o.visualMap.pieces.map((p) => p.color)).toEqual([
+      th.critical,
+      th.warn,
+      '#00000173',
+      '#000001',
+    ]);
   });
 });

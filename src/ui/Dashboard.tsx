@@ -12,6 +12,9 @@ import {
   groupSeries,
   inventoryOption,
   paretoOption,
+  partHeatmapOption,
+  partSeriesKeys,
+  reachLevel,
   paretoRows,
   stateShareOption,
   type InventoryGroup,
@@ -69,6 +72,34 @@ export default function Dashboard() {
     formatTime: when,
     formatValue: (v) => num(v, Number.isInteger(v) ? 0 : 1),
   });
+  // Kennwerte je Reihe über den Auswertungszeitraum (aus den Rasterwerten)
+  const evalIdx = result.series.t.flatMap((x, i) => (x >= warmUpS ? [i] : []));
+  const partKeys = partSeriesKeys(result.series, objects ?? []);
+  const slotOf = (key: string) => key.slice(key.indexOf(':') + 1);
+  const heat = partHeatmapOption(theme, {
+    series: result.series,
+    keys: partKeys,
+    name: (k) => slotOf(k).replace('/', ' · '),
+    levelLabel: (l) => t(`dash.reach.${l}`),
+    unit: t('dash.unit.ltEq'),
+    timeAxis: t('dash.time'),
+    formatTime: when,
+    formatValue: (v) => num(v, 1),
+  });
+  const partStats = partKeys.map((k) => {
+    const slot = slotOf(k);
+    const v = evalIdx
+      .map((i) => result.series.values[k]?.[i] ?? Number.NaN)
+      .filter(Number.isFinite);
+    const empty = v.filter((x) => reachLevel(x) === 'empty').length;
+    return {
+      key: k,
+      slot,
+      minPcs: result.stockMin[slot],
+      missing: result.missingPartEvents[slot.slice(slot.indexOf('/') + 1)] ?? 0,
+      emptyPct: v.length > 0 ? (empty / v.length) * 100 : 0,
+    };
+  });
   const states = kind === 'station' ? result.stationStates : result.tuggerStates;
   const stateOpt = stateShareOption(theme, {
     kind,
@@ -80,14 +111,14 @@ export default function Dashboard() {
   const rows = paretoRows(result.stopsByStation, causeLabel, t('dash.pareto.other'));
   const pareto = paretoOption(theme, rows, {
     minutes: (v) => num(v, 1),
-    pct: (v) => num(v, 0),
+    // abgerundet: 100 % erst beim letzten Balken (UI-Review M4)
+    pct: (v) => num(v >= 100 - 1e-9 ? 100 : Math.floor(v), 0),
     unit: t('dash.unit.min'),
     stopsLabel: t('dash.pareto.stops'),
   });
 
-  // Kennwerte je Reihe über den Auswertungszeitraum (aus den Rasterwerten)
-  const evalIdx = result.series.t.flatMap((x, i) => (x >= warmUpS ? [i] : []));
-  const stats = keys.slice(0, MAX_SERIES).map((k) => {
+  // Tabelle mit allen Reihen, auch über die im Diagramm gezeigten hinaus (N2)
+  const stats = keys.map((k) => {
     const v = evalIdx
       .map((i) => result.series.values[k]?.[i] ?? Number.NaN)
       .filter(Number.isFinite);
@@ -161,6 +192,43 @@ export default function Dashboard() {
         </details>
       </article>
 
+      {partKeys.length > 0 && (
+        <article className="dash-card" aria-labelledby="dash-parts">
+          <div className="dash-card-head">
+            <h3 id="dash-parts">{t('dash.parts.title')}</h3>
+          </div>
+          <EChart
+            option={heat}
+            height={90 + 18 * partKeys.length}
+            label={`${t('dash.parts.title')}, ${t('dash.unit.ltEq')}`}
+          />
+          <p className="muted small">{t('dash.parts.note', { m: result.series.intervalS / 60 })}</p>
+          <details>
+            <summary>{t('dash.table')}</summary>
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('dash.col.slot')}</th>
+                  <th scope="col">{t('dash.col.minPcs')}</th>
+                  <th scope="col">{t('dash.col.missingEvents')}</th>
+                  <th scope="col">{t('dash.col.emptyShare')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {partStats.map((p) => (
+                  <tr key={p.key}>
+                    <th scope="row">{p.slot.replace('/', ' · ')}</th>
+                    <td>{p.minPcs === undefined ? '–' : num(p.minPcs, 0)}</td>
+                    <td>{p.missing}</td>
+                    <td>{num(p.emptyPct, 1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </article>
+      )}
+
       <article className="dash-card" aria-labelledby="dash-states">
         <div className="dash-card-head">
           <h3 id="dash-states">{t('dash.states.title')}</h3>
@@ -226,6 +294,22 @@ export default function Dashboard() {
             height={320}
             label={`${t('dash.pareto.title')}, ${t('dash.unit.min')}`}
           />
+        )}
+        {rows.length > 0 && (
+          <p className="small">
+            {t('dash.pareto.sum', {
+              sum: num(
+                rows.reduce((acc, r) => acc + r.minutes, 0),
+                1,
+              ),
+              ongoing: num(
+                Object.entries(result.kpis)
+                  .filter(([k]) => k.endsWith('stopOngoingMin'))
+                  .reduce((acc, [, v]) => acc + v, 0),
+                1,
+              ),
+            })}
+          </p>
         )}
         <p className="muted small">{t('dash.pareto.note')}</p>
         {rows.length > 0 && (

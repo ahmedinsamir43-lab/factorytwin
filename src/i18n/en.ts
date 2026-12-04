@@ -64,7 +64,7 @@ export const en: Record<MessageKey, string> = {
     'Relative deviation (L − λ·W) / L; close to 0 means consistent key figures.',
   'kpi.stopShare': 'Line stoppage',
   'kpi.stopShare.def':
-    'Share of the evaluation period in which the line stood due to missing parts or cycle overrun.',
+    'Share of the line’s operating time (excluding breaks and non-shift time) in which it stood due to failure, staffing shortage, missing part or cycle overrun; a stoppage ongoing at the end of the run is included.',
   'kpi.stopMissingPartMin': 'of which missing parts',
   'kpi.stopMissingPartMin.def':
     'Stoppage caused by a missing part at the station that finished last.',
@@ -240,9 +240,9 @@ export const en: Record<MessageKey, string> = {
   'dash.group.empties': 'Empties areas',
   'dash.group.wip': 'Line work in progress',
   'dash.unit.pcs': 'pcs',
-  'dash.unit.fullLT': 'full LC',
-  'dash.unit.le': 'LU',
-  'dash.unit.emptyLT': 'empty LC',
+  'dash.unit.fullLT': 'full containers',
+  'dash.unit.le': 'load units',
+  'dash.unit.emptyLT': 'empty containers',
   'dash.col.series': 'Series',
   'dash.col.min': 'Minimum',
   'dash.col.mean': 'Mean',
@@ -267,12 +267,26 @@ export const en: Record<MessageKey, string> = {
   'dash.pareto.note':
     'Time basis: evaluation period; Σ = cumulative share of total completed line stoppage. A stoppage still ongoing at the end of the run is not included.',
   'dash.pareto.none': 'There was no line stoppage in the evaluation period.',
+  'dash.pareto.sum':
+    'Σ {sum} min of completed stoppages in the evaluation period; additionally ongoing at the end of the run: {ongoing} min (not in the Pareto).',
   'dash.pareto.other': 'others',
   'dash.pareto.stops': 'stoppages',
   'dash.cause.missingPart': 'Missing part',
   'dash.cause.failure': 'Breakdown',
   'dash.cause.staffing': 'Staff shortage',
   'dash.cause.overrun': 'Takt overrun',
+  'dash.unit.ltEq': 'container equivalents',
   'dash.unit.min': 'min',
+  'dash.parts.title': 'Stock per part number at line racks',
+  'dash.parts.note':
+    'Row = rack slot of one part number, column = grid point ({m} min). Value = stock in container equivalents including the opened container (pieces ÷ quantity per container); levels follow the two-bin principle. Minimum and missing-part events in the table are exact over the evaluation period, not from the grid.',
+  'dash.reach.empty': 'empty (0)',
+  'dash.reach.last': '≤ 1 container (reserve opened)',
+  'dash.reach.low': '1–2 containers',
+  'dash.reach.ok': '> 2 containers',
+  'dash.col.slot': 'Rack slot / part number',
+  'dash.col.minPcs': 'Minimum (pcs, exact)',
+  'dash.col.missingEvents': 'Missing-part events',
+  'dash.col.emptyShare': 'Grid share empty (%)',
   'dash.warmUp': 'Warm-up',
 };

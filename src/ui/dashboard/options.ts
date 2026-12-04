@@ -17,6 +17,9 @@ export interface ChartTheme {
   readonly surface: string;
   /** Kategoriale Farben in fester Reihenfolge (8 Plätze). */
   readonly series: readonly string[];
+  /** Zustandsfarben (reserviert, nur mit Beschriftung): Fehlteil bzw. Warnung. */
+  readonly critical: string;
+  readonly warn: string;
 }
 
 export type InventoryGroup = 'wip' | 'lineRack' | 'supermarket' | 'staging' | 'storage' | 'empties';
@@ -156,6 +159,9 @@ export function inventoryOption(th: ChartTheme, inp: InventoryInput): EChartsCor
       step: 'end',
       showSymbol: false,
       lineStyle: { width: 2 },
+      // Hervorheben beim Überfahren von Linie oder Legende, übrige Reihen treten zurück (H4)
+      emphasis: { focus: 'series' },
+      blur: { lineStyle: { opacity: 0.15 } },
       data: t.map((x, j) => [x, values[key]?.[j] ?? null]),
       ...(i === 0 && inp.warmUpS > 0
         ? {
@@ -346,6 +352,151 @@ export function paretoOption(
           formatter: (p: { dataIndex: number }) =>
             `Σ ${fmt.pct(rows[p.dataIndex]?.cumulativePct ?? 0)} %`,
         },
+      },
+    ],
+  };
+}
+
+/** Reihen je Sachnummer am Linienregal: `slot:<Regal>/<Sachnummer>` (K2). */
+export function partSeriesKeys(
+  series: TimeSeriesResult,
+  objects: readonly Pick<LayoutObject, 'id' | 'type'>[],
+): string[] {
+  const lineRacks = new Set(objects.filter((o) => o.type === 'lineRack').map((o) => o.id));
+  return Object.keys(series.values)
+    .filter((k) => {
+      if (!k.startsWith('slot:')) return false;
+      const slot = k.slice(5);
+      return lineRacks.has(slot.slice(0, slot.indexOf('/')));
+    })
+    .sort();
+}
+
+/**
+ * Bestandsstufen der Heatmap in Ladungsträger-Äquivalenten einschließlich Anbruch. Die Grenzen
+ * folgen dem Zweibehälterprinzip am Verbauort: ≤ 1 heißt, der Reservebehälter ist angebrochen.
+ */
+export type ReachLevel = 'empty' | 'last' | 'low' | 'ok';
+
+export function reachLevel(lt: number): ReachLevel {
+  if (lt <= 0) return 'empty';
+  if (lt <= 1) return 'last';
+  if (lt <= 2) return 'low';
+  return 'ok';
+}
+
+export interface PartHeatmapInput {
+  readonly series: TimeSeriesResult;
+  readonly keys: readonly string[];
+  readonly name: (key: string) => string;
+  readonly levelLabel: (l: ReachLevel) => string;
+  readonly unit: string;
+  readonly timeAxis: string;
+  readonly formatTime: (s: number) => string;
+  readonly formatValue: (v: number) => string;
+}
+
+/** Hängt einen Deckkraftwert (0–1) als Hex-Alpha an eine Tokenfarbe `#rrggbb` an. */
+function withAlpha(hex: string, alpha: number): string {
+  const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255)
+    .toString(16)
+    .padStart(2, '0');
+  return hex.length === 7 ? `${hex}${a}` : hex;
+}
+
+/**
+ * Bestand je Sachnummer als Heatmap (Zeile = Regalplatz, Spalte = Rasterpunkt). Leere Plätze und
+ * der letzte Ladungsträger tragen die reservierten Zustandsfarben mit Beschriftung in der
+ * Legende; ausreichende Bestände sind eine Stufe desselben Farbtons (UI-Review US-301, K2/H4).
+ */
+export function partHeatmapOption(th: ChartTheme, inp: PartHeatmapInput): EChartsCoreOption {
+  const { t, values, intervalS } = inp.series;
+  const start = t[0] ?? 0;
+  const end = t[t.length - 1] ?? 0;
+  const labelEvery = Math.max(1, Math.round(timeAxisInterval(end - start) / intervalS));
+  const levels: readonly ReachLevel[] = ['empty', 'last', 'low', 'ok'];
+  const base = th.series[0] ?? th.text;
+  const color: Record<ReachLevel, string> = {
+    empty: th.critical,
+    last: th.warn,
+    low: withAlpha(base, 0.45),
+    ok: base,
+  };
+  const data: [number, number, number][] = [];
+  inp.keys.forEach((k, row) => {
+    const v = values[k] ?? [];
+    t.forEach((_x, col) => {
+      const x = v[col];
+      if (x !== undefined && Number.isFinite(x)) data.push([col, row, x]);
+    });
+  });
+  return {
+    animation: false,
+    aria: { enabled: false },
+    textStyle: { color: th.text },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 40,
+      bottom: 8,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+    },
+    tooltip: {
+      trigger: 'item',
+      ...tooltipCommon(th),
+      formatter: (p: { value: [number, number, number] }) => {
+        const [col, row, x] = p.value;
+        const k = inp.keys[row] ?? '';
+        return `${inp.name(k)}<br/>${inp.formatTime(t[col] ?? 0)}: ${inp.formatValue(x)} ${inp.unit} · ${inp.levelLabel(reachLevel(x))}`;
+      },
+    },
+    visualMap: {
+      type: 'piecewise',
+      dimension: 2,
+      orient: 'horizontal',
+      top: 0,
+      left: 'center',
+      itemSymbol: 'rect',
+      textStyle: { color: th.text },
+      pieces: levels.map((l) => ({
+        label: inp.levelLabel(l),
+        color: color[l],
+        ...(l === 'empty'
+          ? { lte: 0 }
+          : l === 'last'
+            ? { gt: 0, lte: 1 }
+            : l === 'low'
+              ? { gt: 1, lte: 2 }
+              : { gt: 2 }),
+      })),
+    },
+    xAxis: {
+      type: 'category',
+      data: t.map((x) => inp.formatTime(x)),
+      name: inp.timeAxis,
+      nameLocation: 'middle',
+      nameGap: 28,
+      ...axisCommon(th),
+      splitLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: th.muted, interval: labelEvery - 1, hideOverlap: true },
+    },
+    yAxis: {
+      type: 'category',
+      data: inp.keys.map((k) => inp.name(k)),
+      inverse: true,
+      ...axisCommon(th),
+      splitLine: { show: false },
+      axisLabel: { color: th.text, fontSize: 11 },
+    },
+    series: [
+      {
+        type: 'heatmap',
+        data,
+        progressive: 0,
+        itemStyle: { borderColor: th.surface, borderWidth: 0 },
+        emphasis: { itemStyle: { borderColor: th.text, borderWidth: 1 } },
       },
     ],
   };

@@ -207,6 +207,8 @@ export interface RunResult {
   readonly tuggerStates: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly missingPartEvents: Readonly<Record<string, number>>;
   readonly stockMean: Readonly<Record<string, number>>;
+  /** Exaktes Minimum des Bestands je Regalplatz in Stück über den Auswertungszeitraum (K2). */
+  readonly stockMin: Readonly<Record<string, number>>;
   readonly edgePasses: Readonly<Record<string, number>>;
   /** Abgeschlossene Wartezeit vor belegten Kanten im Auswertungszeitraum, s je Kante (US-204). */
   readonly edgeWaitS: Readonly<Record<string, number>>;
@@ -302,6 +304,8 @@ export class FactoryModel {
   private readonly lines: LineRt[] = [];
   private readonly tuggers: TuggerRt[] = [];
   private readonly slots = new Map<string, SlotState>();
+  /** Regalplätze an Linienregalen: Reichweite je Sachnummer in Ladungsträgern (`slot:`, US-301, K2). */
+  private readonly lineRackSlots: string[] = [];
   private readonly slotKeys = new Map<SlotState, string>();
   private readonly slotStation = new Map<string, { line: number; station: number }>();
   private readonly kanbanBySlot = new Map<
@@ -530,6 +534,7 @@ export class FactoryModel {
         );
         this.slots.set(key, slot);
         this.slotKeys.set(slot, key);
+        if (o.type === 'lineRack' && !slot.unlimited) this.lineRackSlots.push(key);
         this.stockStats.set(key, this.stats.register(new TimeWeighted(0, onHandPcs(slot))));
       }
     }
@@ -1214,9 +1219,14 @@ export class FactoryModel {
   /**
    * Ursache eines Bandstillstands über alle zum Taktende nicht fertigen Stationen: Störung vor
    * Personalmangel vor Fehlteil vor Taktüberschreitung (Befund K1). Dieselbe Regel gilt für die
-   * Verbuchung und die Anzeige; die Merkmale bleiben bis zum Weitertakten erhalten.
+   * Verbuchung und die Anzeige; die Merkmale bleiben bis zum Weitertakten erhalten. Bei einer
+   * Taktüberschreitung gilt die zuletzt fertig gewordene Station (`finishing`) als Verursacher:
+   * Sie war bis unmittelbar vor dem Weitertakten die angezeigte (Befund V-25).
    */
-  private stopCauseOf(line: LineRt): { cause: StopCause; station: StationRt } | undefined {
+  private stopCauseOf(
+    line: LineRt,
+    finishing?: StationRt,
+  ): { cause: StopCause; station: StationRt } | undefined {
     const late = line.lateStations;
     const first = (f: (st: StationRt) => boolean) => late.find(f);
     const failed = first((st) => st.failedInCycle);
@@ -1225,7 +1235,9 @@ export class FactoryModel {
     if (unstaffed) return { cause: 'staffing', station: unstaffed };
     const missing = first((st) => st.missingInCycle);
     if (missing) return { cause: 'missingPart', station: missing };
-    const working = first((st) => st.state !== 'done') ?? late[late.length - 1];
+    const working =
+      first((st) => st.state !== 'done') ??
+      (finishing && late.includes(finishing) ? finishing : late[late.length - 1]);
     return working ? { cause: 'overrun', station: working } : undefined;
   }
 
@@ -1234,7 +1246,7 @@ export class FactoryModel {
     if (!line || this.sim.now < line.due || !this.lineReady(line)) return;
     if (line.stoppedSince !== undefined) {
       const duration = this.sim.now - line.stoppedSince;
-      const found = this.stopCauseOf(line);
+      const found = this.stopCauseOf(line, lastStation);
       const cause: StopCause = found?.cause ?? 'overrun';
       const station = found?.station ?? lastStation;
       if (duration > 0) {
@@ -1839,6 +1851,11 @@ export class FactoryModel {
       byObject.set(obj, (byObject.get(obj) ?? 0) + s.fullLT);
     }
     for (const [obj, n] of byObject) yield [`slots:${obj}`, n];
+    for (const key of this.lineRackSlots) {
+      const s = this.slots.get(key);
+      // Behälteräquivalente einschließlich Anbruch: 0 heißt kein Teil am Verbauort
+      if (s) yield [`slot:${key}`, onHandPcs(s) / s.qtyPerContainer];
+    }
     yield* this.logistics.levels();
   }
 
@@ -1861,7 +1878,11 @@ export class FactoryModel {
     const edgeWaitS: Record<string, number> = {};
     for (const [e, w] of this.traffic.edgeWaits()) edgeWaitS[String(e)] = w.sumS;
     const stockMean: Record<string, number> = {};
-    for (const [key, tw] of this.stockStats) stockMean[key] = tw.mean(now);
+    const stockMin: Record<string, number> = {};
+    for (const [key, tw] of this.stockStats) {
+      stockMean[key] = tw.mean(now);
+      stockMin[key] = tw.min;
+    }
     const conservation: ConservationRecord[] = [...this.slots].map(([slotKey, s]) => ({
       slotKey,
       initialPcs: s.initialPcs,
@@ -1883,6 +1904,7 @@ export class FactoryModel {
       tuggerStates,
       missingPartEvents: Object.fromEntries(this.missingEvents),
       stockMean,
+      stockMin,
       edgePasses,
       edgeWaitS,
       deadlocks: [...this.traffic.deadlocks],

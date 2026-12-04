@@ -1250,6 +1250,12 @@ export class Intralogistics {
     return this.receiversBusy.integral(now);
   }
 
+  /** Momentanbestände für die Zeitreihen (US-301): Lager in LE, Leergutplätze in LT. */
+  *levels(): Generator<readonly [string, number]> {
+    for (const [id, st] of this.storages) yield [`storage:${id}`, st.fill.current];
+    for (const [id, e] of this.empties) yield [`empties:${id}`, e.stock];
+  }
+
   resetForWarmUp(): void {
     this.ordersDone = 0;
     this.backorders = 0;

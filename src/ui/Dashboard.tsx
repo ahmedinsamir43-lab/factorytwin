@@ -1,0 +1,265 @@
+import { useMemo, useState } from 'react';
+import type { MessageKey } from '../i18n';
+import type { StopRecord } from '../sim/model/factory-model';
+import { useRunStore } from '../store/run-store';
+import { useScenarioStore } from '../store/scenario-store';
+import { useChartTheme } from './dashboard/chart-theme';
+import { EChart } from './dashboard/EChart';
+import {
+  INVENTORY_GROUPS,
+  INVENTORY_UNIT,
+  MAX_SERIES,
+  groupSeries,
+  inventoryOption,
+  paretoOption,
+  paretoRows,
+  stateShareOption,
+  type InventoryGroup,
+} from './dashboard/options';
+import { useFormatWhen, useNumberFormat, useT } from './useT';
+
+/**
+ * Kennzahlen-Dashboard (US-301): Bestandsverläufe, gestapelte Zustandsanteile und
+ * Stillstands-Pareto. Jedes Diagramm nennt Einheit und Zeitbezug und hat eine Tabellenansicht
+ * (Barrierefreiheit, Entlastung für Farben unter 3 : 1 im hellen Schema).
+ */
+export default function Dashboard() {
+  const t = useT();
+  const when = useFormatWhen();
+  const num = useNumberFormat();
+  const theme = useChartTheme();
+  const result = useRunStore((s) => s.result);
+  const warmUpS = useRunStore((s) => s.warmUpS);
+  const endTime = useRunStore((s) => s.endTime);
+  const objects = useScenarioStore((s) => s.scenario?.layout.objects);
+  const [group, setGroup] = useState<InventoryGroup>('lineRack');
+  const [kind, setKind] = useState<'station' | 'vehicle'>('station');
+
+  const groups = useMemo(
+    () =>
+      result ? groupSeries(result.series, objects ?? []) : new Map<InventoryGroup, string[]>(),
+    [result, objects],
+  );
+  const available = INVENTORY_GROUPS.filter((g) => (groups.get(g)?.length ?? 0) > 0);
+  const activeGroup = available.includes(group) ? group : available[0];
+  const keys = activeGroup ? (groups.get(activeGroup) ?? []) : [];
+  const unit = activeGroup ? t(`dash.unit.${INVENTORY_UNIT[activeGroup]}`) : '';
+  const seriesName = (key: string) => key.slice(key.indexOf(':') + 1);
+  const causeLabel = (c: StopRecord['cause']) => t(`dash.cause.${c}`);
+  const stateLabel = (s: string) =>
+    t((kind === 'station' ? `legend.${s}` : `legend.vehicle.${s}`) as MessageKey);
+
+  if (!result) {
+    return (
+      <section className="dashboard" aria-labelledby="dash-title">
+        <h2 id="dash-title">{t('dash.title')}</h2>
+        <p className="muted">{t('dash.empty')}</p>
+      </section>
+    );
+  }
+
+  const inventory = inventoryOption(theme, {
+    series: result.series,
+    keys,
+    name: seriesName,
+    unit,
+    timeAxis: t('dash.time'),
+    warmUpS,
+    warmUpLabel: t('dash.warmUp'),
+    formatTime: when,
+    formatValue: (v) => num(v, Number.isInteger(v) ? 0 : 1),
+  });
+  const states = kind === 'station' ? result.stationStates : result.tuggerStates;
+  const stateOpt = stateShareOption(theme, {
+    kind,
+    states,
+    stateLabel,
+    formatPct: (v) => num(v, 1),
+    formatH: (h) => num(h, 1),
+  });
+  const rows = paretoRows(result.stopsByStation, causeLabel, t('dash.pareto.other'));
+  const pareto = paretoOption(theme, rows, {
+    minutes: (v) => num(v, 1),
+    pct: (v) => num(v, 0),
+    unit: t('dash.unit.min'),
+    stopsLabel: t('dash.pareto.stops'),
+  });
+
+  // Kennwerte je Reihe über den Auswertungszeitraum (aus den Rasterwerten)
+  const evalIdx = result.series.t.flatMap((x, i) => (x >= warmUpS ? [i] : []));
+  const stats = keys.slice(0, MAX_SERIES).map((k) => {
+    const v = evalIdx
+      .map((i) => result.series.values[k]?.[i] ?? Number.NaN)
+      .filter(Number.isFinite);
+    const mean = v.length > 0 ? v.reduce((a, b) => a + b, 0) / v.length : Number.NaN;
+    return { key: k, min: Math.min(...v), mean, max: Math.max(...v) };
+  });
+
+  return (
+    <section className="dashboard" aria-labelledby="dash-title">
+      <header className="dash-head">
+        <h2 id="dash-title">{t('dash.title')}</h2>
+        <p className="muted">{t('dash.period', { from: when(warmUpS), to: when(endTime) })}</p>
+      </header>
+
+      <article className="dash-card" aria-labelledby="dash-inv">
+        <div className="dash-card-head">
+          <h3 id="dash-inv">
+            {t('dash.inventory.title')}: {activeGroup ? t(`dash.group.${activeGroup}`) : ''}
+          </h3>
+          <label>
+            {t('dash.area')}{' '}
+            <select
+              value={activeGroup}
+              onChange={(e) => {
+                setGroup(e.target.value as InventoryGroup);
+              }}
+            >
+              {available.map((g) => (
+                <option key={g} value={g}>
+                  {t(`dash.group.${g}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <EChart
+          option={inventory}
+          height={300}
+          label={`${t('dash.inventory.title')} – ${activeGroup ? t(`dash.group.${activeGroup}`) : ''}, ${unit}`}
+        />
+        <p className="muted small">
+          {t('dash.inventory.note', { m: result.series.intervalS / 60 })}
+          {keys.length > MAX_SERIES &&
+            ` ${t('dash.inventory.more', { n: MAX_SERIES, total: keys.length })}`}
+        </p>
+        <details>
+          <summary>{t('dash.table')}</summary>
+          <table className="dash-table">
+            <caption className="muted small">
+              {t('dash.tableNote')} ({unit})
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('dash.col.series')}</th>
+                <th scope="col">{t('dash.col.min')}</th>
+                <th scope="col">{t('dash.col.mean')}</th>
+                <th scope="col">{t('dash.col.max')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map((s) => (
+                <tr key={s.key}>
+                  <th scope="row">{seriesName(s.key)}</th>
+                  <td>{num(s.min, 0)}</td>
+                  <td>{num(s.mean, 1)}</td>
+                  <td>{num(s.max, 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      </article>
+
+      <article className="dash-card" aria-labelledby="dash-states">
+        <div className="dash-card-head">
+          <h3 id="dash-states">{t('dash.states.title')}</h3>
+          <label>
+            {t('dash.states.kind')}{' '}
+            <select
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as 'station' | 'vehicle');
+              }}
+            >
+              <option value="station">{t('dash.states.stations')}</option>
+              <option value="vehicle">{t('dash.states.vehicles')}</option>
+            </select>
+          </label>
+        </div>
+        <EChart
+          option={stateOpt}
+          height={Math.max(220, 60 + 30 * Object.keys(states).length)}
+          label={`${t('dash.states.title')} – ${t(kind === 'station' ? 'dash.states.stations' : 'dash.states.vehicles')}, %`}
+        />
+        <p className="muted small">{t('dash.states.note')}</p>
+        <details>
+          <summary>{t('dash.table')}</summary>
+          <table className="dash-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('dash.col.resource')}</th>
+                <th scope="col">{t('dash.col.state')}</th>
+                <th scope="col">{t('dash.col.share')} (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.keys(states)
+                .sort()
+                .flatMap((r) => {
+                  const st = states[r] ?? {};
+                  const tot = Object.values(st).reduce((a, b) => a + b, 0);
+                  return Object.entries(st)
+                    .filter(([, v]) => v > 0)
+                    .map(([s, v]) => (
+                      <tr key={`${r}/${s}`}>
+                        <th scope="row">{r}</th>
+                        <td>{stateLabel(s)}</td>
+                        <td>{num(tot > 0 ? (v / tot) * 100 : 0, 1)}</td>
+                      </tr>
+                    ));
+                })}
+            </tbody>
+          </table>
+        </details>
+      </article>
+
+      <article className="dash-card" aria-labelledby="dash-pareto">
+        <div className="dash-card-head">
+          <h3 id="dash-pareto">{t('dash.pareto.title')}</h3>
+        </div>
+        {rows.length === 0 ? (
+          <p className="muted">{t('dash.pareto.none')}</p>
+        ) : (
+          <EChart
+            option={pareto}
+            height={320}
+            label={`${t('dash.pareto.title')}, ${t('dash.unit.min')}`}
+          />
+        )}
+        <p className="muted small">{t('dash.pareto.note')}</p>
+        {rows.length > 0 && (
+          <details>
+            <summary>{t('dash.table')}</summary>
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('dash.col.rank')}</th>
+                  <th scope="col">{t('dash.col.station')}</th>
+                  <th scope="col">{t('dash.col.cause')}</th>
+                  <th scope="col">
+                    {t('dash.col.minutes')} ({t('dash.unit.min')})
+                  </th>
+                  <th scope="col">{t('dash.col.count')}</th>
+                  <th scope="col">{t('dash.col.cumulative')} (%)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={r.label}>
+                    <td>{i + 1}</td>
+                    <th scope="row">{r.station || r.label}</th>
+                    <td>{r.cause === 'other' ? '–' : causeLabel(r.cause)}</td>
+                    <td>{num(r.minutes, 1)}</td>
+                    <td>{r.count}</td>
+                    <td>{num(r.cumulativePct, 1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
+      </article>
+    </section>
+  );
+}

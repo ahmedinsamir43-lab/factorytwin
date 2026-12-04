@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import demoJson from '../../scenarios/demo-cockpit.json';
 import type { Locale } from '../i18n';
 import { parseScenarioJson, serializeScenario, validateScenario } from '../io/scenario-json';
 import { autosave, exportFileName, restoreAutosave } from '../store/persistence';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
-import { useUiStore, type ThemePref } from '../store/ui-store';
+import { useUiStore, type MainView, type ThemePref } from '../store/ui-store';
 import { CanvasView } from './CanvasView';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
@@ -14,6 +14,11 @@ import { StopBanner } from './StopBanner';
 import { applyTheme, useResolvedTheme } from './theme';
 import { Toolbar } from './Toolbar';
 import { useT } from './useT';
+
+// ECharts nur bei Bedarf laden: hält das Startpaket klein (US-301)
+const Dashboard = lazy(() => import('./Dashboard'));
+
+const VIEWS: readonly MainView[] = ['layout', 'analysis'];
 
 function storage(): Storage | undefined {
   try {
@@ -38,6 +43,7 @@ export function App() {
   const locale = useUiStore((s) => s.locale);
   const restored = useUiStore((s) => s.restoredNotice);
   const themePref = useUiStore((s) => s.themePref);
+  const view = useUiStore((s) => s.view);
   const theme = useResolvedTheme();
   const scenario = useScenarioStore((s) => s.scenario);
   const revision = useScenarioStore((s) => s.revision);
@@ -221,6 +227,42 @@ export function App() {
         <div className="stage">
           <CanvasView />
           <StopBanner />
+          {view === 'analysis' && (
+            <div
+              className="dash-overlay"
+              role="tabpanel"
+              id="panel-analysis"
+              aria-labelledby="tab-analysis"
+            >
+              <Suspense fallback={<p className="muted">…</p>}>
+                <Dashboard />
+              </Suspense>
+            </div>
+          )}
+          <div className="view-tabs" role="tablist" aria-label={t('app.view')}>
+            {VIEWS.map((v) => (
+              <button
+                key={v}
+                id={`tab-${v}`}
+                role="tab"
+                aria-selected={view === v}
+                aria-controls={v === 'analysis' ? 'panel-analysis' : undefined}
+                tabIndex={view === v ? 0 : -1}
+                onClick={() => {
+                  useUiStore.getState().setView(v);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                  e.preventDefault();
+                  const next = VIEWS[(VIEWS.indexOf(v) + 1) % VIEWS.length] ?? 'layout';
+                  useUiStore.getState().setView(next);
+                  document.getElementById(`tab-${next}`)?.focus();
+                }}
+              >
+                {t(v === 'layout' ? 'dash.tab.layout' : 'dash.tab.analysis')}
+              </button>
+            ))}
+          </div>
         </div>
         <aside className="sidebar">
           <KpiPanel />

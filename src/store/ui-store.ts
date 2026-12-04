@@ -33,17 +33,22 @@ export function initialThemePref(st: Pick<Storage, 'getItem'> | undefined = stor
   }
 }
 
+/** Hauptansicht der Arbeitsfläche: Layout (Zeichenfläche) oder Auswertung (US-301). */
+export type MainView = 'layout' | 'analysis';
+
 export interface UiState {
   selection: Selection | undefined;
   tool: Tool;
   locale: Locale;
   themePref: ThemePref;
+  view: MainView;
   /** Hinweis, dass ein automatisch gespeicherter Stand wiederhergestellt wurde (Befund K3). */
   restoredNotice: boolean;
   select(sel: Selection | undefined): void;
   setTool(tool: Tool): void;
   setLocale(locale: Locale): void;
   setThemePref(pref: ThemePref): void;
+  setView(view: MainView): void;
   setRestoredNotice(v: boolean): void;
 }
 
@@ -52,6 +57,7 @@ export const useUiStore = create<UiState>()((set) => ({
   tool: 'select',
   locale: initialLocale(),
   themePref: initialThemePref(),
+  view: 'layout',
   restoredNotice: false,
   select: (selection) => {
     set({ selection });
@@ -75,6 +81,9 @@ export const useUiStore = create<UiState>()((set) => ({
       // Speicher nicht verfügbar: Schema gilt nur für diese Sitzung.
     }
     set({ themePref });
+  },
+  setView: (view) => {
+    set({ view });
   },
   setRestoredNotice: (restoredNotice) => {
     set({ restoredNotice });

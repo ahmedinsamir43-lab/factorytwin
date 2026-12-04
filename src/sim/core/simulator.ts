@@ -29,6 +29,7 @@ export class Simulator<E> {
   private clock: number;
   private processed = 0;
   private stopRequested = false;
+  private advanceListener: ((to: number) => void) | undefined;
 
   constructor(options: SimulatorOptions<E>) {
     this.describe = options.describe;
@@ -57,6 +58,16 @@ export class Simulator<E> {
 
   setHandler(handler: EventHandler<E>): void {
     this.handler = handler;
+  }
+
+  /**
+   * Beobachter, der unmittelbar vor jedem Vorrücken der Uhr auf `to` aufgerufen wird; die Uhr
+   * und der Modellzustand stehen dann noch auf dem alten Zeitpunkt, alle Ereignisse mit t ≤ now
+   * sind verarbeitet. Dient der ereignisfreien Abtastung von Zeitreihen (US-301); der Beobachter
+   * darf keine Ereignisse planen.
+   */
+  setAdvanceListener(listener: ((to: number) => void) | undefined): void {
+    this.advanceListener = listener;
   }
 
   /** Plant ein Ereignis nach `delay` Sekunden relativ zur aktuellen Zeit. */
@@ -114,7 +125,10 @@ export class Simulator<E> {
     for (;;) {
       const next = this.queue.peekTime();
       if (next === undefined || next > until) {
-        if (Number.isFinite(until)) this.clock = until;
+        if (Number.isFinite(until)) {
+          if (until > this.clock) this.advanceListener?.(until);
+          this.clock = until;
+        }
         return next === undefined && !Number.isFinite(until) ? 'queueEmpty' : 'reachedTime';
       }
       if (budget <= 0) return 'eventBudget';
@@ -127,6 +141,7 @@ export class Simulator<E> {
   }
 
   private dispatch(event: ScheduledEvent<E>): void {
+    if (event.time > this.clock) this.advanceListener?.(event.time);
     this.clock = event.time;
     this.processed++;
     const { type, entityId } = this.describe(event.payload);

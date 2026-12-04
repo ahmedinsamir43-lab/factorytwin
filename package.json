@@ -22,6 +22,7 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage"
   },
   "dependencies": {
+    "echarts": "6.1.0",
     "immer": "11.2.10",
     "pixi.js": "8.23.0",
     "react": "19.3.1",

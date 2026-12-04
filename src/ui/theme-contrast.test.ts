@@ -101,7 +101,7 @@ describe('Oberfläche: Farbtokens', () => {
     const rules = css.slice(css.indexOf('* {\n  box-sizing'));
     expect(rules.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi) ?? []).toEqual([]);
     const pattern = /0x[0-9a-f]{6}\b|['"`]#[0-9a-f]{3,8}['"`]|rgba?\(/gi;
-    for (const rel of ['./', '../render/']) {
+    for (const rel of ['./', './dashboard/', '../render/']) {
       const dir = new URL(rel, import.meta.url);
       const files = readdirSync(dir).filter(
         (x) => /\.tsx?$/.test(x) && !x.includes('.test.') && x !== 'palette.ts',

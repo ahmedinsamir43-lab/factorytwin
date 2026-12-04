@@ -30,6 +30,15 @@
   --swatch-neutral-bg: #ffffff;
   --swatch-neutral-text: #1c2430;
   --swatch-neutral-border: #90a4ae;
+  /* Kategoriale Diagrammfarben in fester Reihenfolge (validierte Referenzpalette, US-301) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
   /* Zustandsfarben, schemaunabhängig (Hintergrund / Text) */
   --state-missing-bg: #b3261e;
   --state-missing-text: #ffffff;
@@ -75,6 +84,14 @@
     --swatch-neutral-bg: #1b2129;
     --swatch-neutral-text: #e6eaf0;
     --swatch-neutral-border: #90a4ae;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
     color-scheme: dark;
   }
 }
@@ -104,6 +121,14 @@
   --swatch-neutral-bg: #1b2129;
   --swatch-neutral-text: #e6eaf0;
   --swatch-neutral-border: #90a4ae;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
   color-scheme: dark;
 }
 
@@ -741,4 +766,114 @@ h3.small {
   align-items: center;
   padding-left: 0.5rem;
   border-left: 1px solid var(--border);
+}
+
+/* Ansichtsumschalter Layout/Auswertung über der Arbeitsfläche (US-301) */
+.view-tabs {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 30;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.view-tabs [role='tab'] {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 0.3rem 0.8rem;
+  border-radius: 4px;
+}
+
+.view-tabs [role='tab'][aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.dash-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: auto;
+  background: var(--bg);
+  padding: 0.75rem 1rem 1.5rem;
+}
+
+.dashboard {
+  display: grid;
+  gap: 1rem;
+  max-width: 72rem;
+}
+
+.dashboard h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+/* Kopf läuft beim Scrollen mit; rechts Platz für die Ansichtsreiter (US-301) */
+.dash-head {
+  position: sticky;
+  top: -0.75rem;
+  z-index: 2;
+  margin: -0.75rem -1rem 0;
+  padding: 0.75rem 13rem 0.5rem 1rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.dash-head p {
+  margin: 0.2rem 0 0;
+}
+
+.dash-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.dash-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.dash-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.echart {
+  width: 100%;
+}
+
+.dash-table {
+  border-collapse: collapse;
+  margin-top: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 0.2rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.dash-table th[scope='row'],
+.dash-table th[scope='col']:first-child {
+  text-align: left;
+}
+
+.dash-table caption {
+  text-align: left;
+  caption-side: top;
 }

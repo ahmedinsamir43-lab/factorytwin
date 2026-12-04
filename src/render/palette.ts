@@ -186,3 +186,46 @@ export const vehicleAlert: Partial<Record<TuggerState, { color: number; text: nu
   break: { color: 0x546e7a, text: 0xffffff },
   offShift: { color: 0x546e7a, text: 0xffffff },
 };
+
+/**
+ * Zustandsfarben für Diagramme (US-301): wie auf der Zeichenfläche, aber jeder Zustand eindeutig,
+ * weil gestapelte Anteile nicht über Symbole unterschieden werden können. Schemaunabhängig wie die
+ * übrigen Zustandsfarben (ADR-0015); Segmente sind durch eine Fuge in Flächenfarbe getrennt.
+ */
+export const stationStateChartColor: Record<StationState, number> = {
+  working: 0x2e7d32,
+  done: 0x78909c,
+  missingPart: 0xc62828,
+  blocked: 0xf9a825,
+  starved: 0xffcc80,
+  empty: 0xd7ccc8,
+  down: 0x6a1b9a,
+  break: 0xb0bec5,
+  offShift: 0x546e7a,
+  unstaffed: 0xe65100,
+};
+
+export const vehicleStateChartColor: Record<TuggerState, number> = {
+  travelLoaded: 0x257de0,
+  travelEmpty: 0x84b9f3,
+  handling: 0x00b894,
+  idle: 0xd7ccc8,
+  blocked: 0xf9a825,
+  down: 0x6a1b9a,
+  break: 0xb0bec5,
+  offShift: 0x546e7a,
+  unstaffed: 0xe65100,
+};
+
+/** Stillstandsursachen wie die Banner (Fehlteil rot, Störung violett, Personal orange, Takt gelb). */
+export const stopCauseChartColor = {
+  missingPart: 0xc62828,
+  failure: 0x6a1b9a,
+  staffing: 0xe65100,
+  overrun: 0xf9a825,
+} as const;
+
+/** `0xRRGGBB` als CSS-Hexwert. */
+export function cssHex(c: number): string {
+  return `#${c.toString(16).padStart(6, '0')}`;
+}

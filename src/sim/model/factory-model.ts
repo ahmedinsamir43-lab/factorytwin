@@ -26,6 +26,7 @@ import { JisSupply, type JisPosition } from './jis';
 import { ShiftController, type Staffing } from './shifts';
 import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
 import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
+import { SeriesRecorder, seriesInterval, type TimeSeriesResult } from './series';
 import {
   availablePcs,
   consume,
@@ -125,7 +126,8 @@ interface LineRt {
   readonly leadTime: Tally;
   finished: number;
   readonly stops: Record<StopCause, { count: number; seconds: number }>;
-  readonly stopsByStation: Map<string, number>;
+  /** Stillstand je Station und Ursache, Schlüssel `Station/Ursache`. */
+  readonly stopsByStation: Map<string, { count: number; seconds: number }>;
 }
 
 interface Card {
@@ -210,6 +212,18 @@ export interface RunResult {
   readonly edgeWaitS: Readonly<Record<string, number>>;
   readonly deadlocks: readonly DeadlockRecord[];
   readonly conservation: readonly ConservationRecord[];
+  /** Bandstillstand je verursachender Station und Ursache im Auswertungszeitraum (US-301). */
+  readonly stopsByStation: readonly StopRecord[];
+  /** Bestandsverläufe über den ganzen Lauf einschließlich Einschwingphase (US-301). */
+  readonly series: TimeSeriesResult;
+}
+
+export interface StopRecord {
+  readonly line: string;
+  readonly station: string;
+  readonly cause: StopCause;
+  readonly count: number;
+  readonly seconds: number;
 }
 
 export interface ConservationRecord {
@@ -321,6 +335,8 @@ export class FactoryModel {
   private nextUnitId = 0;
   private warmUpDone: boolean;
   private ended = false;
+  /** Bestandsverläufe für das Dashboard (US-301). */
+  private readonly series: SeriesRecorder;
   private readonly evalStart: number;
   readonly endTime: number;
 
@@ -349,6 +365,10 @@ export class FactoryModel {
     this.evalStart = scenario.experiment.warmUpS;
     this.endTime = scenario.experiment.warmUpS + scenario.experiment.runLengthS;
     this.warmUpDone = this.evalStart === 0;
+    this.series = new SeriesRecorder(seriesInterval(this.endTime), () => this.seriesValues());
+    this.sim.setAdvanceListener((to) => {
+      this.series.advanceTo(to);
+    });
     this.buildSlots();
     for (const p of scenario.supply) {
       if (p.kind !== 'jis') continue;
@@ -1220,7 +1240,11 @@ export class FactoryModel {
       if (duration > 0) {
         line.stops[cause].count++;
         line.stops[cause].seconds += duration;
-        line.stopsByStation.set(station.id, (line.stopsByStation.get(station.id) ?? 0) + duration);
+        const sk = `${station.id}/${cause}`;
+        const rec = line.stopsByStation.get(sk) ?? { count: 0, seconds: 0 };
+        rec.count++;
+        rec.seconds += duration;
+        line.stopsByStation.set(sk, rec);
       }
       line.lateStations = [];
       line.stoppedSince = undefined;
@@ -1712,7 +1736,10 @@ export class FactoryModel {
   /** Simuliert bis `until` (Standard: Ende des Auswertungszeitraums), höchstens `maxEvents` Ereignisse. */
   advance(until = this.endTime, maxEvents = Number.POSITIVE_INFINITY) {
     if (this.ended) return 'stopped' as const;
-    return this.sim.run(Math.min(until, this.endTime), maxEvents);
+    const outcome = this.sim.run(Math.min(until, this.endTime), maxEvents);
+    // Nur das Laufende hält den Simulator an (endOfRun); dann die Zeitreihen abschließen
+    if (outcome === 'stopped') this.series.finish(this.sim.now);
+    return outcome;
   }
 
   run(): RunResult {
@@ -1802,6 +1829,19 @@ export class FactoryModel {
     return out;
   }
 
+  /** Momentanwerte der Zeitreihen (US-301), siehe `TimeSeriesResult.values`. */
+  private *seriesValues(): Generator<readonly [string, number]> {
+    for (const l of this.lines) yield [`wip:${l.spec.id}`, l.wip.current];
+    const byObject = new Map<string, number>();
+    for (const [key, s] of this.slots) {
+      if (s.unlimited) continue;
+      const obj = key.slice(0, key.indexOf('/'));
+      byObject.set(obj, (byObject.get(obj) ?? 0) + s.fullLT);
+    }
+    for (const [obj, n] of byObject) yield [`slots:${obj}`, n];
+    yield* this.logistics.levels();
+  }
+
   results(): RunResult {
     const now = this.sim.now;
     const states = (timer: StateTimer<string>) => Object.fromEntries(timer.durations(now));
@@ -1829,6 +1869,12 @@ export class FactoryModel {
       consumedPcs: s.consumedPcs,
       onHandPcs: onHandPcs(s),
     }));
+    const stopsByStation: StopRecord[] = [];
+    for (const l of this.lines)
+      for (const [key, rec] of l.stopsByStation) {
+        const [station = '', cause = 'overrun'] = key.split('/');
+        stopsByStation.push({ line: l.spec.id, station, cause: cause as StopCause, ...rec });
+      }
     return {
       eventCount: this.sim.eventCount,
       eventLogHash: this.sim.logHash,
@@ -1841,6 +1887,8 @@ export class FactoryModel {
       edgeWaitS,
       deadlocks: [...this.traffic.deadlocks],
       conservation,
+      stopsByStation,
+      series: this.series.result(),
     };
   }
 

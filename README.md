@@ -72,11 +72,17 @@ Die Auswertung liegt im Reiter „Auswertung“ (neben „Layout“). Alle Auswe
 
 **Bedienung (Kurzfassung):** Simulation im Reiter „Layout“ starten, dann im Reiter „Auswertung“ den Lauf auswerten. Für den Replikationsversuch Anzahl (mindestens 5 empfohlen) und Einschwingphase einstellen und den Versuch starten; Intervalle, Welch-Karte und die Zusammenfassungs-CSV beziehen sich auf diesen Versuch. Für den Variantenvergleich die Ausgangsvariante festhalten, das Szenario ändern und den Vergleich starten. Konfidenzintervalle gelten je Kennzahl einzeln (keine Korrektur für Mehrfachvergleiche).
 
+### Umgesetzt in M4 (US-402, US-403, US-404, US-406)
+
+- **Missionen** (US-402, US-403): vier Aufgaben auf dem Demo-Szenario (Fehlteile, Logistikkosten, Bestand am Verbauort, Routenzugausfall) mit Zielen, Restriktionen (Fahrzeuge, Personal, Schichtplan, feste Objekte), Investitionsbudget und Score mit Aufschlüsselung (A-72, A-74, A-75, A-78). Eine Mission gilt erst als erfüllt, wenn die untere Grenze des gepaarten Konfidenzintervalls das Ziel erreicht (A-73). Planungshebel im Editor: Kartenzahl je Kanban-Kreis, Routenzugzyklus, Fahrzeuge und Grundbesetzung (A-71). Restriktionen sperren verletzende Änderungen im Editor ([ADR-0017](docs/adr/0017-missionsmodell.md)).
+- **Stammdatenimport** (US-404): Teilestamm und Stückliste aus CSV oder JSON mit Spaltenzuordnung, Fehlerbericht je Zeile und Übernahme als rückgängig machbarer Schritt; in Missionen gesperrt (A-76, [ADR-0018](docs/adr/0018-stammdatenimport.md)).
+- **Geführte Einführung** (US-406): fünf Schritte entlang der Vorführung, nicht modal und überspringbar (A-77).
+- **Zurückgestellt:** vereinfachter Lieferabruf (US-405, Could); Begründung in [docs/projektplan.md](docs/projektplan.md). Die Missionswerte sind an das Demo-Szenario gebunden; Änderungen am Demo erfordern eine Neukalibrierung (Tests in `src/game/missions.test.ts`).
+
 ### Geplant (noch nicht umgesetzt)
 
 | Meilenstein | Inhalt                                                                        |
 | ----------- | ----------------------------------------------------------------------------- |
-| M4          | Missionen mit Budget und Restriktionen; optional Datenimport                  |
 | M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test |
 
 Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
@@ -150,7 +156,7 @@ Weitere Dokumente:
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetischer Datensatz mit Planungsrechnung und Ergebnissen v0 |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter und Annahmen mit Quelle und Status            |
 | [docs/validierung.md](docs/validierung.md)       | Validierungsbericht                                             |
-| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0016)               |
+| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0018)               |
 | [docs/quellen.md](docs/quellen.md)               | Literatur, Normen, Richtlinien                                  |
 
 ## Validierung

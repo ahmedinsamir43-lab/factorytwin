@@ -54,7 +54,7 @@ flowchart TB
     RENDER["render/ – PixiJS-Szene<br/>Raster, Objekte, Fahrzeuge, Overlays"]
     STORE["store/ – Zustand-Stores<br/>Szenario, Editor-Historie, Lauf, UI"]
     GAME["game/ – Missionen, Budget, Score"]
-    IO["io/ – Import/Export, Lieferabruf"]
+    IO["io/ – Import/Export (Stammdaten, Szenario, CSV)"]
     I18N["i18n/"]
   end
   subgraph Worker["Web Worker(s)"]
@@ -92,7 +92,7 @@ flowchart TB
 | `sim/kpi`        | Kennzahlenberechnung, Von-Nach-Matrix, Heatmap-Zähler, Little-Prüfung                                                                              | `sim/core`                                                      |
 | `sim/experiment` | Replikationen, Einschwingphase, Konfidenzintervalle, Variantenvergleich mit gemeinsamen Zufallszahlen                                              | `sim/*`                                                         |
 | `sim/worker`     | Nachrichtenprotokoll und zeitliche Kopplung an die Wanduhr                                                                                         | `sim/*`, `domain`                                               |
-| `io/`            | CSV/JSON-Import mit Fehlerbericht, Lieferabruf-Parser, CSV-Export                                                                                  | `domain`                                                        |
+| `io/`            | CSV/JSON-Import (Stammdaten, ADR-0018) mit Fehlerbericht, CSV-Export; Lieferabruf-Parser zurückgestellt (US-405)                                   | `domain`                                                        |
 | `game/`          | Missionsdefinition, Zielprüfung, Budget, Score (reine Funktionen auf Kennzahlen)                                                                   | `domain`                                                        |
 | `store/`         | Zustand-Stores, Undo/Redo, Persistenz, Worker-Client                                                                                               | `domain`, `io`, `game`                                          |
 | `render/`        | PixiJS-Szene, Ebenen, Projektion, Interpolation von Fahrzeugbewegungen                                                                             | `domain`, `store`                                               |
@@ -309,7 +309,7 @@ factorytwin/
 │  │  ├─ kpi/
 │  │  ├─ experiment/          replications, warm-up, confidence, compare
 │  │  └─ worker/              protocol.ts, sim.worker.ts, pool.ts
-│  ├─ io/                     import (CSV/JSON), call-off (Lieferabruf), export
+│  ├─ io/                     import (CSV/JSON), export
 │  ├─ game/                   missions, budget, score
 │  ├─ store/
 │  ├─ render/                 scene, layers/, projection.ts, interpolation.ts

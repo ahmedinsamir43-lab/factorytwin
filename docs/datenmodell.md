@@ -645,7 +645,7 @@ interface Mission {
     | { kind: 'shiftPlanFixed' } // Schichtkalender darf nicht verändert werden
     | { kind: 'fixedObjects'; objectIds: string[] } // weder verschieben, drehen noch löschen
   >;
-  disruptions?: Disruption[]; // US-403
+  disruptions?: Disruption[]; // US-403; ersetzen die Störereignisse der Ausgangslage (prepareBaseline, ADR-0017)
   scoring: { goalPoints: number; costPoints: number; costSpan: number; budgetPoints: number };
 }
 // abgeleitete Kostenkennzahlen je Replikation (A-72)
@@ -661,9 +661,11 @@ Implizit gilt in jeder Mission ein fester Versuchsrahmen (Startwert, Replikation
 
 Beispiel: „Steigere die Ausbringung um 5 % ohne zweiten Routenzug“ entspricht `goals: [{ kpi: 'throughputPerH', op: '>=', target: 1.05, relativeToBaseline: true }]` mit `constraints: [{ kind: 'maxVehicles', vehicleKind: 'tugger', count: 1 }]`. Eine Mission gilt erst als erfüllt, wenn die **untere Grenze** des Konfidenzintervalls das Ziel erreicht (bei relativen Zielen das gepaarte Intervall der Differenz zur Ausgangslage, A-73). Ein günstiger Einzellauf genügt nicht.
 
-## 5 Importformate (M4, Vorschau)
+## 5 Importformate (M4)
+
+Teilestamm und Stückliste sind mit US-404 umgesetzt (A-76, ADR-0018); der Lieferabruf (US-405) ist zurückgestellt und hier nur als Entwurf beschrieben. CSV nach RFC 4180 mit „;“, „,“ oder Tabulator (aus der Kopfzeile erkannt), UTF-8 oder Windows-1252; JSON als Feld von Objekten mit den Feldnamen des Szenarios (`partNo`, `description`, `containerTypeId`, `qtyPerContainer`, `variantSpecific` bzw. `productVariantId`, `stationId`, `partNo`, `qtyPerUnit`). Spaltenüberschriften werden über Synonyme zugeordnet, die Kopfzeilen unten sind die Standardnamen.
 
 - **Teilestamm (CSV):** `Sachnummer;Bezeichnung;Ladungsträger;Füllmenge;variantenabhängig`
 - **Stückliste/Bedarfe (CSV):** `Variante;Station;Sachnummer;Menge_je_Einheit`
-- **Vereinfachter Lieferabruf:** ein JSON- oder Festlängenformat, _angelehnt an_ die Struktur des VDA-4905-Lieferabrufs (Kopf: Lieferant, Werk, Abrufnummer; Positionen: Sachnummer, Abrufmengen je Termin). Es ist **keine** normkonforme Implementierung. VDA 4905 gilt als durch EDIFACT-basierte Empfehlungen (VDA 4984 / Global DELFOR) abgelöst `[Quelle prüfen]`. Die Bedarfe werden aus den Abrufmengen und Terminen in Anlieferzeitfenster überführt.
-- Alle Importe werden mit Zod validiert. Der Fehlerbericht nennt Zeile, Feld und Ursache.
+- **Vereinfachter Lieferabruf (zurückgestellt, US-405):** ein JSON- oder Festlängenformat, _angelehnt an_ die Struktur des VDA-4905-Lieferabrufs (Kopf: Lieferant, Werk, Abrufnummer; Positionen: Sachnummer, Abrufmengen je Termin). Es ist **keine** normkonforme Implementierung. VDA 4905 gilt als durch EDIFACT-basierte Empfehlungen (VDA 4984 / Global DELFOR) abgelöst `[Quelle prüfen]`. Die Bedarfe werden aus den Abrufmengen und Terminen in Anlieferzeitfenster überführt.
+- Alle Importe werden mit Zod validiert. Der Fehlerbericht nennt Zeile, Feld und Ursache als Fehlercode (`RowErrorCode`), den die Oberfläche übersetzt.

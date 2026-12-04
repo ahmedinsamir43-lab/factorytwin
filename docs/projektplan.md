@@ -101,8 +101,9 @@ Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer`
 | US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | erledigt       |
 | US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | zurückgestellt |
 
-Kostensätze für Investition und Betrieb sind als Annahmen A-71 bis A-73 hinterlegt und vom
-`logistik-reviewer` geprüft. Vier Missionen (Fehlteile, Logistikkosten, Bestand am Verbauort,
+Planungshebel, Kostensätze für Investition und Betrieb sowie die Zielprüfung sind als Annahmen
+A-71 bis A-73 hinterlegt und vom `logistik-reviewer` geprüft (Score A-74, Missionen A-75 und A-78,
+Import A-76, Einführung A-77). Vier Missionen (Fehlteile, Logistikkosten, Bestand am Verbauort,
 Routenzugausfall) mit gepaartem Zielnachweis über CRN. US-405 (Could) ist zugunsten von M5
 zurückgestellt: Der Lieferabruf nach VDA 4905 setzt ein Lieferantenmodell mit Abrufhorizont voraus,
 das über den Wareneingang hinaus bisher fehlt; der Aufwand steht in keinem Verhältnis zum Restumfang.

@@ -43,6 +43,11 @@ describe('Getaktete Linie (synchron)', () => {
     expect(r.kpis.leadTimeMeanMin).toBeCloseTo((3 * 72) / 60, 9);
   });
 
+  it('Stationsauslastung = Mittel von t_i / Takt über die Stationen', () => {
+    const r = run(lineOnly([60, 70, 65], 'synchronous'));
+    expect(r.kpis.stationUtilization).toBeCloseTo((60 + 70 + 65) / (3 * 72), 6);
+  });
+
   it('Taktüberschreitung: Ausbringung = 1/max(Takt, t_i), Stillstand als Taktüberschreitung', () => {
     const r = run(lineOnly([60, 80, 65], 'synchronous'));
     expect(r.kpis.throughputPerH).toBeCloseTo(3600 / 80, 6);

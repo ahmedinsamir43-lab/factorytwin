@@ -1922,6 +1922,18 @@ export class FactoryModel {
       out[`${p}stopsFailure`] = l.stops.failure.count;
       out[`${p}stopsStaffing`] = l.stops.staffing.count;
     });
+    // Stationsauslastung: Anteil „arbeitet“ an der Auswertungszeit, ungewichtetes Mittel aller
+    // Stationen aller Linien (Kalenderzeit einschließlich Pausen; UI-Review US-306 H3)
+    const shares: number[] = [];
+    for (const l of this.lines)
+      for (const st of l.stations) {
+        const d = st.timer.durations(now);
+        let total = 0;
+        for (const v of d.values()) total += v;
+        shares.push(total > 0 ? (d.get('working') ?? 0) / total : 0);
+      }
+    if (shares.length > 0)
+      out['stationUtilization'] = shares.reduce((a, b) => a + b, 0) / shares.length;
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
     Object.assign(out, this.stockKpis(now));
     out['supermarket.shortageEvents'] = this.smShortages;

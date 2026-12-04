@@ -172,7 +172,6 @@ export const en: Record<MessageKey, string> = {
   'panel.usage.pedestrian': 'walkway',
   'panel.deleteWay': 'Delete way',
   'panel.missingTable': 'Missing-part events per part number',
-  'panel.stationUtil': 'Station utilisation (working)',
   'panel.warnOutOfRange': 'Warning: outside the tolerance range',
   'panel.showDef': 'Show definition',
   'kpi.stopOverrunMin': 'of which takt overrun',

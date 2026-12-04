@@ -67,12 +67,6 @@ export function KpiPanel() {
   const inWarmUp = snapshot !== undefined && time < warmUp;
   const kpis = inWarmUp ? undefined : (result?.kpis ?? snapshot?.kpis);
   const when = useFormatWhen();
-  const stationUtil = result
-    ? Object.values(result.stationStates).map((st) => {
-        const total = Object.values(st).reduce((a, b) => a + b, 0);
-        return total > 0 ? (st.working ?? 0) / total : 0;
-      })
-    : [];
   const partName = (partNo: string) =>
     scenario?.parts.find((p) => p.partNo === partNo)?.description ?? '';
   const partStation = (partNo: string) =>
@@ -103,15 +97,6 @@ export function KpiPanel() {
             {KPI_DEFS.filter((d) => !d.optional || kpis[d.key] !== undefined).map((d) => (
               <KpiTile key={d.key} def={d} value={kpis[d.key]} />
             ))}
-            {stationUtil.length > 0 && (
-              <div className="kpi">
-                <dt>{t('panel.stationUtil')}</dt>
-                <dd>
-                  {fmt((stationUtil.reduce((a, b) => a + b, 0) / stationUtil.length) * 100, 1)}{' '}
-                  <span className="unit">%</span>
-                </dd>
-              </div>
-            )}
           </dl>
           <h3 className="small">{t('panel.validation')}</h3>
           <dl className="kpis">
@@ -139,14 +124,7 @@ export function KpiPanel() {
               build: (ctx) =>
                 singleRunCsv(ctx, runScenario.experiment, {
                   eventLogHash: result.eventLogHash,
-                  kpis:
-                    stationUtil.length > 0
-                      ? {
-                          ...result.kpis,
-                          stationUtilization:
-                            stationUtil.reduce((a, b) => a + b, 0) / stationUtil.length,
-                        }
-                      : result.kpis,
+                  kpis: result.kpis,
                 }),
             },
           ]}

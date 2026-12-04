@@ -3,7 +3,7 @@ import { FactoryScene } from '../render/scene';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { useEditable } from './editing';
+import { useCanvasEditable } from './editing';
 import { sceneRegistry } from './scene-registry';
 import { currentTheme, useResolvedTheme } from './theme';
 import { useT } from './useT';
@@ -16,7 +16,8 @@ export function CanvasView() {
   const violations = useScenarioStore((s) => s.violations);
   const selection = useUiStore((s) => s.selection);
   const tool = useUiStore((s) => s.tool);
-  const editable = useEditable();
+  const editable = useCanvasEditable();
+  const viewMode = useUiStore((s) => s.viewMode);
   const theme = useResolvedTheme();
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export function CanvasView() {
       const s = useScenarioStore.getState();
       if (s.scenario) scene.setScenario(s.scenario, s.violations, useUiStore.getState().selection);
       scene.setTool(useUiStore.getState().tool);
+      scene.setViewMode(useUiStore.getState().viewMode);
     });
     return () => {
       sceneRegistry.set(undefined);
@@ -76,5 +78,17 @@ export function CanvasView() {
     sceneRegistry.get()?.setEditable(editable);
   }, [editable]);
 
-  return <div className="canvas-host" ref={host} role="img" aria-label={t('aria.canvas')} />;
+  // Draufsicht bzw. Isometrie (US-309)
+  useEffect(() => {
+    sceneRegistry.get()?.setViewMode(viewMode);
+  }, [viewMode]);
+
+  return (
+    <div
+      className="canvas-host"
+      ref={host}
+      role="img"
+      aria-label={`${t('aria.canvas')} ${t(viewMode === 'iso' ? 'view.iso.aria' : 'view.top.aria')}`}
+    />
+  );
 }

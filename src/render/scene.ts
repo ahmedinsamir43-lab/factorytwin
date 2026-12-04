@@ -1,4 +1,11 @@
-import { Application, Container, Graphics, Text, type FederatedPointerEvent } from 'pixi.js';
+import {
+  Application,
+  Container,
+  Graphics,
+  Matrix,
+  Text,
+  type FederatedPointerEvent,
+} from 'pixi.js';
 import { wayFootprint, type Violation } from '../domain/layout-rules/collisions';
 import { accessPointPosition } from '../domain/layout/geometry';
 import type { LayoutObject, Scenario } from '../domain/schema/scenario';
@@ -15,8 +22,22 @@ import {
 } from './traffic';
 import { estimateSimTime, positionAt } from './interpolation';
 import {
+  TOP_VIEW,
+  boxFaces,
+  insidePolygon,
+  objectHeight,
+  paintOrder,
+  project,
+  projectedBounds,
+  projectionOf,
+  type Point,
+  type Projection,
+  type ViewMode,
+} from './projection';
+import {
   canvasTheme,
   lightTheme,
+  shade,
   stationStateStyle,
   tuggerStateStyle,
   vehicleAlert,
@@ -24,7 +45,12 @@ import {
 } from './palette';
 
 /**
- * 2D-Draufsicht der Halle mit PixiJS (ADR-0002). Weltkoordinaten in m, 1 Rasterzelle = 1 m.
+ * Halle mit PixiJS (ADR-0002) in Draufsicht oder Isometrie (US-309, ADR-0016). Weltkoordinaten in m,
+ * 1 Rasterzelle = 1 m. Ebenenaufbau unter der Kamera (`world`: Verschiebung und Zoom):
+ * - Bodenebenen `floorStatic` und `floorLive` mit der Projektionsmatrix (Draufsicht: Identität),
+ * - `solidLayer` mit den Quadern der Isometrie (Kameraraum, projizierte Punkte),
+ * - `overlayLayer` mit Beschriftungen, Zustandsplaketten und Füllstandsbalken im Kameraraum,
+ *   verankert an projizierten Punkten; sie bleiben damit in beiden Ansichten aufrecht lesbar.
  * Statische Ebenen werden nur bei Szenarioänderung neu gezeichnet. Die Live-Ebene legt ihre
  * Objekte einmal je Szenario an und aktualisiert danach nur Lage, Farbe und Text (Befund M6).
  */
@@ -67,6 +93,7 @@ interface StationView {
   readonly symbol: Text;
   readonly count: Text;
   readonly rect: LayoutObject['rect'];
+  readonly height: number;
   key: string;
 }
 
@@ -89,6 +116,12 @@ export interface TrafficDrawing {
 export class FactoryScene {
   private readonly app = new Application();
   private readonly world = new Container();
+  private readonly floorStatic = new Container();
+  private readonly floorLive = new Container();
+  private readonly solidLayer = new Container();
+  private readonly overlayLayer = new Container();
+  private readonly vehicleTextLayer = new Container();
+  private projection: Projection = TOP_VIEW;
   private readonly gridLayer = new Graphics();
   private readonly wayLayer = new Container();
   private readonly trafficLayer = new Graphics();
@@ -110,7 +143,7 @@ export class FactoryScene {
   private readonly stationViews = new Map<string, StationView>();
   private readonly rackBars = new Map<
     string,
-    { g: Graphics; rect: LayoutObject['rect']; share: number }
+    { g: Graphics; rect: LayoutObject['rect']; height: number; share: number }
   >();
   private readonly vehicleViews = new Map<string, VehicleView>();
   private lastDrawn: { snap: Snapshot | undefined; t: number } = { snap: undefined, t: Number.NaN };
@@ -152,16 +185,17 @@ export class FactoryScene {
     // Schema kann sich während der asynchronen Initialisierung geändert haben (US-310)
     this.app.renderer.background.color = this.theme.background;
     this.previewLayer.addChild(this.preview);
-    this.world.addChild(
+    this.floorStatic.addChild(
       this.gridLayer,
       this.wayLayer,
       this.trafficLayer,
       this.objectLayer,
       this.violationLayer,
-      this.liveLayer,
-      this.vehicleLayer,
-      this.previewLayer,
     );
+    this.floorLive.addChild(this.vehicleLayer, this.previewLayer);
+    this.overlayLayer.addChild(this.liveLayer, this.vehicleTextLayer);
+    this.world.addChild(this.floorStatic, this.solidLayer, this.floorLive, this.overlayLayer);
+    this.applyProjectionMatrix();
     this.app.stage.addChild(this.world, this.scaleBar);
     this.app.stage.eventMode = 'static';
     this.app.stage.hitArea = this.app.screen;
@@ -315,18 +349,64 @@ export class FactoryScene {
     this.redrawStatic();
   }
 
-  /** Passt den Ausschnitt an die Halle an. */
+  /**
+   * Wechselt zwischen Draufsicht und Isometrie (US-309). Die Isometrie ist ein reiner
+   * Ansichtsmodus; Bearbeiten bleibt der Draufsicht vorbehalten (Steuerung über `setEditable`).
+   */
+  setViewMode(mode: ViewMode): void {
+    if (mode === this.projection.mode) return;
+    this.projection = projectionOf(mode);
+    if (!this.ready) return;
+    this.applyProjectionMatrix();
+    for (const [id, view] of this.vehicleViews) {
+      view.body.destroy({ children: true });
+      view.label.destroy();
+      view.plate.destroy();
+      view.halo.destroy();
+      this.vehicleViews.delete(id);
+    }
+    this.redrawStatic();
+    this.fit();
+  }
+
+  get viewMode(): ViewMode {
+    return this.projection.mode;
+  }
+
+  private applyProjectionMatrix(): void {
+    const p = this.projection;
+    const m = new Matrix(p.a, p.c, p.b, p.d, 0, 0);
+    this.floorStatic.setFromMatrix(m);
+    this.floorLive.setFromMatrix(m);
+    // Regelverstöße betreffen das Bearbeiten und erscheinen nur in der Draufsicht
+    this.violationLayer.visible = p.mode === 'top';
+  }
+
+  /** Punkt in Bildschirmmetern (Kameraraum) für Boden (z = 0) oder Höhe z. */
+  private pt(x: number, y: number, z = 0): Point {
+    return project(this.projection, x, y, z);
+  }
+
+  /** Passt den Ausschnitt an die Halle an (in der Isometrie einschließlich der Objekthöhen). */
   fit(): void {
     const s = this.scenario;
     if (!s || !this.ready) return;
     this.userView = false;
     const margin = 24;
-    const scale = Math.min(
-      (this.app.screen.width - 2 * margin) / s.layout.widthM,
-      (this.app.screen.height - 2 * margin - 30) / s.layout.depthM,
+    const maxH =
+      this.projection.mode === 'iso'
+        ? Math.max(0, ...s.layout.objects.map((o) => objectHeight(o.type)))
+        : 0;
+    const b = projectedBounds(this.projection, s.layout.widthM, s.layout.depthM, maxH);
+    const scale = Math.max(
+      2,
+      Math.min(
+        (this.app.screen.width - 2 * margin) / (b.maxX - b.minX),
+        (this.app.screen.height - 2 * margin - 30) / (b.maxY - b.minY),
+      ),
     );
-    this.world.scale.set(Math.max(2, scale));
-    this.world.position.set(margin, margin);
+    this.world.scale.set(scale);
+    this.world.position.set(margin - b.minX * scale, margin - b.minY * scale);
     this.onZoomChanged();
   }
 
@@ -400,7 +480,13 @@ export class FactoryScene {
     const s = this.scenario;
     if (!s) return;
     const t = this.theme;
-    for (const layer of [this.wayLayer, this.objectLayer, this.violationLayer, this.liveLayer]) {
+    for (const layer of [
+      this.wayLayer,
+      this.objectLayer,
+      this.violationLayer,
+      this.liveLayer,
+      this.solidLayer,
+    ]) {
       layer.removeChildren().forEach((c) => {
         c.destroy({ children: true });
       });
@@ -458,6 +544,7 @@ export class FactoryScene {
 
     this.drawTraffic();
     for (const obj of s.layout.objects) this.objectLayer.addChild(this.drawObject(obj));
+    if (this.projection.mode === 'iso') this.drawSolids(s.layout.objects);
     this.drawViolations();
     this.buildLiveViews();
     this.drawScaleBar();
@@ -550,16 +637,12 @@ export class FactoryScene {
       g.circle(p.x, p.y, 0.35).fill({ color: this.theme.accessPoint });
     }
     c.addChild(g);
-    const short =
-      obj.type === 'station' ||
-      obj.type === 'supermarket' ||
-      obj.type === 'shipping' ||
-      obj.type === 'emptiesArea'
-        ? obj.name
-        : obj.id;
-    const l = this.makeLabel(short, obj.rect.w - 0.3, this.theme.objectLabel);
-    l.position.set(obj.rect.x + 0.15, obj.rect.y + 0.1);
-    c.addChild(l);
+    // In der Isometrie steht die Beschriftung aufrecht auf dem Quader (drawSolids)
+    if (this.projection.mode === 'top') {
+      const l = this.makeLabel(shortName(obj), obj.rect.w - 0.3, this.theme.objectLabel);
+      l.position.set(obj.rect.x + 0.15, obj.rect.y + 0.1);
+      c.addChild(l);
+    }
     // Trefferfläche ist das ganze Objekt; Beschriftungen fangen keine Klicks ab (Befund H1).
     c.eventMode = 'static';
     c.hitArea = {
@@ -587,11 +670,76 @@ export class FactoryScene {
     return c;
   }
 
+  /**
+   * Quader der Isometrie (US-309): Deckfläche in Objektfarbe, Seitenflächen abgedunkelt, Kante in
+   * Bildschirmbreite; Zeichenreihenfolge von hinten nach vorn. Flache Objekte (Höhe 0) bleiben als
+   * Bodenmarkierung und erhalten nur die Beschriftung. Ein Klick auf den Quader wählt das Objekt.
+   */
+  private drawSolids(objects: readonly LayoutObject[]): void {
+    const t = this.theme;
+    for (const obj of paintOrder(objects)) {
+      const h = objectHeight(obj.type);
+      const c = new Container();
+      const r = obj.rect;
+      const selected = this.isSelected('object', obj.id);
+      const edge = selected
+        ? { width: 2, pixelLine: false, color: t.selection }
+        : { width: 1, pixelLine: true, color: t.objectStroke };
+      let faces: readonly (readonly Point[])[] = [];
+      if (h > 0) {
+        const f = boxFaces(this.projection, r, h);
+        const base = t.objectFill[obj.type];
+        const g = new Graphics();
+        const k = 1 / this.world.scale.x;
+        const stroke = { ...edge, width: edge.width * (edge.pixelLine ? 1 : k) };
+        g.poly(f.front.flatMap((p) => [p.x, p.y]))
+          .fill({ color: shade(base, 0.78) })
+          .stroke(stroke);
+        g.poly(f.right.flatMap((p) => [p.x, p.y]))
+          .fill({ color: shade(base, 0.62) })
+          .stroke(stroke);
+        g.poly(f.top.flatMap((p) => [p.x, p.y]))
+          .fill({ color: base })
+          .stroke(stroke);
+        c.addChild(g);
+        faces = [f.top, f.right, f.front];
+      }
+      const center = this.pt(r.x + r.w / 2, r.y + r.h / 2, h);
+      // Breite der Deckfläche auf dem Bildschirm: (w + h)·√½ in der 2:1-Isometrie
+      const l = this.makeLabel(shortName(obj), (r.w + r.h) * 0.6, t.objectLabel);
+      l.anchor.set(0.5);
+      l.position.set(center.x, center.y);
+      c.addChild(l);
+      if (faces.length > 0) {
+        c.eventMode = 'static';
+        c.cursor = 'pointer';
+        c.hitArea = {
+          contains: (x: number, y: number) => faces.some((poly) => insidePolygon(poly, x, y)),
+        };
+        c.on('pointerdown', (e: FederatedPointerEvent) => {
+          if (this.tool !== 'select' || e.button !== 0) return;
+          e.stopPropagation();
+          this.cb.onSelect({ kind: 'object', id: obj.id });
+          this.drag = {
+            kind: 'pan',
+            sx: e.global.x,
+            sy: e.global.y,
+            wx: this.world.x,
+            wy: this.world.y,
+          };
+        });
+      }
+      this.solidLayer.addChild(c);
+    }
+  }
+
   private drawScaleBar(): void {
     if (!this.ready) return;
     this.scaleBar.removeChildren().forEach((c) => {
       c.destroy();
     });
+    // In der Isometrie ist der Maßstab richtungsabhängig; dort entfällt der Maßstabsbalken
+    if (this.projection.mode === 'iso') return;
     const pxPerM = this.world.scale.x;
     const meters = pxPerM > 20 ? 5 : 10;
     const g = new Graphics();
@@ -632,14 +780,31 @@ export class FactoryScene {
         const symbol = this.makeLabel('', 99, this.theme.text, 15, true);
         const count = this.makeLabel('', 99, this.theme.missingCount, 12, true);
         this.liveLayer.addChild(badge, symbol, count);
-        this.stationViews.set(obj.name, { badge, symbol, count, rect: obj.rect, key: '' });
+        this.stationViews.set(obj.name, {
+          badge,
+          symbol,
+          count,
+          rect: obj.rect,
+          height: this.liveHeight(obj.type),
+          key: '',
+        });
       } else if (obj.type === 'lineRack') {
         const g = new Graphics();
         this.liveLayer.addChild(g);
-        this.rackBars.set(obj.id, { g, rect: obj.rect, share: -1 });
+        this.rackBars.set(obj.id, {
+          g,
+          rect: obj.rect,
+          height: this.liveHeight(obj.type),
+          share: -1,
+        });
       }
     }
     this.lastDrawn = { snap: undefined, t: Number.NaN };
+  }
+
+  /** Höhe, auf der Zustandsanzeigen eines Objekts verankert sind (Deckfläche in der Isometrie). */
+  private liveHeight(type: LayoutObject['type']): number {
+    return this.projection.mode === 'iso' ? objectHeight(type) : 0;
   }
 
   private drawLive(): void {
@@ -660,6 +825,7 @@ export class FactoryScene {
     this.lastDrawn = { snap, t };
     this.liveLayer.visible = snap !== undefined;
     this.vehicleLayer.visible = snap !== undefined;
+    this.vehicleTextLayer.visible = snap !== undefined;
     if (!snap) return;
     const k = 1 / this.world.scale.x;
     for (const st of snap.stations) {
@@ -670,8 +836,9 @@ export class FactoryScene {
       v.key = key;
       const style = stationStateStyle[st.state];
       const size = 22 * k; // Badge in Bildschirmgröße (Befund H5)
-      const x0 = v.rect.x + 0.3;
-      const y0 = v.rect.y + v.rect.h - 0.3 - size;
+      const anchor = this.pt(v.rect.x + 0.3, v.rect.y + v.rect.h - 0.3, v.height);
+      const x0 = anchor.x;
+      const y0 = anchor.y - size;
       v.badge
         .clear()
         .roundRect(x0, y0, size, size, size * 0.2)
@@ -697,13 +864,14 @@ export class FactoryScene {
       if (share === bar.share) continue;
       bar.share = share;
       const r = bar.rect;
+      const o = this.pt(r.x + 0.2, r.y + r.h - 0.55, bar.height);
       bar.g
         .clear()
-        .rect(r.x + 0.2, r.y + r.h - 0.55, r.w - 0.4, 0.4)
+        .rect(o.x, o.y, r.w - 0.4, 0.4)
         .fill({ color: this.theme.rackTrack })
-        .rect(r.x + 0.2, r.y + r.h - 0.55, (r.w - 0.4) * share, 0.4)
+        .rect(o.x, o.y, (r.w - 0.4) * share, 0.4)
         .fill({ color: share < 0.25 ? this.theme.rackLow : this.theme.rackOk })
-        .rect(r.x + 0.2, r.y + r.h - 0.55, r.w - 0.4, 0.4)
+        .rect(o.x, o.y, r.w - 0.4, 0.4)
         // Niedriger Bestand zusätzlich über einen breiten Rahmen, nicht nur über die Farbe (M-310-1)
         .stroke(
           share < 0.25
@@ -749,7 +917,9 @@ export class FactoryScene {
         label.eventMode = 'none';
         const plate = new Graphics();
         const halo = new Graphics();
-        this.vehicleLayer.addChild(halo, body, plate, label);
+        this.vehicleLayer.addChild(halo, body);
+        // Plakette und Text im Kameraraum, damit sie auch in der Isometrie aufrecht stehen
+        this.vehicleTextLayer.addChild(plate, label);
         view = { body, label, plate, halo, labelValue: '' };
         this.vehicleViews.set(veh.id, view);
       }
@@ -765,13 +935,14 @@ export class FactoryScene {
         view.labelValue = text;
       }
       view.label.scale.set(k);
-      view.label.position.set(p.x - 3, p.y - 1.0 - 18 * k);
+      const q = this.pt(p.x, p.y);
+      view.label.position.set(q.x - 3, q.y - 1.0 - 18 * k);
       // Hintergrundplakette für Kontrast (Befund M5); Ausnahmezustände farbig mit Rahmen (Befund H2)
       const alert = vehicleAlert[veh.state];
       view.label.style.fill = alert ? alert.text : this.theme.vehicleText;
       view.plate
         .clear()
-        .roundRect(p.x - 3 - 3 * k, p.y - 1.0 - 19 * k, view.label.width + 6 * k, 17 * k, 3 * k)
+        .roundRect(q.x - 3 - 3 * k, q.y - 1.0 - 19 * k, view.label.width + 6 * k, 17 * k, 3 * k)
         .fill({ color: alert ? alert.color : this.theme.vehiclePlate, alpha: alert ? 1 : 0.9 });
       if (alert) view.plate.stroke({ width: 1 * k, color: this.theme.badgeStroke });
       view.halo.clear();
@@ -800,7 +971,7 @@ export class FactoryScene {
   // ------------------------------------------------------------ Interaktion
 
   private toWorld(e: FederatedPointerEvent): { x: number; y: number } {
-    const p = this.world.toLocal(e.global);
+    const p = this.floorStatic.toLocal(e.global);
     return { x: p.x, y: p.y };
   }
 
@@ -890,4 +1061,14 @@ export class FactoryScene {
     });
     this.drawViolations();
   }
+}
+
+/** Kurzbezeichnung wie in der Von-Nach-Matrix: Name bei Station, Supermarkt, Übergabe, Leergut, sonst ID. */
+function shortName(obj: LayoutObject): string {
+  return obj.type === 'station' ||
+    obj.type === 'supermarket' ||
+    obj.type === 'shipping' ||
+    obj.type === 'emptiesArea'
+    ? obj.name
+    : obj.id;
 }

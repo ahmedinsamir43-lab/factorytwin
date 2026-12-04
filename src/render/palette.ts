@@ -148,6 +148,13 @@ export function canvasTheme(dark: boolean): CanvasTheme {
   return dark ? darkTheme : lightTheme;
 }
 
+/** Abgedunkelte Farbe für Seitenflächen der Quader in der Isometrie (US-309). */
+export function shade(rgb: number, factor: number): number {
+  const f = Math.max(0, Math.min(1, factor));
+  const ch = (shift: number) => Math.round(((rgb >> shift) & 0xff) * f);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
 const DARK = 0x1c2430;
 const WHITE = 0xffffff;
 

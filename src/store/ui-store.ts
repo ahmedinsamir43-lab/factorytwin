@@ -1,4 +1,5 @@
 import type { CsvFormat } from '../io/csv';
+import type { ViewMode } from '../render/projection';
 import type { TrafficOverlay } from '../render/traffic';
 import { create } from 'zustand';
 import type { Locale } from '../i18n';
@@ -50,6 +51,8 @@ export interface UiState {
   restoredNotice: boolean;
   /** Gewähltes CSV-Format (US-306); ohne Wahl gilt die Voreinstellung der Sprache. */
   csvFormat: CsvFormat | undefined;
+  /** Ansicht der Zeichenfläche: Draufsicht oder Isometrie (US-309). */
+  viewMode: ViewMode;
   select(sel: Selection | undefined): void;
   setTool(tool: Tool): void;
   setLocale(locale: Locale): void;
@@ -58,6 +61,7 @@ export interface UiState {
   setTrafficOverlay(overlay: TrafficOverlay): void;
   setRestoredNotice(v: boolean): void;
   setCsvFormat(format: CsvFormat): void;
+  setViewMode(mode: ViewMode): void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -69,6 +73,11 @@ export const useUiStore = create<UiState>()((set) => ({
   trafficOverlay: 'off',
   restoredNotice: false,
   csvFormat: undefined,
+  viewMode: 'top',
+  setViewMode: (viewMode) => {
+    // Die Isometrie ist ein Ansichtsmodus: Zeichenwerkzeuge auf Auswahl zurücksetzen
+    set(viewMode === 'iso' ? { viewMode, tool: 'select' } : { viewMode });
+  },
   setCsvFormat: (csvFormat) => {
     set({ csvFormat });
   },

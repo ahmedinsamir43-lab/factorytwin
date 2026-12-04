@@ -44,7 +44,6 @@ export function MissionPanel() {
   const m = useMissionStore();
   const scenario = useScenarioStore((s) => s.scenario);
   const revision = useScenarioStore((s) => s.revision);
-  const rejection = useScenarioStore((s) => s.rejection);
   const runIdle = useRunStore((s) => s.status === 'idle');
 
   if (!m.mission || !m.baseline) {
@@ -52,9 +51,10 @@ export function MissionPanel() {
       <section className="panel mission" aria-labelledby="mission-title">
         <h2 id="mission-title">{t('mission.title')}</h2>
         <details className="mission-list">
-          <summary className="small">
+          <summary>{t('mission.choose', { n: MISSIONS.length })}</summary>
+          <p className="muted small">
             {t('mission.intro', { n: demoJson.experiment.replications })}
-          </summary>
+          </p>
           <ul>
             {MISSIONS.map((ms) => {
               const title = t(`mission.${ms.id}.title` as MessageKey);
@@ -102,28 +102,6 @@ export function MissionPanel() {
       <h2 id="mission-title">
         {t('mission.title')}: {t(`mission.${mission.id}.title` as MessageKey)}
       </h2>
-      {rejection && (
-        <p className="warn-note small mission-rejected" role="alert">
-          {t('mission.rejected', {
-            label: rejection.label,
-            reasons: rejection.reasons
-              .map((r) => {
-                const actual = constraintActual(num, r);
-                const text = scenario ? constraintText(t, num, r, scenario) : r.constraint.kind;
-                return actual ? `${text} (${t('mission.c.actual', { actual })})` : text;
-              })
-              .join('; '),
-          })}{' '}
-          <button
-            className="link"
-            onClick={() => {
-              useScenarioStore.getState().dismissRejection();
-            }}
-          >
-            {t('menu.dismiss')}
-          </button>
-        </p>
-      )}
       <p className="small">{t(`mission.${mission.id}.brief` as MessageKey)}</p>
 
       <h3 className="mission-h">{t('mission.goals')}</h3>
@@ -148,7 +126,7 @@ export function MissionPanel() {
                   <span className="small muted mission-value">
                     {t('mission.result.value', {
                       mean: fmt(r.mean).value,
-                      low: fmt(r.low).value,
+                      low: fmt(Math.max(0, r.low)).value,
                       high: fmt(r.high).value,
                       unit: fmt(r.mean).unit,
                       op: opText(g.op),
@@ -295,5 +273,39 @@ export function MissionPanel() {
         {t('mission.abort')}
       </button>
     </section>
+  );
+}
+
+/**
+ * Meldung zu einer Änderung, die eine Missionsrestriktion verletzt hätte. Sie steht fest oben
+ * in der Seitenleiste, damit sie auch beim Bearbeiten der Planungsparameter sichtbar ist.
+ */
+export function RejectionNotice() {
+  const t = useT();
+  const num = useNumberFormat();
+  const rejection = useScenarioStore((s) => s.rejection);
+  const scenario = useScenarioStore((s) => s.scenario);
+  if (!rejection) return null;
+  return (
+    <p className="warn-note small mission-rejected" role="alert">
+      {t('mission.rejected', {
+        label: rejection.label,
+        reasons: rejection.reasons
+          .map((r) => {
+            const actual = constraintActual(num, r);
+            const text = scenario ? constraintText(t, num, r, scenario) : r.constraint.kind;
+            return actual ? `${text} (${t('mission.c.actual', { actual })})` : text;
+          })
+          .join('; '),
+      })}{' '}
+      <button
+        className="link"
+        onClick={() => {
+          useScenarioStore.getState().dismissRejection();
+        }}
+      >
+        {t('menu.dismiss')}
+      </button>
+    </p>
   );
 }

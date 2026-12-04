@@ -1554,3 +1554,13 @@ button.primary[aria-disabled='true'] {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+.mission-rejected {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.5rem;
+  box-shadow: 0 2px 4px var(--shadow);
+}

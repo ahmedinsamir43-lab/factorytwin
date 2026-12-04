@@ -623,27 +623,43 @@ interface Comparison {
 }
 ```
 
-## 4 Missionen (M4, Vorschau)
+## 4 Missionen (M4)
+
+Missionen sind Programmbestandteil (`src/game/mission.ts`, ADR-0017) und nicht Teil der Szenariodatei; das Szenarioschema bleibt bei `schemaVersion` 1.
 
 ```ts
 interface Mission {
-  id: string;
-  titleKey: string;
-  baselineScenarioId: string;
-  goals: Array<{ kpi: KpiId; op: '>=' | '<='; target: number; relativeToBaseline: boolean }>;
+  id: string; // i18n-Schlüssel mission.<id>.title / .brief
+  baselineScenarioId: string; // Ausgangslage, z. B. 'demo-cockpit'
+  vehicleCosts?: Partial<Record<VehicleKind, { investEur: number; operatingEurPerH: number }>>;
+  goals: Array<{
+    kpi: KpiId | GameKpiId;
+    op: '>=' | '<=';
+    target: number;
+    relativeToBaseline: boolean;
+  }>;
   constraints: Array<
     | { kind: 'maxVehicles'; vehicleKind: VehicleKind; count: number }
-    | { kind: 'maxBudget'; eur: number }
+    | { kind: 'maxBudget'; eur: number } // Investitionen gegenüber der Ausgangslage (A-72)
     | { kind: 'maxHeadcount'; role: PersonnelRoleId; shiftTypeId?: string; count: number }
-    | { kind: 'shiftPlanFixed' } // Schichtmodell darf nicht verändert werden
-    | { kind: 'fixedObjects'; objectIds: string[] }
+    | { kind: 'shiftPlanFixed' } // Schichtkalender darf nicht verändert werden
+    | { kind: 'fixedObjects'; objectIds: string[] } // weder verschieben, drehen noch löschen
   >;
-  disruptions?: Disruption[];
-  scoring: { weights: Partial<Record<KpiId, number>>; costWeight: number };
+  disruptions?: Disruption[]; // US-403
+  scoring: { goalPoints: number; costPoints: number; costSpan: number; budgetPoints: number };
 }
+// abgeleitete Kostenkennzahlen je Replikation (A-72)
+type GameKpiId =
+  | 'game.costEurPerUnit'
+  | 'game.logisticsCostEurPerUnit'
+  | 'game.personnelCostEur'
+  | 'game.vehicleCostEur'
+  | 'game.capitalCostEur';
 ```
 
-Beispiel: „Steigere die Ausbringung um 15 % ohne zusätzlichen Stapler“ entspricht `goals: [{ kpi: 'throughput', op: '>=', target: 1.15, relativeToBaseline: true }]` mit `constraints: [{ kind: 'maxVehicles', vehicleKind: 'forklift', count: <Baseline> }]`. Eine Mission gilt erst als erfüllt, wenn die **untere Grenze** des Konfidenzintervalls das Ziel erreicht. Ein günstiger Einzellauf genügt nicht.
+Implizit gilt in jeder Mission ein fester Versuchsrahmen (Startwert, Replikationen, Einschwingphase, Auswertungszeitraum), weil die Zielprüfung gemeinsame Zufallszahlen mit der Ausgangslage voraussetzt.
+
+Beispiel: „Steigere die Ausbringung um 5 % ohne zweiten Routenzug“ entspricht `goals: [{ kpi: 'throughputPerH', op: '>=', target: 1.05, relativeToBaseline: true }]` mit `constraints: [{ kind: 'maxVehicles', vehicleKind: 'tugger', count: 1 }]`. Eine Mission gilt erst als erfüllt, wenn die **untere Grenze** des Konfidenzintervalls das Ziel erreicht (bei relativen Zielen das gepaarte Intervall der Differenz zur Ausgangslage, A-73). Ein günstiger Einzellauf genügt nicht.
 
 ## 5 Importformate (M4, Vorschau)
 

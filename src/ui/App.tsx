@@ -14,7 +14,7 @@ import { downloadText } from './download';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
 import { LeverPanel } from './LeverPanel';
-import { MissionPanel } from './MissionPanel';
+import { MissionPanel, RejectionNotice } from './MissionPanel';
 import { RunControls } from './RunControls';
 import { StopBanner } from './StopBanner';
 import { TrafficPanel } from './TrafficPanel';
@@ -300,6 +300,7 @@ export function App() {
           )}
         </div>
         <aside className="sidebar">
+          <RejectionNotice />
           <MissionPanel />
           <KpiPanel />
           <Inspector />

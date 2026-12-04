@@ -790,6 +790,10 @@ export const en: Record<MessageKey, string> = {
   'import.mode.merge': 'Merge (records with the same key are overwritten)',
   'import.mode.replace.parts': 'Replace the entire parts master',
   'import.mode.replace.bom': 'Replace the entire bill of materials',
+  'import.impact.merge':
+    'Effect: {added} new, {changed} changed (will be overwritten), {unchanged} unchanged.',
+  'import.impact.replace':
+    'Effect: {added} new, {changed} changed, {unchanged} unchanged; {removed} existing records will be removed.',
   'import.replaceBlocked':
     'Full replacement requires an error-free file; fix the errors or choose “Merge”.',
   'import.schemaError':
@@ -861,11 +865,11 @@ export const en: Record<MessageKey, string> = {
   // Missions with disruptions (US-403)
   'mission.tugger-outage.title': 'Robust against tugger train breakdown',
   'mission.tugger-outage.brief':
-    'On Monday at 17:30 the tugger train breaks down for 60 min; there is no replacement vehicle. Keep line stoppage from missing parts at no more than 25 min per day all the same and raise output by 10 %. Point-of-use stock may grow by at most 50 %; the investment budget is 800 €.',
-  'mission.disruptions': 'Disruptions',
+    'On {at} the tugger train breaks down for {min} min; there is no replacement vehicle. Keep line stoppage from missing parts at no more than 25 min per day all the same and raise output by 10 %. Point-of-use stock may grow by at most 50 %; the investment budget is 800 €.',
+  'mission.disruptions': 'Planned disruptions',
   'mission.disruption.vehicleDown': '{kind} {id} breaks down on {at} for {min} min',
   'mission.disruption.stationDown': 'Station {id} breaks down on {at} for {min} min',
-  'mission.disruption.supplierDelay': 'Delivery {id} (no. {n}) is delayed by {min} min',
+  'mission.disruption.supplierDelay': 'Delivery {id} on {at} is delayed by {min} min',
   'import.missionLocked':
     'During a mission the parts master and bill of materials are fixed; applying is locked.',
   'import.replaceOrder':
@@ -884,4 +888,6 @@ export const en: Record<MessageKey, string> = {
   'import.err.duplicate': 'duplicate (first in line {value})',
   'import.err.jsonSyntax': 'file is not valid JSON ({detail})',
   'import.err.jsonShape': 'JSON must contain an array of objects',
+  'import.err.csvQuote':
+    'quotation mark opened in line {detail} is never closed; the rest of the file would be unreadable.',
 };

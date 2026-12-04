@@ -6,6 +6,7 @@ import {
   applyRecords,
   autoMapping,
   decodeText,
+  importImpact,
   importTemplate,
   parseRecords,
   readTable,
@@ -192,5 +193,37 @@ describe('Zeichenkodierung (US-404)', () => {
       Array.from({ length: header.length }, (_, i) => header.charCodeAt(i)),
     ).buffer;
     expect(decodeText(ansi)).toEqual({ text: header, encoding: 'windows-1252' });
+  });
+});
+
+describe('Wirkung der Übernahme (UI-Review US-404 M2/M3)', () => {
+  it('zählt neue, geänderte, unveränderte und beim Ersetzen entfallende Datensätze', () => {
+    const s = demo();
+    const [a, b] = s.parts;
+    if (!a || !b) throw new Error('Demo ohne Teile');
+    // Feldreihenfolge vertauscht: gilt dennoch als unverändert
+    const same = Object.fromEntries(Object.entries(a).reverse()) as typeof a;
+    const changed = { ...b, description: `${b.description} (neu)` };
+    const added = { ...a, partNo: '99-0001' };
+    const impact = importImpact(s, 'parts', [same, changed, added]);
+    expect(impact).toEqual({
+      added: 1,
+      changed: 1,
+      unchanged: 1,
+      removed: s.parts.length - 2,
+    });
+  });
+});
+
+describe('Offene Anführungszeichen (UI-Review US-404 N5)', () => {
+  it('meldet die Zeile statt den Rest der Datei in eine Zelle zu übernehmen', () => {
+    const text = 'Sachnummer;Bezeichnung\n81-9001;Halter\n81-9002;"Blende;x\n81-9003;Clip\n';
+    expect(readTable(text, 'teile.csv')).toEqual({ error: 'csvQuote', detail: '3' });
+  });
+
+  it('akzeptiert geschlossene Anführungszeichen über Zeilenumbrüche', () => {
+    const text = 'Sachnummer;Bezeichnung\n81-9002;"Blende\nzweizeilig"\n';
+    const table = readTable(text, 'teile.csv');
+    expect('error' in table).toBe(false);
   });
 });

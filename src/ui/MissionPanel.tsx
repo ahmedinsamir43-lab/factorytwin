@@ -13,6 +13,7 @@ import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
 import {
   actionText,
+  briefParams,
   constraintActual,
   constraintText,
   deltaText,
@@ -96,7 +97,12 @@ export function MissionPanel() {
               return (
                 <li key={ms.id}>
                   <strong>{title}</strong>
-                  <p className="small">{t(`mission.${ms.id}.brief` as MessageKey)}</p>
+                  <p className="small">
+                    {t(
+                      `mission.${ms.id}.brief` as MessageKey,
+                      briefParams(t, num, ms.disruptions, scenario),
+                    )}
+                  </p>
                   <div className="mission-start">
                     <button
                       aria-label={t('mission.start.aria', { title })}
@@ -136,7 +142,12 @@ export function MissionPanel() {
       <h2 id="mission-title" ref={heading} tabIndex={-1}>
         {t('mission.title')}: {t(`mission.${mission.id}.title` as MessageKey)}
       </h2>
-      <p className="small">{t(`mission.${mission.id}.brief` as MessageKey)}</p>
+      <p className="small">
+        {t(
+          `mission.${mission.id}.brief` as MessageKey,
+          briefParams(t, num, mission.disruptions, baseline),
+        )}
+      </p>
       <p className="small">
         <button type="button" className="link" onClick={focusLevers}>
           {t('mission.levers')}

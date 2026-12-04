@@ -10,6 +10,8 @@ export interface CsvTable {
   readonly delimiter: CsvDelimiter;
   readonly header: readonly string[];
   readonly rows: readonly CsvRow[];
+  /** Zeile, in der ein nicht geschlossenes Anführungszeichen beginnt (Rest der Datei verschluckt). */
+  readonly unclosedQuoteLine?: number;
 }
 
 /**
@@ -51,6 +53,7 @@ export function readCsv(text: string, delimiter: CsvDelimiter = detectDelimiter(
   let start = 1;
   let atRecordStart = true;
   let comment = false;
+  let quoteLine = 0;
   const endField = () => {
     cells.push(field);
     field = '';
@@ -81,15 +84,21 @@ export function readCsv(text: string, delimiter: CsvDelimiter = detectDelimiter(
       }
       continue;
     }
-    if (ch === '"' && field === '') quoted = true;
-    else if (ch === delimiter) endField();
+    if (ch === '"' && field === '') {
+      quoted = true;
+      quoteLine = line;
+    } else if (ch === delimiter) endField();
     else if (ch === '\r' && src[i + 1] === '\n') continue;
     else if (ch === '\n' || ch === '\r') {
       endRecord();
       line++;
     } else field += ch;
   }
+  const open = quoted;
   if (!atRecordStart || field !== '' || cells.length > 0) endRecord();
   const [head, ...rows] = records;
-  return { delimiter, header: (head?.cells ?? []).map((h) => h.trim()), rows };
+  const header = (head?.cells ?? []).map((h) => h.trim());
+  return open
+    ? { delimiter, header, rows, unclosedQuoteLine: quoteLine }
+    : { delimiter, header, rows };
 }

@@ -5,6 +5,7 @@ import {
   applyRecords,
   autoMapping,
   decodeText,
+  importImpact,
   importTemplate,
   parseRecords,
   readTable,
@@ -85,11 +86,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     const table = readTable(text, f.name);
     if ('error' in table) {
       setFile(undefined);
-      setReadError(
-        t(table.error === 'jsonSyntax' ? 'import.err.jsonSyntax' : 'import.err.jsonShape', {
-          detail: table.detail ?? '',
-        }),
-      );
+      setReadError(t(`import.err.${table.error}`, { detail: table.detail ?? '' }));
       return;
     }
     setReadError(undefined);
@@ -99,6 +96,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const errors = result?.errors ?? [];
   const records = result?.records ?? [];
+  // Wirkung vor der Übernahme zeigen: was überschrieben wird oder entfällt (UI-Review US-404 M2/M3)
+  const impact = useMemo(
+    () =>
+      scenario && result && result.records.length > 0
+        ? importImpact(scenario, kind, result.records)
+        : undefined,
+    [scenario, kind, result],
+  );
   // Ersetzen nur mit fehlerfreier Datei: sonst fielen die fehlerhaften Zeilen stillschweigend weg
   const blocked = mode === 'replace' && errors.length > 0;
   const canApply = runIdle && !inMission && !!scenario && records.length > 0 && !blocked && !done;
@@ -337,6 +342,16 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               {t(kind === 'parts' ? 'import.mode.replace.parts' : 'import.mode.replace.bom')}
             </label>
           </fieldset>
+          {impact && !done && (
+            <p className="small">
+              {t(mode === 'replace' ? 'import.impact.replace' : 'import.impact.merge', {
+                added: impact.added,
+                changed: impact.changed,
+                unchanged: impact.unchanged,
+                removed: impact.removed,
+              })}
+            </p>
+          )}
           {blocked && <p className="error">{t('import.replaceBlocked')}</p>}
           {mode === 'replace' && <p className="muted small">{t('import.replaceOrder')}</p>}
           {issues && (

@@ -802,7 +802,8 @@
           "max": 900
         },
         "emptiesFromId": "EMP-1",
-        "emptiesPerTrip": 2
+        "emptiesPerTrip": 2,
+        "emptiesLoadTimeS": { "kind": "triangular", "min": 35, "mode": 45, "max": 70 }
       }
     ],
     "ways": [

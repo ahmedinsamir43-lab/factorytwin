@@ -14,7 +14,8 @@ import {
  *
  * Deterministischer Minimalfall: GLT-Bereitstellung BF-020 im Doppelspiel (Leergut nach EMP-1,
  * Auftrag k bei k · 600 s, k ≥ 2, Leergut-Abgabe bei k · 600 + 246,7 s), dazu ein LKW mit
- * Rückverladung aus EMP-1 (Torzuschlag 0, Entladung 60 s je LE, 1 Stapler je Tor).
+ * Rückverladung aus EMP-1 (Torzuschlag 0, Entladung 60 s je LE, Beladung 45 s je Spiel, 1 Stapler
+ * je Tor).
  * Standzeit = Anfahrt + n · Entladung + Rückverladung; das Tor bleibt bis zur letzten
  * zurückverladenen LT belegt, d. h. bis deren Abgabe auf dem Shuttle abgeschlossen ist (wie V-10
  * für die Entladung); ohne Leergut am Platz keine Rückverladung (keine Torblockade).
@@ -22,6 +23,8 @@ import {
  * Erhaltung (Demo v1): geleerte GLT an den Bereitstellflächen = Leergut an den Flächen + auf
  * Staplern + am Leergutplatz + auf Shuttles verladen.
  */
+
+const TRUCK_LOAD_S = 45;
 
 function withTruck(arrivalS: number, units: number): Scenario {
   const s = gltMinimal();
@@ -34,6 +37,9 @@ function withTruck(arrivalS: number, units: number): Scenario {
   dock.unloadTimePerUnitS = c(60);
   dock.forkliftsPerDoor = 1;
   dock.emptiesFromId = 'EMP-1';
+  // Beladezeit je Leergutspiel im Auflieger (A-57, seit logistik-reviewer Durchlauf 6 eigene Größe)
+  dock.emptiesLoadTimeS = c(TRUCK_LOAD_S);
+  dock.emptiesPerTrip = 1;
   // Lagerkapazität ohne Wirkung (sonst wartet die Einlagerung im Minimalfall, A-30)
   const sto = must(
     s.layout.objects.find((o) => o.id === 'STO-1'),
@@ -64,7 +70,7 @@ describe('Rückverladung am Tor (deterministisch)', () => {
     const s = withTruck(3270, 1);
     const vt = forkliftType(s);
     const tl = constValue(vt.loadTimePerLtS, 'Aufnahme');
-    const tu = constValue(vt.unloadTimePerLtS, 'Abgabe');
+    const tu = TRUCK_LOAD_S; // Abgabe im Auflieger (A-57)
     const d = ringDistance(s, 'EMP-1', 'DOCK-1');
     expect(d).toBe(21);
     const expected =
@@ -164,7 +170,7 @@ describe('Erhaltung der GLT-Ladungsträger bis zum Shuttle (Demo v1)', () => {
  */
 describe('Torbelegung bei Rückverladung', () => {
   it('zweiter LKW am selben Tor wartet bis zum Abschluss der letzten Leergut-Abgabe', () => {
-    // LKW A wie oben (Ankunft 3270, Standzeit 133,353 s); LKW B kommt um 3300 an.
+    // LKW A wie oben (Ankunft 3270, Standzeit 158,353 s); LKW B kommt um 3300 an.
     const s = withTruck(3270, 1);
     const dock = must(
       s.layout.objects.find((o) => o.id === 'DOCK-1'),
@@ -177,7 +183,7 @@ describe('Torbelegung bei Rückverladung', () => {
     inbound.windows.push({ ...a, id: 'LKW-F', startS: 3300 });
     const vt = forkliftType(s);
     const tl = constValue(vt.loadTimePerLtS, 'Aufnahme');
-    const tu = constValue(vt.unloadTimePerLtS, 'Abgabe');
+    const tu = TRUCK_LOAD_S; // Abgabe im Auflieger (A-57)
     const d = ringDistance(s, 'EMP-1', 'DOCK-1');
     const dwellA =
       d / vt.speedEmptyMps + 60 + d / vt.speedEmptyMps + tl + d / vt.speedLoadedMps + tu;

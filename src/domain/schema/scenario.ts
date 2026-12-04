@@ -100,9 +100,15 @@ export const layoutObjectSchema = z.discriminatedUnion('type', [
     emptiesFromId: id.optional(),
     /**
      * Leer-LT je Staplerspiel bei der Rückverladung (gestapelt, eine Lastaufnahme je Stapel);
-     * Standard 1. Leere Gitterboxen lassen sich 3- bis 5-fach stapeln (A-57).
+     * Standard 1. Für die Verladung begrenzt die Innenhöhe des Aufliegers (≈ 2,6–2,7 m) den Stapel
+     * praktisch auf 2 GLT (A-57).
      */
     emptiesPerTrip: posInt.optional(),
+    /**
+     * Beladezeit je Spiel auf der LKW-Seite (Fahrt über die Überladebrücke in den Auflieger,
+     * Absetzen, Rückfahrt); Standard wie `unloadTimePerUnitS` (A-57).
+     */
+    emptiesLoadTimeS: distSchema.optional(),
   }),
   z.object({ ...objectBase, type: z.literal('buffer'), capacityUnits: posInt }),
   z.object({ ...objectBase, type: z.literal('emptiesArea'), capacityLT: posInt }),

@@ -52,8 +52,9 @@ Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ### Geändert
 
-- Leergut-Rückverladung in Stapeln: optionales Feld `dock.emptiesPerTrip` (Standard 1, Demo 2), LKW-Standzeit im
-  Sollfall 64 statt 84 min (A-57). Wartezeit im Wegenetz ohne Pause und Störung des wartenden Fahrzeugs (A-58).
+- Leergut-Rückverladung in Stapeln: optionale Felder `dock.emptiesPerTrip` (Standard 1, Demo 2) und
+  `dock.emptiesLoadTimeS` (Beladezeit im Auflieger, Standard wie die Entladezeit, Demo Dreieck(35; 45; 70) s);
+  LKW-Standzeit im Sollfall 73 statt 84 min (A-57). Wartezeit im Wegenetz ohne Pause und Störung des wartenden Fahrzeugs (A-58).
 - UI-Nachprüfung 3: Zeitleiste in eigener Zeile der Fußleiste ohne Überlauf (H-1), Gruppierung der Störungsmarken
   nach Bildschirmabstand (M-1), Warnkacheln mit Symbol und Screenreader-Text (M-2), gemeinsames Zeitformat für Banner
   und Zeitleiste (M-3), Ereignisliste als Popover mit Escape (M-4), Zielgröße 24 px (N-3), Legende der

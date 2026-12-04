@@ -837,7 +837,9 @@ export class FactoryModel {
         break;
       case 'vehicleRecovered':
         // Bergezeit abgelaufen: Ein noch gestörtes Fahrzeug gibt sein Wegsegment frei (A-40).
-        if (this.breakdowns.get(ev.agent)?.down) this.traffic.leave(ev.agent);
+        // Ein inzwischen wartendes Fahrzeug bleibt in der Warteschlange (V-24).
+        if (this.breakdowns.get(ev.agent)?.down && this.traffic.waitingFor(ev.agent) === undefined)
+          this.traffic.leave(ev.agent);
         break;
       case 'replacementDue':
         this.logistics.onReplacementDue(ev.vehicle);
@@ -1586,6 +1588,8 @@ export class FactoryModel {
   private onVehicleFailed(agent: string, widthM: number): void {
     const edge = this.traffic.edgeOf(agent);
     if (edge === undefined) return;
+    // Wartendes Fahrzeug: behält Kante und Platz in der Warteschlange bis zur Reparatur (A-58, V-24)
+    if (this.traffic.waitingFor(agent) !== undefined) return;
     const e = this.graph.edges[edge];
     const way = this.scenario.layout.ways.find((w) => w.id === e?.wayId);
     const r = this.scenario.rules;

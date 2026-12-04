@@ -62,28 +62,31 @@ Offen:
 - [ ] `npm run check` vollständig grün
 - [ ] Pull Request M2 erstellen (Umfang, Validierung, Logistische Plausibilität, UI-Review, Annahmen, Offene Punkte) – nicht selbst mergen
 
-Für den PR vorgemerkte grenzwertige Punkte (Auswahl, vollständige Liste im Logistik-Review Durchlauf 5):
-gemeinsame Logistikpause (A-09/A-42), LKW-Fenster auf Pausen (A-49), Zuschläge nach Starttag (A-43),
-Personalkennzahlen nicht übertragbar (A-12), Staplerauslastung ≈ 81 % ohne Batteriewechsel, Standzeit am Tor
-≈ 73 min durch Einzelhandling des Leerguts, Leergutplatz in Spitzen über Kapazität (A-36), KLT-Leergut ohne
-Rückverladung (A-24), JIS ohne Losbildung und Notfallbestand (A-47), Gehweg G-LINIE im Arbeitsbereich (A-50),
-Abruf ohne Vorlauf (A-31), Meldeverzug Linie, Lagergangkapazität, Leistungsreserve der Vormontage (A-25).
+Für den PR vorgemerkte grenzwertige Punkte (Logistik-Review Durchläufe 5 und 6): LKW-Standzeit ≈ 73 min über
+30–60 min (A-57, Auflieger-Pendel als Hebel), Staplerauslastung ≈ 79 % ohne Batteriewechsel und Verteilzeiten
+(effektiv ≈ 84–89 %), Leergutplatz EMP-1 in Spitzen 58 LT bei 50 LT Kapazität auf 36 m² (A-36), gestörtes
+wartendes Fahrzeug behält seinen Platz in der Warteschlange (A-58), gemeinsame Logistikpause (A-09/A-42),
+LKW-Fenster auf Pausen (A-49), Zuschläge nach Starttag (A-43), Personalkennzahlen nicht übertragbar (A-12),
+KLT-Leergut ohne Rückverladung (A-24), JIS ohne Losbildung und Notfallbestand (A-47), Gehweg G-LINIE im
+Arbeitsbereich (A-50), Abruf ohne Vorlauf (A-31), Meldeverzug Linie, Lagergangkapazität, Leistungsreserve der
+Vormontage (A-25).
 
 ## 3 M3 – Dashboard, Szenariovergleich, Heatmap, Von-Nach-Matrix, isometrische Ansicht
 
-Neuer Branch auf Basis des M2-Stands. Reihenfolge nach Backlog.
+Neuer Branch auf Basis des M2-Stands. Reihenfolge nach Backlog; US-310 (Farbschema) zuerst, damit alle Diagramme beide Schemata unterstützen.
 
-| Story  | Inhalt                                                            | Prio            | h   | Stand |
-| ------ | ----------------------------------------------------------------- | --------------- | --- | ----- |
-| US-301 | Kennzahlen-Dashboard (ECharts): Verläufe, Zustandsanteile, Pareto | Must            | 4   | offen |
-| US-302 | Replikationen mit Einschwingphase, Worker-Pool, KI je Kennzahl    | Must            | 3   | offen |
-| US-303 | Szenariovergleich zweier Varianten mit CRN, Differenz-KI          | Must            | 4   | offen |
-| US-304 | Heatmap Verkehrsdichte, Spaghetti-Diagramm, Wartezeiten           | Must            | 3   | offen |
-| US-305 | Von-Nach-Matrix in LT und LT·m                                    | Must            | 2   | offen |
-| US-306 | CSV-Export der Kennzahlen                                         | Must            | 1   | offen |
-| US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)            | Must            | 5   | offen |
-| US-307 | Einschwingphase grafisch bestimmen (Welch)                        | Should (Rang 5) | 1   | offen |
-| US-308 | Sankey-Diagramm der Mengenströme                                  | Should (Rang 6) | 1   | offen |
+| Story  | Inhalt                                                                             | Prio                     | h   | Stand |
+| ------ | ---------------------------------------------------------------------------------- | ------------------------ | --- | ----- |
+| US-310 | Farbschema hell/dunkel: Umschalter System/Hell/Dunkel, Zeichenfläche und Diagramme | Must (Wunsch 2026-12-04) | 2   | offen |
+| US-301 | Kennzahlen-Dashboard (ECharts): Verläufe, Zustandsanteile, Pareto                  | Must                     | 4   | offen |
+| US-302 | Replikationen mit Einschwingphase, Worker-Pool, KI je Kennzahl                     | Must                     | 3   | offen |
+| US-303 | Szenariovergleich zweier Varianten mit CRN, Differenz-KI                           | Must                     | 4   | offen |
+| US-304 | Heatmap Verkehrsdichte, Spaghetti-Diagramm, Wartezeiten                            | Must                     | 3   | offen |
+| US-305 | Von-Nach-Matrix in LT und LT·m                                                     | Must                     | 2   | offen |
+| US-306 | CSV-Export der Kennzahlen                                                          | Must                     | 1   | offen |
+| US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)                             | Must                     | 5   | offen |
+| US-307 | Einschwingphase grafisch bestimmen (Welch)                                         | Should (Rang 5)          | 1   | offen |
+| US-308 | Sankey-Diagramm der Mengenströme                                                   | Should (Rang 6)          | 1   | offen |
 
 Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer` bei Änderungen unter
 `src/ui/`; am Ende `docs-writer` und Pull Request. Aus M2 übernommen: offene UI-Punkte mittlerer Stufe
@@ -133,4 +136,5 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert |
 | 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen           |
 | 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet        |
+| 2026-12-04 | Wunsch Dark Mode als US-310 an den Anfang von M3 aufgenommen                               |
 | 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün           |

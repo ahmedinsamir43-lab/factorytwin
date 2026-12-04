@@ -108,6 +108,8 @@ interface DockRt {
   readonly perDoor: number;
   /** Leer-LT je Spiel bei der Rückverladung (Stapel, A-57). */
   readonly emptiesPerTrip: number;
+  /** Beladezeit je Leergutspiel im Auflieger (A-57). */
+  readonly emptiesLoadTime: Dist;
   readonly unloadTime: Dist;
   readonly overhead: Dist;
   inUse: number;
@@ -378,6 +380,8 @@ export class Intralogistics {
           doors: o.doors,
           perDoor: o.forkliftsPerDoor ?? 1,
           emptiesPerTrip: o.emptiesPerTrip ?? 1,
+          emptiesLoadTime: o.emptiesLoadTimeS ??
+            o.unloadTimePerUnitS ?? { kind: 'const', value: 60 },
           unloadTime: o.unloadTimePerUnitS ?? { kind: 'const', value: 60 },
           overhead: o.truckOverheadS ?? { kind: 'const', value: 600 },
           inUse: 0,
@@ -984,7 +988,11 @@ export class Intralogistics {
         if (order.kind === 'emptiesOut' && order.truck) {
           // Leer-GLT auf den Shuttle verladen; nach der letzten Verladung wird das Tor frei.
           // Abschluss erst nach der Abgabezeit, dann ggf. Tor frei (V-23, analog V-10).
-          duration = this.dur(f, f.type.unloadTimePerLtS);
+          // Beladezeit im Auflieger symmetrisch zur Entladung (A-57, logistik-reviewer Durchlauf 6).
+          const truckDock = this.docks.get(
+            this.host.scenario.inbound?.windows[order.truck.window]?.dockId ?? '',
+          );
+          duration = this.dur(f, truckDock?.emptiesLoadTime ?? f.type.unloadTimePerLtS);
           f.loadedOnto = { truck: order.truck, emptiesId: order.emptiesId };
           this.setState(f, 'handling');
           break;

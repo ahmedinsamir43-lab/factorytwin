@@ -197,6 +197,7 @@ type LayoutObject =
       truckOverheadS?: Dist; // Torzuschlag je LKW vor Entladebeginn, Standard const 600 s
       emptiesFromId?: string; // Leergutplatz, aus dem nach der Entladung zurückverladen wird (US-210)
       emptiesPerTrip?: number; // Leer-LT je Spiel bei der Rückverladung (Stapel), Standard 1 (A-57)
+      emptiesLoadTimeS?: Dist; // Beladezeit je Leergutspiel im Auflieger, Standard wie unloadTimePerUnitS (A-57)
     })
   | (LayoutObjectBase & {
       type: 'storage'; // Lager (US-201)

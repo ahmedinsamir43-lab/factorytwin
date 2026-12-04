@@ -1,6 +1,6 @@
 # FactoryTwin – Projektplan und Projektstand
 
-Stand: 2026-11-29 · Branch `claude/m2-foerdermittel` · letzter Commit vor dieser Datei: `4a8f885`
+Stand: 2026-12-04 · Branch `claude/m2-foerdermittel` · letzter Commit: `ac2e06a`
 
 Dieses Dokument führt alle noch offenen Aufgaben bis zum Projektende. Es wird bei jedem abgeschlossenen
 Arbeitsschritt aktualisiert. Erledigte Punkte bleiben abgehakt stehen, damit der Verlauf nachvollziehbar
@@ -12,18 +12,18 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | ----------- | -------------------------------------------------------------------------------- | ------------- | ----------- |
 | M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
-| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | Abschluss     | ≈ 93 %      |
+| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | Abschluss     | ≈ 96 %      |
 | M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | offen         | 0 %         |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
-| **Gesamt**  |                                                                                  |               | **≈ 57 %**  |
+| **Gesamt**  |                                                                                  |               | **≈ 58 %**  |
 
 **Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M2-Abschluss ≈ 2–4 h,
 M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
 
-**Nächster Schritt:** M2 abschließen (Abschnitt 2), beginnend mit Befund V-23 aus Prüflauf 9 und der Auswertung der UI-Nachprüfung.
+**Nächster Schritt:** Prüflauf 10 (`sim-validator`) und UI-Nachprüfung 3 auswerten; parallel `docs/datenmodell.md` und `docs/validierung.md` nachführen.
 
-## 2 M2 – Abschluss (≈ 93 %)
+## 2 M2 – Abschluss (≈ 96 %)
 
 Umgesetzt und gepusht (alle Tests grün):
 
@@ -44,15 +44,16 @@ Umgesetzt und gepusht (alle Tests grün):
 Offen:
 
 - [x] Prüflauf 9 `sim-validator` ausgewertet: alle Punkte bestanden außer V-23
-- [ ] **V-23 beheben (nächste Aufgabe):** Tor wird bei der Leergut-Rückverladung 20 s zu früh frei (`intralogistics.ts`, Abgabeschritt `emptiesOut`); danach `tests/validation/wip/empties-return.test.ts.wip` aktivieren und `sim-validator` erneut prüfen lassen, bis „bestanden“
-- [ ] Hinweise aus Prüflauf 9: Fehlermeldung bei unzulässiger Auftragsart präzisieren, Schemaregel für reinen FTS-Pool mit Lagernachschub
+- [x] V-23 behoben (`e212973`): Torfreigabe erst nach der letzten Leergut-Abgabe; Validierungstest aktiviert
+- [x] Hinweise aus Prüflauf 9 umgesetzt (`e212973`): Fehlermeldung je Auftragsart, Schemaregeln für den Transportpool
 - [x] UI-Nachprüfung `ui-reviewer` ausgewertet: K1, H3, H5 behoben; H1, H2 weitgehend; neue Befunde:
-- [ ] **K-neu-1 (kritisch):** Durchlaufzeit misst seit US-208 den JIS-Vorlauf mit (Demo 172,7 min statt ≈ 10 min, Little-Abweichung −1 558 %); Einsteuerzeitpunkt als Bezug einführen, Little-Kachel bei > 5 % Abweichung als Warnung; danach `sim-validator`
-- [ ] **H-neu-1 (hoch):** Verklemmungs-Banner nur für ungelöste Verklemmungen, aufgelöste als Info; Zeit im Kalenderformat
-- [ ] **H-neu-2 (hoch):** Zeitleiste verbreitern, Marken als fokussierbare Schaltflächen mit Liste der Ereignisse, Symbol mit ausreichendem Kontrast, vergangene Marken abgedimmt
-- [ ] **H-neu-3 (hoch):** „Auslastung Stapler“ enthält die FTS; getrennte Kennzahlen Stapler und FTS anzeigen
+- [x] K-neu-1 behoben (`e212973`): Durchlaufzeit misst seit US-208 den JIS-Vorlauf mit (Demo 172,7 min statt ≈ 10 min, Little-Abweichung −1 558 %); Einsteuerzeitpunkt als Bezug einführen, Little-Kachel bei > 5 % Abweichung als Warnung; danach `sim-validator`
+- [x] H-neu-1 behoben (`ac2e06a`): Verklemmungs-Banner nur für ungelöste Verklemmungen, aufgelöste als Info; Zeit im Kalenderformat
+- [x] H-neu-2 behoben (`ac2e06a`): Zeitleiste verbreitern, Marken als fokussierbare Schaltflächen mit Liste der Ereignisse, Symbol mit ausreichendem Kontrast, vergangene Marken abgedimmt
+- [x] H-neu-3 behoben (`ac2e06a`): „Auslastung Stapler“ enthält die FTS; getrennte Kennzahlen Stapler und FTS anzeigen
 - Mittel/Niedrig für den PR: FTS nur über Farbe unterscheidbar, Halos bei Pause zu dominant, zwei Zeitformate, EN-Legende „1 LU“ vs. Zeichenfläche „1 LE“, doppelte Legendenzeile, Restarbeit-Hinweis nach Reparatur, Banner verdeckt DOCK-1; aus Durchlauf 1 offen: M1–M8, N2–N4
-- [ ] `docs/validierung.md` um Prüfläufe 6–9 ergänzen
+- [ ] **läuft:** Prüflauf 10 `sim-validator` und UI-Nachprüfung 3 zu den Korrekturen
+- [ ] `docs/validierung.md` um Prüfläufe 6–10 ergänzen
 - [ ] `docs/datenmodell.md` mit dem Schema abgleichen (Hinweis `logistik-reviewer`: InboundSchedule, reorderPoint, FailureSpec veraltet)
 - [ ] `docs-writer` für M2 aufrufen (README, Annahmen, Validierungsbericht, ADR)
 - [ ] `npm run check` vollständig grün
@@ -128,3 +129,4 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen                        |
 | 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert |
 | 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen           |
+| 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet        |

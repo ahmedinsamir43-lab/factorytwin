@@ -209,7 +209,10 @@ export interface RunResult {
   readonly stockMean: Readonly<Record<string, number>>;
   /** Exaktes Minimum des Bestands je Regalplatz in Stück über den Auswertungszeitraum (K2). */
   readonly stockMin: Readonly<Record<string, number>>;
-  /** Exakte Leerzeit je Regalplatz in s über den Auswertungszeitraum (Kalenderzeit, K2). */
+  /**
+   * Exakte Leerzeit je Regalplatz in s über den Auswertungszeitraum (Kalenderzeit, K2): Bestand
+   * kleiner als der größte Bedarf je Einheit an diesem Platz (V-26).
+   */
   readonly stockEmptyS: Readonly<Record<string, number>>;
   readonly edgePasses: Readonly<Record<string, number>>;
   /** Abgeschlossene Wartezeit vor belegten Kanten im Auswertungszeitraum, s je Kante (US-204). */
@@ -335,8 +338,13 @@ export class FactoryModel {
   private readonly pickersBusy: TimeWeighted;
   private readonly shifts: ShiftController;
   private readonly stockStats = new Map<string, TimeWeighted>();
-  /** Indikator „Platz leer“ (0/1) je Regalplatz: Integral = exakte Leerzeit (US-301, K2). */
+  /**
+   * Indikator „Platz nicht lieferfähig“ (0/1) je Regalplatz: Bestand kleiner als der größte Bedarf
+   * je Einheit, denn `consume` entnimmt nicht teilweise (V-26). Integral = exakte Leerzeit (K2).
+   */
   private readonly emptyStats = new Map<string, TimeWeighted>();
+  /** Größter Bedarf je Einheit an einem Platz (Stück); ohne Bedarf 1. */
+  private readonly slotMaxNeed = new Map<string, number>();
   private readonly missingEvents = new Map<string, number>();
   private readonly pendingMissing: string[] = [];
   private readonly routes: Map<string, RouteTable> = new Map();
@@ -391,6 +399,8 @@ export class FactoryModel {
       for (const pn of p.partNos) this.jisByPart.set(pn, j);
     }
     scenario.lines.forEach((l, i) => this.lines.push(this.buildLine(l, i)));
+    // Leerindikator mit dem nun bekannten Bedarf je Einheit neu setzen (Zeitpunkt 0, V-26)
+    for (const [key, slot] of this.slots) this.recordStock(key, slot);
     scenario.tuggerRoutes.forEach((r, i) => this.tuggers.push(this.buildTugger(r.id, i)));
     this.tuggers.forEach((t, i) => {
       this.traffic.register({ id: t.vehicleId, lengthM: t.type.lengthM });
@@ -606,6 +616,8 @@ export class FactoryModel {
             throw new Error(`Station ${st.id}: kein Bereitstellplatz für ${partNo}`);
           this.slotStation.set(slotKeyOf(objId, partNo), { line: li, station: si });
           reqs.push({ slot, qty });
+          const key = slotKeyOf(objId, partNo);
+          this.slotMaxNeed.set(key, Math.max(this.slotMaxNeed.get(key) ?? 1, qty));
         }
         needs.set(v.id, reqs);
       }
@@ -1136,7 +1148,7 @@ export class FactoryModel {
   private recordStock(key: string, slot: SlotState): void {
     const pcs = onHandPcs(slot);
     this.stockStats.get(key)?.update(this.sim.now, pcs);
-    this.emptyStats.get(key)?.update(this.sim.now, pcs <= 0 ? 1 : 0);
+    this.emptyStats.get(key)?.update(this.sim.now, pcs < (this.slotMaxNeed.get(key) ?? 1) ? 1 : 0);
   }
 
   private withdraw(slot: SlotState, qty: number): void {

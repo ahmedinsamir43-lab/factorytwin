@@ -20,6 +20,9 @@ describe('Planverbrauch und Reichweite je Regalplatz (US-301, A-61)', () => {
       cycleMin: 30,
       wbzMin: 60,
     });
+    // größter Bedarf je Einheit: Schraube M6 an ST-020 6 Stk, Airbag 1 Stk
+    expect(p.get('LR-020/07-0812')?.maxQtyPerUnit).toBe(6);
+    expect(p.get('LR-040/81-5001-L')?.maxQtyPerUnit).toBe(1);
     // JIS-Teile werden über die Sequenz versorgt und haben keinen Regalplatz
     expect([...p.keys()].some((k) => k.includes('81-2001'))).toBe(false);
     for (const v of p.values()) {
@@ -41,5 +44,8 @@ describe('Planverbrauch und Reichweite je Regalplatz (US-301, A-61)', () => {
       'ok',
     ]);
     expect(reachLevel(5, { planPcsPerMin: 0, cycleMin: 30, wbzMin: 60 })).toBe('ok');
+    // Rest kleiner als der Bedarf je Einheit: nicht lieferfähig = leer (V-26)
+    expect(reachLevel(2, { ...p, maxQtyPerUnit: 6 })).toBe('empty');
+    expect(reachLevel(6, { ...p, maxQtyPerUnit: 6 })).toBe('critical');
   });
 });

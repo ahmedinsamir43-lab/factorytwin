@@ -10,6 +10,8 @@ export interface SlotPlanning {
   readonly cycleMin: number;
   /** Wiederbeschaffungszeit WBZ = 2 · T_Z in Minuten (A-06). */
   readonly wbzMin: number;
+  /** Größter Bedarf je Einheit an diesem Platz (Stück): darunter ist der Platz nicht lieferfähig. */
+  readonly maxQtyPerUnit: number;
 }
 
 /** Ersatzwert für T_Z, wenn das Szenario keine Routenzugroute enthält (min). */
@@ -36,11 +38,14 @@ export function slotPlanning(s: Scenario): Map<string, SlotPlanning> {
   }
   const mixSum = s.products.reduce((a, p) => a + p.mixShare, 0);
   const rate = new Map<string, number>();
+  const maxNeed = new Map<string, number>();
   for (const line of s.lines) {
     const unitsPerMin = 60 / line.taktTimeS;
     for (const st of line.stations) {
       for (const v of s.products) {
         const share = mixSum > 0 ? v.mixShare / mixSum : 0;
+        // Bedarf je Einheit dieser Variante je Platz (Stücklistenpositionen summiert wie in der Simulation)
+        const agg = new Map<string, number>();
         for (const b of s.bom) {
           if (b.stationId !== st.id) continue;
           if (b.productVariantId !== '*' && b.productVariantId !== v.id) continue;
@@ -49,7 +54,9 @@ export function slotPlanning(s: Scenario): Map<string, SlotPlanning> {
           if (!obj) continue;
           const k = keyOf(obj, b.partNo);
           rate.set(k, (rate.get(k) ?? 0) + share * b.qtyPerUnit * unitsPerMin);
+          agg.set(k, (agg.get(k) ?? 0) + b.qtyPerUnit);
         }
+        for (const [k, q] of agg) maxNeed.set(k, Math.max(maxNeed.get(k) ?? 1, q));
       }
     }
   }
@@ -69,6 +76,7 @@ export function slotPlanning(s: Scenario): Map<string, SlotPlanning> {
       planPcsPerMin: r,
       cycleMin,
       wbzMin: 2 * cycleMin,
+      maxQtyPerUnit: Math.max(1, maxNeed.get(k) ?? 1),
     });
   }
   return out;
@@ -84,12 +92,16 @@ export function reachMin(pcs: number, p: Pick<SlotPlanning, 'planPcsPerMin'>): n
   return p.planPcsPerMin > 0 ? pcs / p.planPcsPerMin : Number.POSITIVE_INFINITY;
 }
 
-/** leer: 0 · kritisch: < T_Z · knapp: < WBZ · ausreichend: ≥ WBZ. */
+/**
+ * leer: weniger als der größte Bedarf je Einheit (nicht lieferfähig, V-26) · kritisch: < T_Z ·
+ * knapp: < WBZ · ausreichend: ≥ WBZ.
+ */
 export function reachLevel(
   pcs: number,
-  p: Pick<SlotPlanning, 'planPcsPerMin' | 'cycleMin' | 'wbzMin'>,
+  p: Pick<SlotPlanning, 'planPcsPerMin' | 'cycleMin' | 'wbzMin'> &
+    Partial<Pick<SlotPlanning, 'maxQtyPerUnit'>>,
 ): ReachLevel {
-  if (pcs <= 0) return 'empty';
+  if (pcs <= 0 || pcs < (p.maxQtyPerUnit ?? 1)) return 'empty';
   const r = reachMin(pcs, p);
   if (r < p.cycleMin) return 'critical';
   if (r < p.wbzMin) return 'low';

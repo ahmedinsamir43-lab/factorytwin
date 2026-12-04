@@ -33,4 +33,15 @@ describe('Änderungen zwischen Variante A und B (US-303)', () => {
       { section: 'control', added: [], removed: [], changed: [] },
     ]);
   });
+
+  it('Versorgungsprinzipien und Stückliste werden über die Sachnummer zugeordnet', () => {
+    const b = structuredClone(demo);
+    const kanban = b.supply.find((x) => x.kind === 'kanban');
+    if (kanban?.kind !== 'kanban') throw new Error('Demo ohne Kanban');
+    kanban.cards += 1;
+    const c = describeChanges(demo, b);
+    expect(c).toHaveLength(1);
+    expect(c[0]?.section).toBe('supply');
+    expect(c[0]?.changed).toEqual([`${kanban.partNo}/${kanban.pointOfUseId}`]);
+  });
 });

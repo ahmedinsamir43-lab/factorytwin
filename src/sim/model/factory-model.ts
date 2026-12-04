@@ -1,4 +1,5 @@
 import { buildWayGraph, type WayGraph } from '../../domain/layout/way-graph';
+import { slotPlanning, type SlotPlanning } from '../../domain/planning/slot-planning';
 import type { AssemblyLine, Scenario, VehicleType } from '../../domain/schema/scenario';
 import type { Dist } from '../../domain/schema/dist';
 import { sample } from '../core/distributions';
@@ -311,6 +312,9 @@ export class FactoryModel {
   private readonly slots = new Map<string, SlotState>();
   /** Regalplätze an Linienregalen: Bestand je Sachnummer in LT-Äquivalenten (`slot:`, US-301, K2). */
   private readonly lineRackSlots: string[] = [];
+  /** Versorgungsbereich je begrenztem Bereitstellplatz für die Bestandskennzahlen (A-64). */
+  private readonly slotArea = new Map<string, 'line' | 'supermarket'>();
+  private readonly planning: ReadonlyMap<string, SlotPlanning>;
   private readonly slotKeys = new Map<SlotState, string>();
   private readonly slotStation = new Map<string, { line: number; station: number }>();
   private readonly kanbanBySlot = new Map<
@@ -360,6 +364,7 @@ export class FactoryModel {
     private readonly scenario: Scenario,
     private readonly streams: RngStreams,
   ) {
+    this.planning = slotPlanning(scenario);
     this.sim = new Simulator<ModelEvent>({ describe: describeEvent });
     this.sim.setHandler((ev) => {
       this.handle(ev.payload);
@@ -549,6 +554,9 @@ export class FactoryModel {
         this.slots.set(key, slot);
         this.slotKeys.set(slot, key);
         if (o.type === 'lineRack' && !slot.unlimited) this.lineRackSlots.push(key);
+        if (!slot.unlimited && (o.type === 'lineRack' || o.type === 'stagingArea'))
+          this.slotArea.set(key, 'line');
+        if (!slot.unlimited && o.type === 'supermarket') this.slotArea.set(key, 'supermarket');
         this.stockStats.set(key, this.stats.register(new TimeWeighted(0, onHandPcs(slot))));
         this.emptyStats.set(
           key,
@@ -1796,6 +1804,39 @@ export class FactoryModel {
     return Math.max(0, this.sim.now - (this.warmUpDone ? this.evalStart : 0));
   }
 
+  /**
+   * Materialbestand je Versorgungsbereich (A-64, Logistik-Review US-303): mittlerer Bestand in
+   * LT-Äquivalenten am Verbauort (Linienregal, GLT-Bereitstellung) und im Supermarkt, kleinste
+   * Reichweite am Verbauort (Mindestbestand ÷ Planverbrauch, A-61) und Summe der Leerzeiten.
+   */
+  private stockKpis(now: number): Record<string, number> {
+    let lineLt = 0;
+    let supermarketLt = 0;
+    let emptyS = 0;
+    let minReach = Number.POSITIVE_INFINITY;
+    for (const [key, area] of this.slotArea) {
+      const slot = this.slots.get(key);
+      const tw = this.stockStats.get(key);
+      if (!slot || !tw) continue;
+      const lt = tw.mean(now) / slot.qtyPerContainer;
+      if (area === 'supermarket') {
+        supermarketLt += lt;
+        continue;
+      }
+      lineLt += lt;
+      emptyS += this.emptyStats.get(key)?.integral(now) ?? 0;
+      const plan = this.planning.get(key);
+      if (plan && plan.planPcsPerMin > 0)
+        minReach = Math.min(minReach, tw.min / plan.planPcsPerMin);
+    }
+    return {
+      'stock.lineSideLtMean': lineLt,
+      'stock.supermarketLtMean': supermarketLt,
+      'stock.minReachMin': Number.isFinite(minReach) ? minReach : Number.NaN,
+      'stock.lineSideEmptyMin': emptyS / 60,
+    };
+  }
+
   kpis(): Record<string, number> {
     const now = this.sim.now;
     const hours = this.evalDuration() / 3600;
@@ -1837,6 +1878,7 @@ export class FactoryModel {
       out[`${p}stopsStaffing`] = l.stops.staffing.count;
     });
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
+    Object.assign(out, this.stockKpis(now));
     out['supermarket.shortageEvents'] = this.smShortages;
     out['disruptions.applied'] = this.disruptionsApplied;
     Object.assign(out, this.logistics.kpis(now, hours));

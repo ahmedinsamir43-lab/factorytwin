@@ -214,6 +214,19 @@ export const en: Record<MessageKey, string> = {
   'unit.pcsPerH': 'pcs/h',
   'unit.pcs': 'pcs',
   'unit.min': 'min',
+  'unit.lt': 'load carriers',
+  'kpi.stock.lineSideLtMean': 'Stock at point of use',
+  'kpi.stock.lineSideLtMean.def':
+    'Mean stock of all limited slots at line racks and GLT staging areas in load-carrier equivalents (pieces ÷ fill quantity, opened containers pro rata) in the evaluation period.',
+  'kpi.stock.supermarketLtMean': 'Stock in supermarket',
+  'kpi.stock.supermarketLtMean.def':
+    'Mean stock of all limited supermarket slots in load-carrier equivalents in the evaluation period.',
+  'kpi.stock.minReachMin': 'Smallest coverage at point of use',
+  'kpi.stock.minReachMin.def':
+    'Smallest minimum stock ÷ planned consumption over all slots at the point of use, in minutes of operating time (A-61).',
+  'kpi.stock.lineSideEmptyMin': 'Empty time at point of use',
+  'kpi.stock.lineSideEmptyMin.def':
+    'Sum of the times in which a slot at the point of use could not supply, in calendar minutes (A-61).',
   'unit.km': 'km',
   'aria.canvas':
     'Hall layout in plan view, 1 grid cell = 1 m. Objects can be selected via the list “Objects in layout”.',
@@ -383,7 +396,7 @@ export const en: Record<MessageKey, string> = {
   'cmp.error': 'Comparison failed: {message}',
   'cmp.stale': 'Outdated: variant A or B was changed after the comparison. Please start again.',
   'cmp.summary':
-    'Significant: {better} favourable, {worse} unfavourable, {other} different without target direction; {none} without significant difference.',
+    'Main indicators (without “of which” rows): {better} favourable, {worse} unfavourable, {other} different without target direction, {none} without detectable difference. One effect often shows in several indicators at once; please do not count rows.',
   'cmp.caption':
     'Paired comparison over {n} replications per variant; {level} % confidence interval of the difference B − A per indicator',
   'cmp.col.kpi': 'Indicator [unit]',
@@ -396,7 +409,7 @@ export const en: Record<MessageKey, string> = {
   'cmp.verdict.better': 'B favourable',
   'cmp.verdict.worse': 'B unfavourable',
   'cmp.verdict.different': 'different',
-  'cmp.verdict.none': 'not significant',
+  'cmp.verdict.none': 'no difference detectable',
   'cmp.direction.higher': 'higher is favourable',
   'cmp.direction.lower': 'lower is favourable',
   'cmp.direction.neutral': 'no target direction',
@@ -424,4 +437,23 @@ export const en: Record<MessageKey, string> = {
   'cmp.section.rules': 'Layout rules',
   'cmp.identical':
     'Both variants yield identical indicators in every replication: the change has no effect in the model (e.g. the position of a station without reference to ways and transfer points).',
+  'cmp.minor': 'minor',
+  'cmp.minor.note':
+    '“minor”: significant, but below {rel} % relative or {pp} percentage points (project convention). Common random numbers make even very small differences detectable; whether a difference matters in practice depends on the planning goal.',
+  'cmp.none.note':
+    '“no difference detectable” does not mean “equivalent”: with rare events and few replications a difference often remains undetected.',
+  'cmp.positive': '{k}/{n} > 0',
+  'cmp.warnHigh': 'above {p} % (rule of thumb: little reserve)',
+  'cmp.deadlock':
+    'Unresolved deadlock in {a} of {n} replications of A and {b} of {n} of B. The comparison is not reliable (A-56); please check the layout.',
+  'cmp.onlyIn': 'Present in only one variant and therefore not compared: {keys}.',
+  'cmp.crn':
+    'Effectiveness of common random numbers: median of Var(B − A) / (Var A + Var B) = {r} (values below 1 indicate a variance reduction).',
+  'cmp.warmUpNote':
+    'Both variants use the same warm-up period. If B lengthens replenishment times (e.g. a longer tugger train cycle), it may be too short for B.',
+  'cmp.resources': 'Resource use (input data, no variance)',
+  'cmp.resources.vehicles': 'Vehicles {name} [count]',
+  'cmp.resources.area': 'Floor area occupied by layout objects [m²]',
+  'cmp.resources.costs':
+    'Personnel and costs will be added with M4 (budget) and are not included here yet.',
 };

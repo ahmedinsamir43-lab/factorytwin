@@ -6,7 +6,16 @@ import { EXPERIMENT_CONFIDENCE, useExperimentStore } from '../store/experiment-s
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { sectionKey, verdictOf, type Verdict } from './comparison-view';
+import {
+  MINOR_PP,
+  MINOR_REL,
+  isMinor,
+  medianVarianceRatio,
+  resourcesOf,
+  sectionKey,
+  verdictOf,
+  type Verdict,
+} from './comparison-view';
 import { ciDigits, formatHours } from './experiment-input';
 import { KPI_DEFS, type KpiDef } from './kpi-defs';
 import { useNumberFormat, useT } from './useT';
@@ -70,7 +79,21 @@ export default function ComparisonPanel() {
     done &&
     cmp.runsA.length > 0 &&
     cmp.runsA.every((r, i) => r.eventLogHash === cmp.runsB[i]?.eventLogHash);
-  const count = (v: Verdict) => verdicts.filter((x) => x === v).length;
+  // Teilzeilen zählen nicht mit, sonst zählt eine Wirkung mehrfach (Logistik-Review US-303)
+  const count = (v: Verdict) => verdicts.filter((x, i) => x === v && !rows[i]?.sub).length;
+  const deadA = cmp.runsA.filter((r) => (r.kpis['traffic.deadlocksOpen'] ?? 0) > 0).length;
+  const deadB = cmp.runsB.filter((r) => (r.kpis['traffic.deadlocksOpen'] ?? 0) > 0).length;
+  const onlyIn = KPI_DEFS.filter(
+    (d) =>
+      cmp.result[d.key] === undefined &&
+      cmp.runsA.some((r) => r.kpis[d.key] !== undefined) !==
+        cmp.runsB.some((r) => r.kpis[d.key] !== undefined),
+  ).map((d) => t(`kpi.${d.key}` as MessageKey));
+  const crn = medianVarianceRatio(cmp.result);
+  const resA = baseline ? resourcesOf(baseline.scenario) : undefined;
+  const resB = resourcesOf(scenario);
+  const vehicleTypes = [...new Set([...(resA?.vehicles.keys() ?? []), ...resB.vehicles.keys()])];
+  const warnP = (def: KpiDef) => num((def.warnHigh ?? 0) * 100, 0);
   const unitOf = (def: KpiDef) =>
     def.unit === '' ? t('exp.count') : def.unit === '%' ? '%' : t(def.unit);
   const time = (ms: number) =>
@@ -223,6 +246,11 @@ export default function ComparisonPanel() {
               {t('cmp.stale')}
             </p>
           )}
+          {(deadA > 0 || deadB > 0) && (
+            <p className="error small" role="alert">
+              {t('cmp.deadlock', { a: deadA, b: deadB, n: cfg.replications })}
+            </p>
+          )}
           {identical && <p className="small">{t('cmp.identical')}</p>}
           <p className="small">
             {t('cmp.summary', {
@@ -270,8 +298,34 @@ export default function ComparisonPanel() {
                         {t(`kpi.${def.key}` as MessageKey)}{' '}
                         <span className="muted">[{unitOf(def)}]</span>
                       </th>
-                      <td>{f(k.meanA)}</td>
-                      <td>{f(k.meanB)}</td>
+                      {([k.meanA, k.meanB] as const).map((m, j) => {
+                        const runs = j === 0 ? cmp.runsA : cmp.runsB;
+                        const high = def.warnHigh !== undefined && m > def.warnHigh;
+                        return (
+                          <td key={j}>
+                            {high && (
+                              <span
+                                className="exp-rel-high"
+                                title={t('cmp.warnHigh', { p: warnP(def) })}
+                              >
+                                <span aria-hidden="true">⚠ </span>
+                                <span className="sr-only">
+                                  {t('cmp.warnHigh', { p: warnP(def) })}:{' '}
+                                </span>
+                              </span>
+                            )}
+                            {f(m)}
+                            {def.rare && (
+                              <span className="muted exp-positive">
+                                {t('cmp.positive', {
+                                  k: runs.filter((r) => (r.kpis[def.key] ?? 0) > 0).length,
+                                  n: runs.length,
+                                })}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
                       <td>
                         {signed(k.diff.mean)}
                         {pct && ` ${t('exp.pp')}`}
@@ -280,13 +334,17 @@ export default function ComparisonPanel() {
                         [{f(k.diff.low)}; {f(k.diff.high)}]
                       </td>
                       <td>
-                        {k.rel === undefined || k.relHalfWidth === undefined
+                        {/* relativ nur für Mengen und Zeiten; nicht für Anteile (Pp.) und seltene Ereignisse */}
+                        {pct || def.rare || k.rel === undefined || k.relHalfWidth === undefined
                           ? '–'
                           : `${k.rel > 0 ? '+' : k.rel < 0 ? '−' : '±'}${num(Math.abs(k.rel) * 100, 1)} % ± ${num(k.relHalfWidth * 100, 1)} %`}
                       </td>
                       <td className={`text cmp-verdict ${v}`} title={direction}>
                         <span aria-hidden="true">{VERDICT_ICON[v]} </span>
                         {t(`cmp.verdict.${v}`)}
+                        {(v === 'better' || v === 'worse' || v === 'different') &&
+                          isMinor(k, def) &&
+                          ` (${t('cmp.minor')})`}
                         <span className="sr-only"> ({direction})</span>
                       </td>
                     </tr>
@@ -295,7 +353,43 @@ export default function ComparisonPanel() {
               </tbody>
             </table>
           </div>
+          <p className="muted small">
+            {t('cmp.minor.note', { rel: num(MINOR_REL * 100, 0), pp: num(MINOR_PP * 100, 1) })}
+          </p>
+          <p className="muted small">{t('cmp.none.note')}</p>
           {rows.some((d) => d.rare) && <p className="muted small">{t('cmp.rare.note')}</p>}
+          {crn !== undefined && <p className="muted small">{t('cmp.crn', { r: num(crn, 2) })}</p>}
+          <p className="muted small">{t('cmp.warmUpNote')}</p>
+          {onlyIn.length > 0 && (
+            <p className="muted small">{t('cmp.onlyIn', { keys: onlyIn.join(', ') })}</p>
+          )}
+          {resA && (
+            <table className="dash-table exp-table cmp-resources">
+              <caption className="muted small">{t('cmp.resources')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('cmp.col.kpi')}</th>
+                  <th scope="col">A</th>
+                  <th scope="col">B</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vehicleTypes.map((name) => (
+                  <tr key={name}>
+                    <th scope="row">{t('cmp.resources.vehicles', { name })}</th>
+                    <td>{resA.vehicles.get(name) ?? 0}</td>
+                    <td>{resB.vehicles.get(name) ?? 0}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <th scope="row">{t('cmp.resources.area')}</th>
+                  <td>{num(resA.occupiedM2, 0)}</td>
+                  <td>{num(resB.occupiedM2, 0)}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
+          <p className="muted small">{t('cmp.resources.costs')}</p>
         </div>
       )}
     </article>

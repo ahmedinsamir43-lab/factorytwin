@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../i18n/de';
 import type { PairedKpi } from '../sim/experiment/compare';
-import { sectionKey, verdictOf } from './comparison-view';
+import demoJson from '../../scenarios/demo-cockpit.json';
+import { scenarioSchema } from '../domain/schema/scenario';
+import {
+  isMinor,
+  medianVarianceRatio,
+  resourcesOf,
+  sectionKey,
+  verdictOf,
+} from './comparison-view';
 
 const kpi = (mean: number, significant: boolean): PairedKpi => ({
   n: 10,
@@ -38,5 +46,28 @@ describe('Bewertung im Variantenvergleich (US-303)', () => {
       expect(key && de[key]).toBeTruthy();
     }
     expect(sectionKey('unbekannt')).toBeUndefined();
+  });
+
+  it('geringe Unterschiede: < 1 % relativ bzw. < 0,5 Pp. bei Anteilen', () => {
+    expect(isMinor({ ...kpi(0.005, true), rel: 0.005 }, { format: 'num' })).toBe(true);
+    expect(isMinor({ ...kpi(0.05, true), rel: 0.05 }, { format: 'num' })).toBe(false);
+    expect(isMinor(kpi(0.004, true), { format: 'pct' })).toBe(true);
+    expect(isMinor(kpi(0.02, true), { format: 'pct' })).toBe(false);
+  });
+
+  it('Median des Varianzverhältnisses', () => {
+    const r = {
+      a: { ...kpi(1, true), varianceRatio: 0.2 },
+      b: { ...kpi(1, true), varianceRatio: 0.6 },
+    };
+    expect(medianVarianceRatio(r)).toBeCloseTo(0.4);
+    expect(medianVarianceRatio({})).toBeUndefined();
+  });
+
+  it('Ressourceneinsatz: Fahrzeuge je Typ und belegte Fläche', () => {
+    const demo = scenarioSchema.parse(demoJson);
+    const r = resourcesOf(demo);
+    expect([...r.vehicles.values()].reduce((a, b) => a + b, 0)).toBe(demo.fleet.length);
+    expect(r.occupiedM2).toBeGreaterThan(0);
   });
 });

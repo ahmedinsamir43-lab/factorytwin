@@ -16,12 +16,20 @@ function stable(v: unknown): string {
   return JSON.stringify(v);
 }
 
+/**
+ * Schlüssel eines Listeneintrags: `id`, sonst die fachlichen Schlüssel Produktvariante, Station,
+ * Sachnummer (bei JIS die Sachnummern der Sequenz) und Verbauort (Versorgungsprinzipien,
+ * Stückliste; Logistik-Review US-303).
+ */
 function idOf(v: unknown): string | undefined {
-  if (v && typeof v === 'object' && 'id' in v) {
-    const id = v.id;
-    return typeof id === 'string' ? id : undefined;
-  }
-  return undefined;
+  if (!v || typeof v !== 'object') return undefined;
+  const r = v as Record<string, unknown>;
+  if (typeof r['id'] === 'string') return r['id'];
+  const partNo = Array.isArray(r['partNos']) ? r['partNos'].join('+') : r['partNo'];
+  if (typeof partNo !== 'string') return undefined;
+  return [r['productVariantId'], r['stationId'], partNo, r['pointOfUseId']]
+    .filter((x): x is string => typeof x === 'string')
+    .join('/');
 }
 
 /** Vergleicht zwei Listen über ihre IDs; ohne IDs gilt die Liste als Ganzes geändert. */

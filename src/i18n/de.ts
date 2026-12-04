@@ -109,7 +109,7 @@ export const de = {
   'kpi.tugger.loadFactorMean': 'Ladefaktor',
   'kpi.tugger.loadFactorMean.def':
     'Mittlere Belegung der Ladeplätze bei Abfahrt (volle KLT / Kapazität).',
-  'kpi.tugger.distanceKm': 'Fahrweg Routenzug',
+  'kpi.tugger.distanceKm': 'Fahrstrecke Routenzug',
   'kpi.tugger.distanceKm.def': 'Gefahrene Strecke im Auswertungszeitraum.',
   'legend.working': 'arbeitet',
   'legend.done': 'fertig, wartet auf Takt',
@@ -215,6 +215,19 @@ export const de = {
   'unit.pcsPerH': 'Stk/h',
   'unit.pcs': 'Stk',
   'unit.min': 'min',
+  'unit.lt': 'LT',
+  'kpi.stock.lineSideLtMean': 'Bestand am Verbauort',
+  'kpi.stock.lineSideLtMean.def':
+    'Mittlerer Bestand aller begrenzten Plätze an Linienregalen und GLT-Bereitstellflächen in LT-Äquivalenten (Stück ÷ Füllmenge, Anbruch anteilig) im Auswertungszeitraum.',
+  'kpi.stock.supermarketLtMean': 'Bestand im Supermarkt',
+  'kpi.stock.supermarketLtMean.def':
+    'Mittlerer Bestand aller begrenzten Supermarktplätze in LT-Äquivalenten im Auswertungszeitraum.',
+  'kpi.stock.minReachMin': 'Kleinste Reichweite am Verbauort',
+  'kpi.stock.minReachMin.def':
+    'Kleinster Mindestbestand ÷ Planverbrauch über alle Plätze am Verbauort, in Minuten Betriebszeit (A-61).',
+  'kpi.stock.lineSideEmptyMin': 'Leerzeit am Verbauort',
+  'kpi.stock.lineSideEmptyMin.def':
+    'Summe der Zeiten, in denen ein Platz am Verbauort nicht lieferfähig war, in Kalenderminuten (A-61).',
   'unit.km': 'km',
   'aria.canvas':
     'Hallenlayout in der Draufsicht, 1 Rasterzelle = 1 m. Objekte sind über die Liste „Objekte im Layout“ auswählbar.',
@@ -385,7 +398,7 @@ export const de = {
   'cmp.error': 'Vergleich fehlgeschlagen: {message}',
   'cmp.stale': 'Veraltet: Variante A oder B wurde seit dem Vergleich geändert. Bitte neu starten.',
   'cmp.summary':
-    'Signifikant: {better} günstiger, {worse} ungünstiger, {other} verschieden ohne Zielrichtung; {none} ohne signifikanten Unterschied.',
+    'Hauptkennzahlen (ohne „davon“-Zeilen): {better} günstiger, {worse} ungünstiger, {other} verschieden ohne Zielrichtung, {none} ohne nachweisbaren Unterschied. Eine Wirkung zeigt sich oft in mehreren Kennzahlen zugleich; Zeilen bitte nicht auszählen.',
   'cmp.caption':
     'Gepaarter Vergleich über {n} Replikationen je Variante; {level}-%-Konfidenzintervall der Differenz B − A je Kennzahl',
   'cmp.col.kpi': 'Kennzahl [Einheit]',
@@ -398,7 +411,7 @@ export const de = {
   'cmp.verdict.better': 'B günstiger',
   'cmp.verdict.worse': 'B ungünstiger',
   'cmp.verdict.different': 'verschieden',
-  'cmp.verdict.none': 'nicht signifikant',
+  'cmp.verdict.none': 'kein Unterschied nachweisbar',
   'cmp.direction.higher': 'höher ist günstiger',
   'cmp.direction.lower': 'niedriger ist günstiger',
   'cmp.direction.neutral': 'ohne Zielrichtung',
@@ -426,6 +439,25 @@ export const de = {
   'cmp.section.rules': 'Layoutregeln',
   'cmp.identical':
     'Beide Varianten liefern in allen Replikationen identische Kennzahlen: Die Änderung wirkt sich im Modell nicht aus (z. B. Lage einer Station ohne Bezug zu Wegen und Übergabepunkten).',
+  'cmp.minor': 'gering',
+  'cmp.minor.note':
+    '„gering“: signifikant, aber unter {rel} % relativ bzw. {pp} Prozentpunkten (Projektkonvention). Gemeinsame Zufallszahlen machen auch sehr kleine Differenzen nachweisbar; ob eine Differenz praktisch relevant ist, entscheidet das Planungsziel.',
+  'cmp.none.note':
+    '„kein Unterschied nachweisbar“ heißt nicht „gleichwertig“: Bei seltenen Ereignissen und wenigen Replikationen bleibt ein Unterschied oft unentdeckt.',
+  'cmp.positive': '{k}/{n} > 0',
+  'cmp.warnHigh': 'über {p} % (Erfahrungswert: wenig Reserve)',
+  'cmp.deadlock':
+    'Ungelöste Verklemmung in {a} von {n} Replikationen von A und {b} von {n} von B. Der Vergleich ist nicht belastbar (A-56); bitte das Layout prüfen.',
+  'cmp.onlyIn': 'Nur in einer Variante vorhanden und daher nicht verglichen: {keys}.',
+  'cmp.crn':
+    'Wirksamkeit der gemeinsamen Zufallszahlen: Median von Var(B − A) / (Var A + Var B) = {r} (Werte unter 1 zeigen eine Varianzreduktion).',
+  'cmp.warmUpNote':
+    'Beide Varianten nutzen dieselbe Einschwingphase. Verlängert B Wiederbeschaffungszeiten (z. B. längerer Routenzugtakt), kann sie für B zu kurz sein.',
+  'cmp.resources': 'Ressourceneinsatz (Eingabedaten, ohne Streuung)',
+  'cmp.resources.vehicles': 'Fahrzeuge {name} [Anzahl]',
+  'cmp.resources.area': 'Belegte Grundfläche der Layoutobjekte [m²]',
+  'cmp.resources.costs':
+    'Personal und Kosten werden mit M4 (Budget) ergänzt und sind hier noch nicht enthalten.',
 } as const;
 
 export type MessageKey = keyof typeof de;

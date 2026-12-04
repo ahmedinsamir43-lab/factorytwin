@@ -1,6 +1,6 @@
 # FactoryTwin – Projektplan und Projektstand
 
-Stand: 2026-12-04 · Branch `claude/m2-foerdermittel` · letzter Commit: `ac2e06a`
+Stand: 2026-12-04 · Branch `claude/m2-foerdermittel` · letzter Commit: `efe1876`
 
 Dieses Dokument führt alle noch offenen Aufgaben bis zum Projektende. Es wird bei jedem abgeschlossenen
 Arbeitsschritt aktualisiert. Erledigte Punkte bleiben abgehakt stehen, damit der Verlauf nachvollziehbar
@@ -12,7 +12,7 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | ----------- | -------------------------------------------------------------------------------- | ------------- | ----------- |
 | M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
-| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | Abschluss     | ≈ 96 %      |
+| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | Abschluss     | ≈ 98 %      |
 | M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | offen         | 0 %         |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
@@ -21,9 +21,9 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 **Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M2-Abschluss ≈ 2–4 h,
 M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
 
-**Nächster Schritt:** Prüflauf 10 (`sim-validator`) und UI-Nachprüfung 3 auswerten; parallel `docs/datenmodell.md` und `docs/validierung.md` nachführen.
+**Nächster Schritt:** Prüflauf 11 (`sim-validator`), Logistik-Review Durchlauf 6 und UI-Nachprüfung 4 auswerten; danach Pull Request M2.
 
-## 2 M2 – Abschluss (≈ 96 %)
+## 2 M2 – Abschluss (≈ 98 %)
 
 Umgesetzt und gepusht (alle Tests grün):
 
@@ -52,10 +52,13 @@ Offen:
 - [x] H-neu-2 behoben (`ac2e06a`): Zeitleiste verbreitern, Marken als fokussierbare Schaltflächen mit Liste der Ereignisse, Symbol mit ausreichendem Kontrast, vergangene Marken abgedimmt
 - [x] H-neu-3 behoben (`ac2e06a`): „Auslastung Stapler“ enthält die FTS; getrennte Kennzahlen Stapler und FTS anzeigen
 - Mittel/Niedrig für den PR: FTS nur über Farbe unterscheidbar, Halos bei Pause zu dominant, zwei Zeitformate, EN-Legende „1 LU“ vs. Zeichenfläche „1 LE“, doppelte Legendenzeile, Restarbeit-Hinweis nach Reparatur, Banner verdeckt DOCK-1; aus Durchlauf 1 offen: M1–M8, N2–N4
-- [ ] **läuft:** Prüflauf 10 `sim-validator` und UI-Nachprüfung 3 zu den Korrekturen
-- [ ] `docs/validierung.md` um Prüfläufe 6–10 ergänzen
-- [ ] `docs/datenmodell.md` mit dem Schema abgleichen (Hinweis `logistik-reviewer`: InboundSchedule, reorderPoint, FailureSpec veraltet)
-- [ ] `docs-writer` für M2 aufrufen (README, Annahmen, Validierungsbericht, ADR)
+- [x] Prüflauf 10 `sim-validator`: **bestanden** (V-23, K-neu-1, H-neu-1, H-neu-3 bestätigt)
+- [x] UI-Nachprüfung 3: K-neu-1, H-neu-1, H-neu-3 behoben; neue Regression H-1 (Zeitleiste ragte aus dem Fenster) und M-1 bis M-4 behoben (`efe1876`)
+- [x] Leergut-Stapelfaktor `dock.emptiesPerTrip` (A-57): LKW-Standzeit 64 statt 84 min; Wartezeit im Wegenetz ohne Pausen (A-58)
+- [ ] **läuft:** Prüflauf 11 `sim-validator`, Logistik-Review Durchlauf 6, UI-Nachprüfung 4
+- [x] `docs/validierung.md` um Prüfläufe 6–10 ergänzt (Prüflauf 11 folgt)
+- [x] `docs/datenmodell.md` mit dem Schema abgeglichen
+- [x] `docs-writer` für M2: README, Annahmen A-53 bis A-58, Validierungsbericht, ADR 0011–0014, CHANGELOG
 - [ ] `npm run check` vollständig grün
 - [ ] Pull Request M2 erstellen (Umfang, Validierung, Logistische Plausibilität, UI-Review, Annahmen, Offene Punkte) – nicht selbst mergen
 
@@ -130,3 +133,4 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert |
 | 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen           |
 | 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet        |
+| 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün           |

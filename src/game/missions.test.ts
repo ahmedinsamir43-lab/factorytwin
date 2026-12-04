@@ -66,36 +66,59 @@ describe('Missionen (US-402): Ausgangslage verfehlt, Lösungsweg erreicht die Zi
     expect(evaluation.investmentEur).toBe(0);
   }, 60_000);
 
-  it('Logistikkosten: Fehlteile beheben und einen Staplerfahrer je Schicht weniger', () => {
-    const { baselineEval, evaluation } = check('logistics-cost', (d) => {
-      airbag14(d);
-      setBaseHeadcount(d, 'forkliftDriver', 5);
-    });
-    expect(baselineEval.goals.filter((g) => g.met).length).toBeLessThan(3);
+  it('Logistikkosten: Fehlteile beheben senkt die Kosten je Einheit ohne Überlast', () => {
+    const { baselineEval, evaluation } = check('logistics-cost', airbag14);
     expect(baselineEval.passed).toBe(false);
+    const cost = baselineEval.goals.find((g) => g.goal.kpi === 'game.logisticsCostEurPerUnit');
+    expect(cost?.met).toBe(false);
     expect(evaluation.passed).toBe(true);
     expect(evaluation.costPerUnit.candidate).toBeLessThan(evaluation.costPerUnit.baseline);
   }, 60_000);
 
-  it('Logistikkosten: nur Personal abbauen genügt nicht (Linienversorgung leidet)', () => {
+  it('Logistikkosten: Personalabbau überlastet den Staplerpool und verfehlt die Mission', () => {
     const { evaluation } = check('logistics-cost', (d) => {
-      setBaseHeadcount(d, 'forkliftDriver', 4);
+      airbag14(d);
+      setBaseHeadcount(d, 'forkliftDriver', 5);
     });
     expect(evaluation.passed).toBe(false);
-    const lead = evaluation.goals.find((g) => g.goal.kpi === 'forklift.lineLeadTimeMeanMin');
-    expect(lead?.met).toBe(false);
+    const util = evaluation.goals.find((g) => g.goal.kpi === 'forklift.utilization');
+    expect(util?.met).toBe(false);
+    expect(util?.mean).toBeGreaterThan(0.85);
   }, 60_000);
 
-  it('Bestand: kürzerer Zyklus mit weniger Karten senkt den Bandbestand ohne Ausbringungsverlust', () => {
+  // Kartenzahlen nach ADR-0010 für T_WBZ = 40 min (20-min-Zyklus), Logistik-Review US-402
+  const cards40: readonly [string, string, number][] = [
+    ['LR-010', '07-0950', 2],
+    ['LR-040', '81-5001-L', 10],
+    ['LR-040', '81-5001-R', 3],
+    ['LR-050', '81-6001', 4],
+    ['LR-050', '81-6002', 6],
+    ['LR-050', '81-6101', 6],
+    ['LR-050', '81-6102', 7],
+    ['LR-050', '81-6103', 5],
+    ['LR-060', '81-7001', 5],
+  ];
+
+  it('Bestand: 20-min-Zyklus mit Karten nach Formel senkt den Bandbestand ohne Fehlteile', () => {
     const { baselineEval, evaluation } = check('line-stock', (d) => {
+      setTuggerCycle(d, 'RZ-ROUTE-1', 20);
+      for (const [pou, part, n] of cards40) setKanbanCards(d, pou, part, n);
+    });
+    expect(baselineEval.passed).toBe(false);
+    expect(evaluation.passed).toBe(true);
+    expect(evaluation.investmentEur).toBe(0);
+  }, 60_000);
+
+  it('Bestand: pauschale Kartenkürzung lässt Fehlteile bestehen und verfehlt die Mission', () => {
+    const { evaluation } = check('line-stock', (d) => {
       setTuggerCycle(d, 'RZ-ROUTE-1', 20);
       for (const p of d.supply)
         if (p.kind === 'kanban' && p.tuggerRouteId)
           setKanbanCards(d, p.pointOfUseId, p.partNo, Math.max(2, Math.ceil((p.cards * 2) / 3)));
     });
-    expect(baselineEval.passed).toBe(false);
-    expect(evaluation.passed).toBe(true);
-    expect(evaluation.investmentEur).toBe(0);
+    expect(evaluation.passed).toBe(false);
+    const stop = evaluation.goals.find((g) => g.goal.kpi === 'stopMissingPartMin');
+    expect(stop?.met).toBe(false);
   }, 60_000);
 
   it('Bestand: nur kürzerer Zyklus erhöht den Bandbestand und verfehlt das Ziel', () => {

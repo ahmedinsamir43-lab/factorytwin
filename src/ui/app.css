@@ -1533,8 +1533,8 @@ button.primary[aria-disabled='true'] {
 }
 
 .lever-table-wrap {
-  max-height: 16rem;
-  overflow-y: auto;
+  /* keine zweite Scrollebene (UI-Review US-402 H3) */
+  overflow-x: auto;
 }
 
 .lever-table {
@@ -1680,5 +1680,30 @@ button.primary[aria-disabled='true'] {
 .import-actions {
   display: flex;
   justify-content: flex-end;
+  margin-top: 0.6rem;
+}
+
+/* Planungsparameter: Benennung, Abweichung zur Ausgangslage (UI-Review US-402 H3, M3, N7) */
+.lever-desc {
+  display: block;
+  font-weight: normal;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.lever-table tr.is-changed th,
+.lever-table tr.is-changed td {
+  background: var(--badge);
+}
+
+.lever-table input {
+  min-height: 2rem;
+}
+
+.mission-result.is-stale .mission-verdict {
+  opacity: 0.6;
+}
+
+.mission-abort {
   margin-top: 0.6rem;
 }

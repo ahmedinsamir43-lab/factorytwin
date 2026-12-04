@@ -69,7 +69,7 @@ describe('Kostenmodell (A-72)', () => {
     const cap = capitalCostPerYear([
       { kind: 'vehicle', ref: 'X', qty: 1, unitEur: 80_000, eur: 80_000 },
     ]);
-    expect(cap).toBeCloseTo(80_000 / 8 + 0.06 * 40_000, 9);
+    expect(cap).toBeCloseTo(80_000 / 6 + 0.06 * 40_000, 9);
   });
 
   it('Kosten je Einheit aus Personal, Fahrzeugbetrieb und Kapital', () => {

@@ -7,7 +7,8 @@ import { missionSchema, type Mission } from './mission';
 const VEHICLE_COSTS = {
   tugger: { investEur: 60_000, operatingEurPerH: 6 },
   forklift: { investEur: 35_000, operatingEurPerH: 5 },
-  agv: { investEur: 90_000, operatingEurPerH: 4 },
+  // Gabelhub-FTS für GLT (A-51) einschließlich anteiliger Systemkosten (Logistik-Review US-402)
+  agv: { investEur: 130_000, operatingEurPerH: 4 },
 } as const;
 
 const STATIONS = ['010', '020', '030', '040', '050', '060', '070'].map((n) => `OBJ-ST-${n}`);
@@ -40,14 +41,15 @@ export const MISSIONS: readonly Mission[] = [
     scoring: SCORING,
   },
   {
-    // Personal- und Fahrzeugkosten der Logistik je Einheit senken, Linienversorgung halten
+    // Logistikkosten je Einheit senken, ohne den Staplerpool zu überlasten (A-75): Personalabbau
+    // ist die Falle, Versorgungssicherheit (mehr Einheiten bei gleichen Kosten) der Lösungsweg
     id: 'logistics-cost',
     baselineScenarioId: 'demo-cockpit',
     vehicleCosts: VEHICLE_COSTS,
     goals: [
-      { kpi: 'game.logisticsCostEurPerUnit', op: '<=', target: 0.85, relativeToBaseline: true },
-      { kpi: 'throughputPerH', op: '>=', target: 1, relativeToBaseline: true },
-      { kpi: 'forklift.lineLeadTimeMeanMin', op: '<=', target: 3.5, relativeToBaseline: false },
+      { kpi: 'game.logisticsCostEurPerUnit', op: '<=', target: 0.94, relativeToBaseline: true },
+      { kpi: 'forklift.utilization', op: '<=', target: 0.85, relativeToBaseline: false },
+      { kpi: 'stopMissingPartMin', op: '<=', target: 30, relativeToBaseline: false },
     ],
     constraints: [
       { kind: 'maxBudget', eur: 2_000 },
@@ -60,13 +62,15 @@ export const MISSIONS: readonly Mission[] = [
     scoring: SCORING,
   },
   {
-    // Bestand am Band senken: kürzerer Routenzugzyklus erlaubt weniger Karten (A-06)
+    // Bestand am Band senken: kürzerer Routenzugzyklus erlaubt weniger Karten (A-06), ohne
+    // Fehlteile und ohne Überlast des Routenzugs (A-75)
     id: 'line-stock',
     baselineScenarioId: 'demo-cockpit',
     vehicleCosts: VEHICLE_COSTS,
     goals: [
-      { kpi: 'stock.lineSideLtMean', op: '<=', target: 0.85, relativeToBaseline: true },
-      { kpi: 'throughputPerH', op: '>=', target: 1, relativeToBaseline: true },
+      { kpi: 'stock.lineSideLtMean', op: '<=', target: 0.9, relativeToBaseline: true },
+      { kpi: 'stopMissingPartMin', op: '<=', target: 30, relativeToBaseline: false },
+      { kpi: 'tugger.utilization', op: '<=', target: 0.85, relativeToBaseline: false },
     ],
     constraints: [
       { kind: 'maxBudget', eur: 0 },

@@ -32,8 +32,13 @@ export const COST_RATES = {
   relocationShare: 0.2,
   /** Neuer Verkehrsweg: Bodenmarkierung beidseitig je m Länge (Annahme). */
   wayEurPerM: 20,
-  /** Nutzungsdauer in Jahren je Investitionsart (Annahme, angelehnt an AfA-Tabellen [Quelle prüfen]). */
-  lifeYears: { vehicle: 8, container: 5, object: 10, relocation: 10, way: 5 },
+  /**
+   * Nutzungsdauer in Jahren je Investitionsart (Annahme). Fahrzeuge 6 J.: Die AfA-Tabelle
+   * unterstellt Einschichtbetrieb [Quelle prüfen], im Dreischichtbetrieb sind 4–6 J. üblich
+   * (Erfahrungswert, Logistik-Review US-402). Umsetzen ist kein Anlagegut und wird über den
+   * Planungshorizont von 5 J. verteilt.
+   */
+  lifeYears: { vehicle: 6, container: 5, object: 10, relocation: 5, way: 5 },
   /** Kalkulatorischer Zinssatz p. a. (Annahme). */
   interestRate: 0.06,
   /** Arbeitstage je Jahr, auf die die Kapitalkosten verteilt werden (Annahme: 5-Tage-Woche). */

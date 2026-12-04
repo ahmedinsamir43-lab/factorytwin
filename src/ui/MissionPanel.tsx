@@ -1,8 +1,9 @@
+import { useEffect, useRef } from 'react';
 import demoJson from '../../scenarios/demo-cockpit.json';
 import { checkConstraints } from '../game/constraints';
 import { investmentTotal, investments } from '../game/costs';
 import { MISSIONS } from '../game/missions';
-import type { MessageKey } from '../i18n';
+import { messageKeys, type MessageKey } from '../i18n';
 import { validateScenario } from '../io/scenario-json';
 import { useComparisonStore } from '../store/comparison-store';
 import { useExperimentStore } from '../store/experiment-store';
@@ -11,14 +12,35 @@ import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
 import {
+  actionText,
   constraintActual,
   constraintText,
+  deltaText,
   eur,
   formatGoalValue,
+  goalFormat,
   goalText,
   investmentText,
   opText,
 } from './mission-text';
+
+const KNOWN_KEYS = new Set(messageKeys('de'));
+
+/** Definition einer Zielkennzahl für den Tooltip (Kernkennzahl oder Kostenkennzahl). */
+function goalDefKey(kpi: string): MessageKey | undefined {
+  if (kpi.startsWith('game.')) return 'mission.cost.def';
+  const key = `kpi.${kpi}.def`;
+  return KNOWN_KEYS.has(key) ? (key as MessageKey) : undefined;
+}
+
+/** Öffnet das Panel der Planungsparameter und setzt den Fokus darauf (UI-Review US-402 H2). */
+function focusLevers() {
+  const el = document.getElementById('lever-panel');
+  if (!(el instanceof HTMLDetailsElement)) return;
+  el.open = true;
+  el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  el.querySelector('summary')?.focus();
+}
 import { useNumberFormat, useT } from './useT';
 
 function startMission(id: string, confirmText: string) {
@@ -45,13 +67,24 @@ export function MissionPanel() {
   const scenario = useScenarioStore((s) => s.scenario);
   const revision = useScenarioStore((s) => s.revision);
   const runIdle = useRunStore((s) => s.status === 'idle');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const chooser = useRef<HTMLElement>(null);
+  const activeId = m.mission?.id;
+  const prevId = useRef(activeId);
+  // Fokus nach Start auf den Auftrag, nach dem Beenden auf die Auswahl (UI-Review US-402 H6)
+  useEffect(() => {
+    if (prevId.current === activeId) return;
+    if (activeId) heading.current?.focus();
+    else if (prevId.current) chooser.current?.focus();
+    prevId.current = activeId;
+  }, [activeId]);
 
   if (!m.mission || !m.baseline) {
     return (
       <section className="panel mission" aria-labelledby="mission-title">
         <h2 id="mission-title">{t('mission.title')}</h2>
         <details className="mission-list">
-          <summary>{t('mission.choose', { n: MISSIONS.length })}</summary>
+          <summary ref={chooser}>{t('mission.choose', { n: MISSIONS.length })}</summary>
           <p className="muted small">
             {t('mission.intro', { n: demoJson.experiment.replications })}
           </p>
@@ -67,7 +100,7 @@ export function MissionPanel() {
                     <button
                       aria-label={t('mission.start.aria', { title })}
                       onClick={() => {
-                        startMission(ms.id, t('menu.confirmDemo'));
+                        startMission(ms.id, t('mission.confirmStart'));
                       }}
                     >
                       {t('mission.start')}
@@ -99,18 +132,29 @@ export function MissionPanel() {
 
   return (
     <section className="panel mission" aria-labelledby="mission-title">
-      <h2 id="mission-title">
+      <h2 id="mission-title" ref={heading} tabIndex={-1}>
         {t('mission.title')}: {t(`mission.${mission.id}.title` as MessageKey)}
       </h2>
       <p className="small">{t(`mission.${mission.id}.brief` as MessageKey)}</p>
+      <p className="small">
+        <button type="button" className="link" onClick={focusLevers}>
+          {t('mission.levers')}
+        </button>
+      </p>
 
       <h3 className="mission-h">{t('mission.goals')}</h3>
       <ul className="mission-goals">
         {mission.goals.map((g, i) => {
           const r = resultOf(i);
           const fmt = (v: number) => formatGoalValue(t, num, g.kpi, v);
+          const f = goalFormat(g.kpi);
+          const def = goalDefKey(g.kpi);
           return (
-            <li key={g.kpi} className={r ? (r.met ? 'is-ok' : 'is-bad') : undefined}>
+            <li
+              key={g.kpi}
+              className={r ? (r.met ? 'is-ok' : 'is-bad') : undefined}
+              title={def ? t(def) : undefined}
+            >
               {r && (
                 <span aria-hidden="true" className="mission-mark">
                   {r.met ? '✓' : '✕'}{' '}
@@ -125,6 +169,10 @@ export function MissionPanel() {
                   </span>
                   <span className="small muted mission-value">
                     {t('mission.result.value', {
+                      base: fmt(r.baselineMean).value,
+                      delta: f.pct
+                        ? deltaText(num, r.baselineMean * 100, r.mean * 100, f.digits, 'Pp.')
+                        : deltaText(num, r.baselineMean, r.mean, f.digits),
                       mean: fmt(r.mean).value,
                       low: fmt(Math.max(0, r.low)).value,
                       high: fmt(r.high).value,
@@ -142,6 +190,12 @@ export function MissionPanel() {
           );
         })}
       </ul>
+      <p className="small muted">
+        {t('mission.goals.period', {
+          h: num(baseline.experiment.runLengthS / 3600, 0),
+          n: reps,
+        })}
+      </p>
 
       <h3 className="mission-h">{t('mission.constraints')}</h3>
       <ul className="mission-constraints">
@@ -172,18 +226,22 @@ export function MissionPanel() {
           aria-label={t('mission.budget')}
         />
       )}
-      <p className="small">
-        {budgetEur !== undefined
-          ? t('mission.budget.used', { eur: eur(num, invest), budget: eur(num, budgetEur) })
-          : eur(num, invest)}
-      </p>
+      {budgetEur === 0 && items.length === 0 ? (
+        <p className="small muted">{t('mission.budget.zero')}</p>
+      ) : (
+        <p className="small">
+          {budgetEur !== undefined
+            ? t('mission.budget.used', { eur: eur(num, invest), budget: eur(num, budgetEur) })
+            : eur(num, invest)}
+        </p>
+      )}
       {items.length === 0 ? (
-        <p className="small muted">{t('mission.budget.none')}</p>
+        budgetEur !== 0 && <p className="small muted">{t('mission.budget.none')}</p>
       ) : (
         <ul className="small mission-invest">
           {items.map((it) => (
             <li key={`${it.kind}:${it.ref}`}>
-              {investmentText(t, it)}: {eur(num, it.eur)}
+              {scenario ? investmentText(t, it, scenario) : it.ref}: {eur(num, it.eur)}
             </li>
           ))}
         </ul>
@@ -214,12 +272,26 @@ export function MissionPanel() {
           <button
             className="primary"
             disabled={!scenario || !runIdle}
+            aria-describedby={runIdle ? undefined : 'mission-run-loaded'}
             onClick={() => {
               if (scenario) useMissionStore.getState().check(scenario, revision);
             }}
           >
             {t('mission.check')}
           </button>
+        )}
+        {!running && !runIdle && (
+          <p className="small" id="mission-run-loaded">
+            {t('mission.runLoaded')}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                useRunStore.getState().reset();
+              }}
+            >
+              {t('mission.resetRun')}
+            </button>
+          </p>
         )}
         {!running && <p className="muted small">{t('mission.check.hint', { n: reps })}</p>}
         {m.status === 'cancelled' && <p className="small muted">{t('mission.cancelled')}</p>}
@@ -231,27 +303,49 @@ export function MissionPanel() {
       </div>
 
       {evaluation && (
-        <div className="mission-result" role="status">
+        <div className={stale ? 'mission-result is-stale' : 'mission-result'}>
           {stale && (
             <p className="warn-note small">
               <span aria-hidden="true">⚠ </span>
               {t('mission.stale')}
             </p>
           )}
-          <p className={evaluation.passed ? 'welch-ok mission-verdict' : 'mission-verdict'}>
+          <p
+            className={evaluation.passed ? 'welch-ok mission-verdict' : 'mission-verdict'}
+            role="status"
+          >
             <span aria-hidden="true">{evaluation.passed ? '✓ ' : 'ℹ '}</span>
             {t(evaluation.passed ? 'mission.passed' : 'mission.failed')} –{' '}
             {t('mission.score', { total: evaluation.score.total, max: evaluation.score.max })}
+            {stale && <> {t('mission.staleTag')}</>}
           </p>
           <p className="small">
-            {t('mission.score.goals', { pts: evaluation.score.goals })} ·{' '}
-            {t('mission.score.cost', { pts: evaluation.score.cost })} ·{' '}
-            {t('mission.score.budget', { pts: evaluation.score.budget })}
+            {t('mission.score.goals', {
+              pts: evaluation.score.goals,
+              max: mission.scoring.goalPoints,
+            })}{' '}
+            ·{' '}
+            {t('mission.score.cost', {
+              pts: evaluation.score.cost,
+              max: mission.scoring.costPoints,
+            })}{' '}
+            ·{' '}
+            {t('mission.score.budget', {
+              pts: evaluation.score.budget,
+              max: mission.scoring.budgetPoints,
+            })}
           </p>
           <p className="small" title={t('mission.cost.def')}>
             {t('mission.cost', {
               cand: `${num(evaluation.costPerUnit.candidate, 2)} ${t('unit.eurPerUnit')}`,
-              base: `${num(evaluation.costPerUnit.baseline, 2)} ${t('unit.eurPerUnit')}`,
+              base: num(evaluation.costPerUnit.baseline, 2),
+              delta: deltaText(
+                num,
+                evaluation.costPerUnit.baseline,
+                evaluation.costPerUnit.candidate,
+                2,
+                '€',
+              ),
             })}
           </p>
           <details className="small">
@@ -265,9 +359,9 @@ export function MissionPanel() {
       )}
 
       <button
-        className="link mission-abort"
+        className="mission-abort"
         onClick={() => {
-          useMissionStore.getState().abort();
+          if (window.confirm(t('mission.confirmAbort'))) useMissionStore.getState().abort();
         }}
       >
         {t('mission.abort')}
@@ -287,9 +381,12 @@ export function RejectionNotice() {
   const scenario = useScenarioStore((s) => s.scenario);
   if (!rejection) return null;
   return (
-    <p className="warn-note small mission-rejected" role="alert">
+    <p key={rejection.seq} className="warn-note small mission-rejected" role="alert">
       {t('mission.rejected', {
-        label: rejection.label,
+        action:
+          rejection.action && scenario
+            ? actionText(t, rejection.action, scenario)
+            : rejection.label,
         reasons: rejection.reasons
           .map((r) => {
             const actual = constraintActual(num, r);

@@ -3,6 +3,7 @@ import type { ConstraintStatus } from '../game/constraints';
 import type { InvestmentItem } from '../game/costs';
 import type { MissionGoal } from '../game/mission';
 import type { MessageKey } from '../i18n';
+import type { EditAction } from '../store/scenario-store';
 import { isKnownType } from './flow-matrix';
 import { KPI_DEFS } from './kpi-defs';
 
@@ -99,6 +100,76 @@ export function constraintActual(num: Num, c: ConstraintStatus): string | undefi
   }
 }
 
-export function investmentText(t: T, it: InvestmentItem): string {
-  return t(`mission.invest.${it.kind}`, { ref: it.ref, qty: it.qty });
+const objectName = (s: Scenario, id: string) =>
+  s.layout.objects.find((o) => o.id === id)?.name ?? id;
+
+const vehicleKindOf = (t: T, s: Scenario, typeId: string) => {
+  const kind = s.catalog.vehicleTypes.find((v) => v.id === typeId)?.kind;
+  return kind ? t(`vehicle.${kind}` as MessageKey) : typeId;
+};
+
+/** Routenzugroute als „Routenzug, Route n“ (die Route trägt keine eigene Bezeichnung). */
+export const routeLabel = (t: T, s: Scenario, routeId: string) =>
+  t('lever.routeName', { n: s.tuggerRoutes.findIndex((r) => r.id === routeId) + 1 });
+
+/** Investitionsposten mit Bezeichnungen statt interner Referenzen (UI-Review US-402 M6). */
+export function investmentText(t: T, it: InvestmentItem, s: Scenario): string {
+  switch (it.kind) {
+    case 'vehicle': {
+      const typeId = s.fleet.find((v) => v.id === it.ref)?.typeId ?? it.ref;
+      return t('mission.invest.vehicle', { kind: vehicleKindOf(t, s, typeId) });
+    }
+    case 'container': {
+      const [pou = '', part = ''] = it.ref.split('/');
+      return t('mission.invest.container', { qty: it.qty, part, pou: objectName(s, pou) });
+    }
+    case 'way':
+      return t('mission.invest.way', { ref: it.ref, qty: it.qty });
+    default:
+      return t(`mission.invest.${it.kind}`, { ref: objectName(s, it.ref) });
+  }
+}
+
+/** Änderung als kurzer, übersetzter Ausdruck für die Ablehnungsmeldung (UI-Review US-402 H1). */
+export function actionText(t: T, a: EditAction, s: Scenario): string {
+  switch (a.kind) {
+    case 'move':
+    case 'rotate':
+    case 'delete':
+    case 'place':
+      return t(`mission.action.${a.kind}`, { obj: objectName(s, a.objectId) });
+    case 'wayAdd':
+    case 'wayChange':
+    case 'wayDelete':
+    case 'import':
+      return t(`mission.action.${a.kind}`);
+    case 'cards':
+      return t('mission.action.cards', { part: a.partNo, pou: objectName(s, a.pointOfUseId) });
+    case 'cycle':
+      return t('mission.action.cycle', { route: routeLabel(t, s, a.routeId) });
+    case 'staff':
+      return t('mission.action.staff', {
+        role: t(`role.${a.role}` as MessageKey),
+        delta: a.delta > 0 ? `+${String(a.delta)}` : `−${String(-a.delta)}`,
+      });
+    case 'vehicleAdd':
+    case 'vehicleRemove':
+      return t(`mission.action.${a.kind}`, { kind: vehicleKindOf(t, s, a.typeId) });
+  }
+}
+
+/** Relative Änderung als Text, z. B. „+3,6 / +9,0 %“. */
+export function deltaText(
+  num: Num,
+  base: number,
+  value: number,
+  digits: number,
+  unit = '',
+): string {
+  const d = value - base;
+  const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±');
+  const abs = `${sign(d)}${num(Math.abs(d), digits)}${unit ? ` ${unit}` : ''}`;
+  if (base === 0) return abs;
+  const rel = d / Math.abs(base);
+  return `${abs} / ${sign(rel)}${num(Math.abs(rel) * 100, 1)} %`;
 }

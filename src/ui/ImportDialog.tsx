@@ -89,11 +89,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     }
     setIssues(undefined);
     const label = t(kind === 'parts' ? 'import.kind.parts' : 'import.kind.bom');
-    useScenarioStore.getState().apply(`Import ${label}`, (d) => {
-      d.parts = r.scenario.parts;
-      d.bom = r.scenario.bom;
-    });
-    setDone(t('import.done', { n: records.length, skipped: errors.length }));
+    useScenarioStore
+      .getState()
+      .apply({ text: `Import ${label}`, action: { kind: 'import' } }, (d) => {
+        d.parts = r.scenario.parts;
+        d.bom = r.scenario.bom;
+      });
+    const skipped = new Set(errors.filter((e) => e.line > 0).map((e) => e.line)).size;
+    setDone(t('import.done', { n: records.length, skipped }));
   };
 
   const fields = IMPORT_FIELDS[kind];
@@ -196,7 +199,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
 
           {records.length > 0 && (
             <div className="import-preview">
-              <h3>{t('import.preview', { n: Math.min(PREVIEW_ROWS, records.length) })}</h3>
+              <h3>{t('import.preview', { n: PREVIEW_ROWS })}</h3>
               <div className="table-scroll">
                 <table>
                   <thead>

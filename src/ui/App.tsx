@@ -58,6 +58,8 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadError, setLoadError] = useState<string>();
   const [importOpen, setImportOpen] = useState(false);
+  // Bei aktiver Mission stehen die Stellhebel direkt unter dem Auftrag (UI-Review US-402 H2)
+  const missionActive = useMissionStore((s) => s.mission !== undefined);
 
   useEffect(() => {
     const r = restoreAutosave(storage());
@@ -319,9 +321,10 @@ export function App() {
         <aside className="sidebar">
           <RejectionNotice />
           <MissionPanel />
+          {missionActive && <LeverPanel open />}
           <KpiPanel />
           <Inspector />
-          <LeverPanel />
+          {!missionActive && <LeverPanel />}
           <p className="muted small">
             {scenario?.meta.name} – {t('app.dataNote')}
           </p>

@@ -23,9 +23,26 @@ export const HISTORY_LIMIT = 200;
  */
 export type EditGuard = (prev: Scenario, next: Scenario) => readonly ConstraintStatus[];
 
+/**
+ * Strukturierte Bezeichnung einer Änderung für Meldungen in der Oberfläche (übersetzbar, mit
+ * Bezeichnungen statt interner IDs; UI-Review US-402 H1).
+ */
+export type EditAction =
+  | { readonly kind: 'move' | 'rotate' | 'delete' | 'place'; readonly objectId: string }
+  | { readonly kind: 'wayAdd' | 'wayChange' | 'wayDelete' }
+  | { readonly kind: 'cards'; readonly pointOfUseId: string; readonly partNo: string }
+  | { readonly kind: 'cycle'; readonly routeId: string }
+  | { readonly kind: 'staff'; readonly role: levers.PersonnelRole; readonly delta: number }
+  | { readonly kind: 'vehicleAdd' | 'vehicleRemove'; readonly typeId: string }
+  | { readonly kind: 'import' };
+
+/** Bezeichnung einer Änderung: Text für den Verlauf und optional strukturiert für Meldungen. */
+export type EditLabel = string | { readonly text: string; readonly action: EditAction };
+
 /** Zuletzt abgelehnte Änderung mit Gründen; `seq` unterscheidet gleichlautende Ablehnungen. */
 export interface Rejection {
   readonly label: string;
+  readonly action?: EditAction;
   readonly reasons: readonly ConstraintStatus[];
   readonly seq: number;
 }
@@ -43,7 +60,7 @@ export interface ScenarioState {
   setGuard(guard: EditGuard | undefined): void;
   dismissRejection(): void;
   load(scenario: Scenario): void;
-  apply(label: string, recipe: (draft: Scenario) => void): void;
+  apply(label: EditLabel, recipe: (draft: Scenario) => void): void;
   undo(): void;
   redo(): void;
   moveObject(id: string, x: number, y: number): void;
@@ -101,14 +118,16 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
     }));
   },
 
-  apply(label, recipe) {
+  apply(edit, recipe) {
+    const label = typeof edit === 'string' ? edit : edit.text;
+    const action = typeof edit === 'string' ? undefined : edit.action;
     const current = get().scenario;
     if (!current) return;
     const [next, patches, inverse] = produceWithPatches(current, recipe);
     if (patches.length === 0) return;
     const reasons = get().guard?.(current, next) ?? [];
     if (reasons.length > 0) {
-      set((s) => ({ rejection: { label, reasons, seq: (s.rejection?.seq ?? 0) + 1 } }));
+      set((s) => ({ rejection: { label, action, reasons, seq: (s.rejection?.seq ?? 0) + 1 } }));
       return;
     }
     set((s) => ({
@@ -127,6 +146,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
     if (!scenario || !entry) return;
     const prev = applyPatches(scenario, entry.inverse);
     set((s) => ({
+      rejection: undefined,
       scenario: prev,
       violations: checkLayout(prev),
       past: s.past.slice(0, -1),
@@ -141,6 +161,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
     if (!scenario || !entry) return;
     const next = applyPatches(scenario, entry.patches);
     set((s) => ({
+      rejection: undefined,
       scenario: next,
       violations: checkLayout(next),
       past: [...s.past, entry],
@@ -150,7 +171,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   },
 
   moveObject(id, x, y) {
-    get().apply(`Verschieben ${id}`, (d) => {
+    get().apply({ text: `Verschieben ${id}`, action: { kind: 'move', objectId: id } }, (d) => {
       const obj = d.layout.objects.find((o) => o.id === id);
       if (!obj) return;
       const p = clampRectInto(obj, d.layout.widthM, d.layout.depthM, x, y);
@@ -160,7 +181,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   },
 
   rotateObject(id) {
-    get().apply(`Drehen ${id}`, (d) => {
+    get().apply({ text: `Drehen ${id}`, action: { kind: 'rotate', objectId: id } }, (d) => {
       const obj = d.layout.objects.find((o) => o.id === id);
       if (!obj) return;
       // Drehung um 90° im Uhrzeigersinn um die linke obere Ecke; Breite und Tiefe tauschen.
@@ -186,7 +207,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   },
 
   addWay(from, to) {
-    get().apply('Verkehrsweg anlegen', (d) => {
+    get().apply({ text: 'Verkehrsweg anlegen', action: { kind: 'wayAdd' } }, (d) => {
       let n = d.layout.ways.length + 1;
       while (d.layout.ways.some((w) => w.id === `W-${String(n)}`)) n++;
       d.layout.ways.push({
@@ -202,7 +223,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   },
 
   updateWay(id, patch) {
-    get().apply(`Verkehrsweg ändern ${id}`, (d) => {
+    get().apply({ text: `Verkehrsweg ändern ${id}`, action: { kind: 'wayChange' } }, (d) => {
       const w = d.layout.ways.find((x) => x.id === id);
       if (w) Object.assign(w, patch);
     });
@@ -245,7 +266,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
     };
     const ap = [{ id: `AP-${id}`, local: { x: w / 2, y: 0 }, role: 'both' as const }];
     const base = { name: id, rect, rotation: 0 as const };
-    get().apply(`Platzieren ${id}`, (d) => {
+    get().apply({ text: `Platzieren ${id}`, action: { kind: 'place', objectId: id } }, (d) => {
       switch (kind) {
         case 'buffer':
           d.layout.objects.push({
@@ -318,7 +339,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   },
 
   deleteWay(id) {
-    get().apply(`Verkehrsweg löschen ${id}`, (d) => {
+    get().apply({ text: `Verkehrsweg löschen ${id}`, action: { kind: 'wayDelete' } }, (d) => {
       d.layout.ways = d.layout.ways.filter((w) => w.id !== id);
     });
   },
@@ -326,7 +347,7 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   deleteObject(id) {
     // Startpunkte von Routen und Heimatpunkte von Fahrzeugen dürfen nicht verschwinden.
     if (!get().canDelete(id)) return;
-    get().apply(`Löschen ${id}`, (d) => {
+    get().apply({ text: `Löschen ${id}`, action: { kind: 'delete', objectId: id } }, (d) => {
       const i = d.layout.objects.findIndex((o) => o.id === id);
       const obj = d.layout.objects[i];
       if (!obj) return;
@@ -341,32 +362,55 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => ({
   },
 
   setKanbanCards(pointOfUseId, partNo, cards) {
-    get().apply(`Kanban-Karten ${partNo}@${pointOfUseId}`, (d) => {
-      levers.setKanbanCards(d, pointOfUseId, partNo, cards);
-    });
+    get().apply(
+      {
+        text: `Kanban-Karten ${partNo}@${pointOfUseId}`,
+        action: { kind: 'cards', pointOfUseId, partNo },
+      },
+      (d) => {
+        levers.setKanbanCards(d, pointOfUseId, partNo, cards);
+      },
+    );
   },
 
   setTuggerCycle(routeId, minutes) {
-    get().apply(`Routenzugzyklus ${routeId}`, (d) => {
+    get().apply({ text: `Routenzugzyklus ${routeId}`, action: { kind: 'cycle', routeId } }, (d) => {
       levers.setTuggerCycle(d, routeId, minutes);
     });
   },
 
   setBaseHeadcount(role, count) {
-    get().apply(`Grundbesetzung ${role}`, (d) => {
-      levers.setBaseHeadcount(d, role, count);
-    });
+    const sc = get().scenario;
+    get().apply(
+      {
+        text: `Grundbesetzung ${role}`,
+        action: {
+          kind: 'staff',
+          role,
+          delta: count - (sc ? (levers.baseHeadcount(sc, role) ?? 0) : 0),
+        },
+      },
+      (d) => {
+        levers.setBaseHeadcount(d, role, count);
+      },
+    );
   },
 
   addVehicle(typeId) {
-    get().apply(`Fahrzeug hinzufügen ${typeId}`, (d) => {
-      levers.addVehicle(d, typeId);
-    });
+    get().apply(
+      { text: `Fahrzeug hinzufügen ${typeId}`, action: { kind: 'vehicleAdd', typeId } },
+      (d) => {
+        levers.addVehicle(d, typeId);
+      },
+    );
   },
 
   removeVehicle(typeId) {
-    get().apply(`Fahrzeug entfernen ${typeId}`, (d) => {
-      levers.removeVehicle(d, typeId);
-    });
+    get().apply(
+      { text: `Fahrzeug entfernen ${typeId}`, action: { kind: 'vehicleRemove', typeId } },
+      (d) => {
+        levers.removeVehicle(d, typeId);
+      },
+    );
   },
 }));

@@ -233,11 +233,9 @@ export function Inspector() {
             return (
               <li key={k}>
                 <span
-                  className="sw"
+                  className={alert ? 'sw' : 'sw neutral'}
                   style={
-                    alert
-                      ? { background: hex(alert.color), color: hex(alert.text) }
-                      : { background: '#ffffff', color: '#1c2430', border: '1px solid #90a4ae' }
+                    alert ? { background: hex(alert.color), color: hex(alert.text) } : undefined
                   }
                 >
                   {tuggerStateStyle[k].symbol}

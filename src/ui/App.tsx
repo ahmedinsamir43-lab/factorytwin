@@ -5,12 +5,13 @@ import { parseScenarioJson, serializeScenario, validateScenario } from '../io/sc
 import { autosave, exportFileName, restoreAutosave } from '../store/persistence';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
-import { useUiStore } from '../store/ui-store';
+import { useUiStore, type ThemePref } from '../store/ui-store';
 import { CanvasView } from './CanvasView';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
 import { RunControls } from './RunControls';
 import { StopBanner } from './StopBanner';
+import { applyTheme, useResolvedTheme } from './theme';
 import { Toolbar } from './Toolbar';
 import { useT } from './useT';
 
@@ -36,6 +37,8 @@ export function App() {
   const t = useT();
   const locale = useUiStore((s) => s.locale);
   const restored = useUiStore((s) => s.restoredNotice);
+  const themePref = useUiStore((s) => s.themePref);
+  const theme = useResolvedTheme();
   const scenario = useScenarioStore((s) => s.scenario);
   const revision = useScenarioStore((s) => s.revision);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -56,6 +59,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  useEffect(() => {
+    applyTheme(document.documentElement, theme);
+  }, [theme]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -159,18 +166,37 @@ export function App() {
           <button onClick={save} disabled={!scenario}>
             {t('menu.save')}
           </button>
-          <label className="locale">
-            <span>{t('app.language')}</span>
-            <select
-              value={locale}
-              onChange={(e) => {
-                useUiStore.getState().setLocale(e.target.value as Locale);
-              }}
-            >
-              <option value="de">Deutsch</option>
-              <option value="en">English</option>
-            </select>
-          </label>
+          <div className="view-settings" role="group" aria-label={t('app.view')}>
+            <label className="theme">
+              <span>{t('app.theme')}</span>
+              <select
+                value={themePref}
+                // wirksames Schema auch bei „System“ erkennbar (N-310-1), ohne das Feld zu verbreitern
+                title={t('app.theme.systemCurrent', {
+                  theme: t(theme === 'dark' ? 'app.theme.dark' : 'app.theme.light'),
+                })}
+                onChange={(e) => {
+                  useUiStore.getState().setThemePref(e.target.value as ThemePref);
+                }}
+              >
+                <option value="system">{t('app.theme.system')}</option>
+                <option value="light">{t('app.theme.light')}</option>
+                <option value="dark">{t('app.theme.dark')}</option>
+              </select>
+            </label>
+            <label className="locale">
+              <span>{t('app.language')}</span>
+              <select
+                value={locale}
+                onChange={(e) => {
+                  useUiStore.getState().setLocale(e.target.value as Locale);
+                }}
+              >
+                <option value="de">Deutsch</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+          </div>
         </div>
         {restored && (
           <p className="notice" role="status">

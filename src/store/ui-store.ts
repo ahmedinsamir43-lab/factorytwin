@@ -3,6 +3,10 @@ import type { Locale } from '../i18n';
 import type { Selection, Tool } from '../render/scene';
 
 const LOCALE_KEY = 'factorytwin.locale';
+const THEME_KEY = 'factorytwin.theme';
+
+/** Farbschema nach Wahl des Nutzers (US-310); `system` folgt `prefers-color-scheme`. */
+export type ThemePref = 'system' | 'light' | 'dark';
 
 function storage(): Storage | undefined {
   try {
@@ -20,15 +24,26 @@ function initialLocale(): Locale {
   }
 }
 
+export function initialThemePref(st: Pick<Storage, 'getItem'> | undefined = storage()): ThemePref {
+  try {
+    const v = st?.getItem(THEME_KEY);
+    return v === 'light' || v === 'dark' ? v : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
 export interface UiState {
   selection: Selection | undefined;
   tool: Tool;
   locale: Locale;
+  themePref: ThemePref;
   /** Hinweis, dass ein automatisch gespeicherter Stand wiederhergestellt wurde (Befund K3). */
   restoredNotice: boolean;
   select(sel: Selection | undefined): void;
   setTool(tool: Tool): void;
   setLocale(locale: Locale): void;
+  setThemePref(pref: ThemePref): void;
   setRestoredNotice(v: boolean): void;
 }
 
@@ -36,6 +51,7 @@ export const useUiStore = create<UiState>()((set) => ({
   selection: undefined,
   tool: 'select',
   locale: initialLocale(),
+  themePref: initialThemePref(),
   restoredNotice: false,
   select: (selection) => {
     set({ selection });
@@ -50,6 +66,15 @@ export const useUiStore = create<UiState>()((set) => ({
       // Speicher nicht verfügbar: Sprache gilt nur für diese Sitzung.
     }
     set({ locale });
+  },
+  setThemePref: (themePref) => {
+    try {
+      if (themePref === 'system') storage()?.removeItem(THEME_KEY);
+      else storage()?.setItem(THEME_KEY, themePref);
+    } catch {
+      // Speicher nicht verfügbar: Schema gilt nur für diese Sitzung.
+    }
+    set({ themePref });
   },
   setRestoredNotice: (restoredNotice) => {
     set({ restoredNotice });

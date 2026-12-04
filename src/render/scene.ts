@@ -5,12 +5,8 @@ import type { LayoutObject, Scenario } from '../domain/schema/scenario';
 import type { Snapshot } from '../sim/model/factory-model';
 import { estimateSimTime, positionAt } from './interpolation';
 import {
-  RACK_LOW,
-  RACK_OK,
-  TUGGER_BODY,
-  darkTheme,
+  canvasTheme,
   lightTheme,
-  objectColor,
   stationStateStyle,
   tuggerStateStyle,
   vehicleAlert,
@@ -120,7 +116,7 @@ export class FactoryScene {
   ) {}
 
   async init(dark: boolean): Promise<void> {
-    this.theme = dark ? darkTheme : lightTheme;
+    this.theme = canvasTheme(dark);
     await this.app.init({
       resizeTo: this.host,
       antialias: true,
@@ -133,6 +129,8 @@ export class FactoryScene {
       return;
     }
     this.host.appendChild(this.app.canvas);
+    // Schema kann sich während der asynchronen Initialisierung geändert haben (US-310)
+    this.app.renderer.background.color = this.theme.background;
     this.previewLayer.addChild(this.preview);
     this.world.addChild(
       this.gridLayer,
@@ -175,11 +173,33 @@ export class FactoryScene {
 
   destroy(): void {
     this.destroyed = true;
-    if (this.ready) {
+    const wasReady = this.ready;
+    this.ready = false;
+    if (wasReady) {
       this.resizeObserver?.disconnect();
       this.app.canvas.removeEventListener('wheel', this.onWheel);
       this.app.destroy(true, { children: true });
     }
+  }
+
+  /**
+   * Wechselt das Farbschema ohne Neuladen (US-310): statische Ebenen, Maßstab und alle
+   * Live-Ansichten (Plaketten, Halos, Fahrzeuge) werden mit den neuen Farben neu aufgebaut.
+   */
+  setTheme(dark: boolean): void {
+    const next = canvasTheme(dark);
+    if (next === this.theme) return;
+    this.theme = next;
+    if (!this.ready) return;
+    this.app.renderer.background.color = next.background;
+    for (const [id, view] of this.vehicleViews) {
+      view.body.destroy({ children: true });
+      view.label.destroy();
+      view.plate.destroy();
+      view.halo.destroy();
+      this.vehicleViews.delete(id);
+    }
+    this.redrawStatic();
   }
 
   setLiveSource(source: () => LiveState): void {
@@ -347,7 +367,7 @@ export class FactoryScene {
     }
     const obstacles = new Graphics();
     for (const o of s.layout.obstacles) {
-      obstacles.rect(o.rect.x, o.rect.y, o.rect.w, o.rect.h).fill({ color: 0x546e7a });
+      obstacles.rect(o.rect.x, o.rect.y, o.rect.w, o.rect.h).fill({ color: t.obstacle });
     }
     this.wayLayer.addChild(obstacles);
 
@@ -371,7 +391,13 @@ export class FactoryScene {
         if (!r) continue;
         this.dashedRect(g, r.x - 0.25, r.y - 0.25, r.w + 0.5, r.h + 0.5, this.theme.violation);
         const bg = new Graphics();
-        const badge = this.makeLabel(`⚠ ${String(i + 1)}`, 99, 0xffffff, LABEL_PX, true);
+        const badge = this.makeLabel(
+          `⚠ ${String(i + 1)}`,
+          99,
+          this.theme.violationText,
+          LABEL_PX,
+          true,
+        );
         const k = 1 / this.world.scale.x;
         bg.roundRect(r.x - 0.25, r.y - 0.25 - 18 * k, 34 * k, 18 * k, 3 * k).fill({
           color: this.theme.violation,
@@ -426,11 +452,16 @@ export class FactoryScene {
     const g = new Graphics();
     const selected = this.isSelected('object', obj.id);
     g.rect(obj.rect.x, obj.rect.y, obj.rect.w, obj.rect.h)
-      .fill({ color: objectColor[obj.type] })
-      .stroke({ width: selected ? 0.3 : 0.06, color: selected ? this.theme.selection : 0x37474f });
+      .fill({ color: this.theme.objectFill[obj.type] })
+      // Umriss in Bildschirmbreite (1 px), damit die Objektkante bei jedem Zoom sichtbar bleibt (M-310-2)
+      .stroke(
+        selected
+          ? { width: 0.3, color: this.theme.selection }
+          : { width: 1, pixelLine: true, color: this.theme.objectStroke },
+      );
     for (const ap of obj.accessPoints) {
       const p = accessPointPosition(obj, ap.local);
-      g.circle(p.x, p.y, 0.35).fill({ color: 0x37474f });
+      g.circle(p.x, p.y, 0.35).fill({ color: this.theme.accessPoint });
     }
     c.addChild(g);
     const short =
@@ -440,7 +471,7 @@ export class FactoryScene {
       obj.type === 'emptiesArea'
         ? obj.name
         : obj.id;
-    const l = this.makeLabel(short, obj.rect.w - 0.3, 0x1c2430);
+    const l = this.makeLabel(short, obj.rect.w - 0.3, this.theme.objectLabel);
     l.position.set(obj.rect.x + 0.15, obj.rect.y + 0.1);
     c.addChild(l);
     // Trefferfläche ist das ganze Objekt; Beschriftungen fangen keine Klicks ab (Befund H1).
@@ -511,8 +542,9 @@ export class FactoryScene {
     for (const obj of s.layout.objects) {
       if (obj.type === 'station') {
         const badge = new Graphics();
-        const symbol = this.makeLabel('', 99, 0xffffff, 15, true);
-        const count = this.makeLabel('', 99, 0xb3261e, 12, true);
+        // Symbolfarbe wird je Zustand gesetzt (stationStateStyle)
+        const symbol = this.makeLabel('', 99, this.theme.text, 15, true);
+        const count = this.makeLabel('', 99, this.theme.missingCount, 12, true);
         this.liveLayer.addChild(badge, symbol, count);
         this.stationViews.set(obj.name, { badge, symbol, count, rect: obj.rect, key: '' });
       } else if (obj.type === 'lineRack') {
@@ -558,7 +590,7 @@ export class FactoryScene {
         .clear()
         .roundRect(x0, y0, size, size, size * 0.2)
         .fill({ color: style.color })
-        .stroke({ width: 1.5 * k, color: 0x263238 });
+        .stroke({ width: 1.5 * k, color: this.theme.badgeStroke });
       v.symbol.text = style.symbol;
       v.symbol.style.fill = style.symbolColor;
       v.symbol.position.set(x0 + 5 * k, y0 + 2 * k);
@@ -582,33 +614,39 @@ export class FactoryScene {
       bar.g
         .clear()
         .rect(r.x + 0.2, r.y + r.h - 0.55, r.w - 0.4, 0.4)
-        .fill({ color: 0xffffff })
+        .fill({ color: this.theme.rackTrack })
         .rect(r.x + 0.2, r.y + r.h - 0.55, (r.w - 0.4) * share, 0.4)
-        .fill({ color: share < 0.25 ? RACK_LOW : RACK_OK })
+        .fill({ color: share < 0.25 ? this.theme.rackLow : this.theme.rackOk })
         .rect(r.x + 0.2, r.y + r.h - 0.55, r.w - 0.4, 0.4)
-        .stroke({ width: 0.06, color: 0x1c2430 });
+        // Niedriger Bestand zusätzlich über einen breiten Rahmen, nicht nur über die Farbe (M-310-1)
+        .stroke(
+          share < 0.25
+            ? { width: 0.16, color: this.theme.rackLow }
+            : { width: 0.06, color: this.theme.rackStroke },
+        );
     }
     const seen = new Set<string>();
     for (const veh of snap.vehicles) {
       seen.add(veh.id);
       let view = this.vehicleViews.get(veh.id);
       if (!view) {
+        const th = this.theme;
         const body = new Container();
         const g = new Graphics();
         if (veh.kind === 'forklift' || veh.kind === 'agv') {
           // Stapler (gelb) bzw. FTS (petrol, US-212): Fahrzeugkörper mit Gabel in Fahrtrichtung
           g.rect(-1.4, -0.6, 2.2, 1.2)
-            .fill({ color: veh.kind === 'agv' ? 0x00838f : 0xf9a825 })
-            .stroke({ width: 0.08, color: TUGGER_BODY });
-          g.rect(0.8, -0.45, 1.0, 0.15).fill({ color: TUGGER_BODY });
-          g.rect(0.8, 0.3, 1.0, 0.15).fill({ color: TUGGER_BODY });
+            .fill({ color: veh.kind === 'agv' ? th.agv : th.forklift })
+            .stroke({ width: 0.08, color: th.vehicleDark });
+          g.rect(0.8, -0.45, 1.0, 0.15).fill({ color: th.vehicleDark });
+          g.rect(0.8, 0.3, 1.0, 0.15).fill({ color: th.vehicleDark });
         } else {
           // Zugmaschine mit drei Anhängern, schematisch (Fahrtrichtung nach rechts)
-          g.rect(1.6, -0.6, 1.4, 1.2).fill({ color: TUGGER_BODY });
+          g.rect(1.6, -0.6, 1.4, 1.2).fill({ color: th.vehicleDark });
           for (let i = 0; i < 3; i++) {
             g.rect(-3 + i * 1.5, -0.55, 1.3, 1.1)
-              .fill({ color: 0x90a4ae })
-              .stroke({ width: 0.08, color: TUGGER_BODY });
+              .fill({ color: th.trailer })
+              .stroke({ width: 0.08, color: th.vehicleDark });
           }
         }
         body.addChild(g);
@@ -617,7 +655,7 @@ export class FactoryScene {
           style: {
             fontFamily: 'system-ui, sans-serif',
             fontSize: 12,
-            fill: 0x1c2430,
+            fill: th.vehicleText,
             fontWeight: '600',
           },
         });
@@ -644,11 +682,12 @@ export class FactoryScene {
       view.label.position.set(p.x - 3, p.y - 1.0 - 18 * k);
       // Hintergrundplakette für Kontrast (Befund M5); Ausnahmezustände farbig mit Rahmen (Befund H2)
       const alert = vehicleAlert[veh.state];
-      view.label.style.fill = alert ? alert.text : 0x1c2430;
+      view.label.style.fill = alert ? alert.text : this.theme.vehicleText;
       view.plate
         .clear()
         .roundRect(p.x - 3 - 3 * k, p.y - 1.0 - 19 * k, view.label.width + 6 * k, 17 * k, 3 * k)
-        .fill({ color: alert ? alert.color : 0xffffff, alpha: alert ? 1 : 0.9 });
+        .fill({ color: alert ? alert.color : this.theme.vehiclePlate, alpha: alert ? 1 : 0.9 });
+      if (alert) view.plate.stroke({ width: 1 * k, color: this.theme.badgeStroke });
       view.halo.clear();
       if (alert) {
         view.halo.circle(p.x, p.y, 3.6 + 4 * k).stroke({
@@ -656,6 +695,10 @@ export class FactoryScene {
           color: alert.color,
           alpha: veh.state === 'break' || veh.state === 'offShift' ? 0.5 : 1,
         });
+        // Außenring in Textfarbe: hebt den Halo in beiden Schemata ≥ 3 : 1 von Halle und Weg ab (H-310-1)
+        view.halo
+          .circle(p.x, p.y, 3.6 + 5.5 * k)
+          .stroke({ width: 1.2 * k, color: this.theme.text });
       }
     }
     for (const [id, view] of this.vehicleViews) {

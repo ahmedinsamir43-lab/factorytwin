@@ -1,3 +1,10 @@
+/*
+ * Farbtokens (US-310). Hell ist der Ausgangswert; `data-theme` am Wurzelelement wählt das Schema
+ * (System, Hell, Dunkel). Ohne JavaScript greift die Medienabfrage. Außerhalb dieses Blocks stehen
+ * keine Farbwerte, nur Verweise auf Tokens. Die Zustandsfarben entsprechen `src/render/palette.ts`
+ * und gelten in beiden Schemata, weil Vorder- und Hintergrund gemeinsam festgelegt sind.
+ * Kontraste werden in `src/ui/theme-contrast.test.ts` geprüft (WCAG 2.1 AA).
+ */
 :root {
   --bg: #f4f6f8;
   --surface: #ffffff;
@@ -9,6 +16,29 @@
   --ok: #2e7d32;
   --error: #b3261e;
   --badge: #fff4d6;
+  --shadow: rgb(0 0 0 / 25%);
+  --hatch: rgb(84 110 122 / 35%);
+  --hatch-strong: rgb(84 110 122 / 55%);
+  --banner-pause-bg: #eceff1;
+  --banner-pause-text: #1c2430;
+  --banner-pause-border: #546e7a;
+  --banner-deadlock-bg: #ffffff;
+  --banner-deadlock-text: #b3261e;
+  --banner-info-bg: #e3f2fd;
+  --banner-info-text: #0d3c61;
+  --banner-info-border: #1565c0;
+  --swatch-neutral-bg: #ffffff;
+  --swatch-neutral-text: #1c2430;
+  --swatch-neutral-border: #90a4ae;
+  /* Zustandsfarben, schemaunabhängig (Hintergrund / Text) */
+  --state-missing-bg: #b3261e;
+  --state-missing-text: #ffffff;
+  --state-staffing-bg: #e65100;
+  --state-staffing-text: #000000;
+  --state-failure-bg: #6a1b9a;
+  --state-failure-text: #ffffff;
+  --state-warn-bg: #f9a825;
+  --state-warn-text: #1c2430;
   color-scheme: light;
   font-family:
     system-ui,
@@ -20,7 +50,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #0e1217;
     --surface: #1b2129;
     --text: #e6eaf0;
@@ -31,8 +61,50 @@
     --ok: #7bd389;
     --error: #ff8a80;
     --badge: #3a3220;
+    --shadow: rgb(0 0 0 / 60%);
+    --hatch: rgb(144 164 174 / 35%);
+    --hatch-strong: rgb(144 164 174 / 55%);
+    --banner-pause-bg: #263039;
+    --banner-pause-text: #e6eaf0;
+    --banner-pause-border: #90a4ae;
+    --banner-deadlock-bg: #1b2129;
+    --banner-deadlock-text: #ff8a80;
+    --banner-info-bg: #132a40;
+    --banner-info-text: #d6e8ff;
+    --banner-info-border: #6ea8ff;
+    --swatch-neutral-bg: #1b2129;
+    --swatch-neutral-text: #e6eaf0;
+    --swatch-neutral-border: #90a4ae;
     color-scheme: dark;
   }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0e1217;
+  --surface: #1b2129;
+  --text: #e6eaf0;
+  --text-muted: #a9b3c1;
+  --accent: #6ea8ff;
+  --accent-text: #0e1217;
+  --border: #2c3542;
+  --ok: #7bd389;
+  --error: #ff8a80;
+  --badge: #3a3220;
+  --shadow: rgb(0 0 0 / 60%);
+  --hatch: rgb(144 164 174 / 35%);
+  --hatch-strong: rgb(144 164 174 / 55%);
+  --banner-pause-bg: #263039;
+  --banner-pause-text: #e6eaf0;
+  --banner-pause-border: #90a4ae;
+  --banner-deadlock-bg: #1b2129;
+  --banner-deadlock-text: #ff8a80;
+  --banner-info-bg: #132a40;
+  --banner-info-text: #d6e8ff;
+  --banner-info-border: #6ea8ff;
+  --swatch-neutral-bg: #1b2129;
+  --swatch-neutral-text: #e6eaf0;
+  --swatch-neutral-border: #90a4ae;
+  color-scheme: dark;
 }
 
 * {
@@ -275,7 +347,8 @@ button.link {
   display: inline-block;
   width: 1.2rem;
   text-align: center;
-  color: #fff;
+  /* Rahmen ≥ 3 : 1 zur Fläche in beiden Schemata, auch bei schwachen Zustandsfarben (M-310-5) */
+  border: 1px solid var(--swatch-neutral-border);
   border-radius: 3px;
   margin-right: 0.3rem;
 }
@@ -387,7 +460,8 @@ table.small td {
   border-radius: 4px;
 }
 
-.locale {
+.locale,
+.theme {
   display: flex;
   gap: 0.4rem;
   align-items: center;
@@ -409,12 +483,12 @@ table.small td {
   border-radius: 6px;
   font-weight: 600;
   max-width: 90%;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+  box-shadow: 0 2px 6px var(--shadow);
 }
 
 .stop-banner.missingPart {
-  background: #b3261e;
-  color: #ffffff;
+  background: var(--state-missing-bg);
+  color: var(--state-missing-text);
 }
 
 .banners {
@@ -436,26 +510,26 @@ table.small td {
 }
 
 .stop-banner.staffing {
-  background: #e65100;
-  color: #000000;
+  background: var(--state-staffing-bg);
+  color: var(--state-staffing-text);
 }
 
 .stop-banner.pause {
-  background: #eceff1;
-  color: #1c2430;
-  border: 1px solid #546e7a;
+  background: var(--banner-pause-bg);
+  color: var(--banner-pause-text);
+  border: 1px solid var(--banner-pause-border);
 }
 
 .stop-banner.deadlock {
-  background: #ffffff;
-  color: #b3261e;
-  border: 2px dashed #b3261e;
+  background: var(--banner-deadlock-bg);
+  color: var(--banner-deadlock-text);
+  border: 2px dashed var(--banner-deadlock-text);
 }
 
 .stop-banner.info {
-  background: #e3f2fd;
-  color: #0d3c61;
-  border: 1px solid #1565c0;
+  background: var(--banner-info-bg);
+  color: var(--banner-info-text);
+  border: 1px solid var(--banner-info-border);
   font-weight: 500;
 }
 
@@ -488,7 +562,7 @@ table.small td {
   left: 0;
   top: 0;
   height: 0.8rem;
-  background: repeating-linear-gradient(-45deg, rgb(84 110 122 / 35%) 0 4px, transparent 4px 8px);
+  background: repeating-linear-gradient(-45deg, var(--hatch) 0 4px, transparent 4px 8px);
   pointer-events: none;
 }
 
@@ -544,7 +618,7 @@ table.small td {
   width: 1.2rem;
   height: 0.6rem;
   vertical-align: middle;
-  background: repeating-linear-gradient(-45deg, rgb(84 110 122 / 55%) 0 4px, transparent 4px 8px);
+  background: repeating-linear-gradient(-45deg, var(--hatch-strong) 0 4px, transparent 4px 8px);
   border: 1px solid var(--text-muted);
 }
 
@@ -563,7 +637,7 @@ table.small td {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+  box-shadow: 0 4px 12px var(--shadow);
 }
 
 .disruption-list li.selected {
@@ -599,13 +673,13 @@ table.small td {
 }
 
 .stop-banner.failure {
-  background: #6a1b9a;
-  color: #ffffff;
+  background: var(--state-failure-bg);
+  color: var(--state-failure-text);
 }
 
 .stop-banner.overrun {
-  background: #f9a825;
-  color: #1c2430;
+  background: var(--state-warn-bg);
+  color: var(--state-warn-text);
 }
 
 button.info {
@@ -654,4 +728,17 @@ button.preset {
 
 h3.small {
   margin: 0.6rem 0 0.3rem;
+}
+
+.sw.neutral {
+  background: var(--swatch-neutral-bg);
+  color: var(--swatch-neutral-text);
+}
+
+.view-settings {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--border);
 }

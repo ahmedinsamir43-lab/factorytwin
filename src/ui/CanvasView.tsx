@@ -5,6 +5,7 @@ import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
 import { useEditable } from './editing';
 import { sceneRegistry } from './scene-registry';
+import { currentTheme, useResolvedTheme } from './theme';
 import { useT } from './useT';
 
 /** Bettet die PixiJS-Szene ein und verbindet sie mit den Stores (ADR-0008). */
@@ -16,6 +17,7 @@ export function CanvasView() {
   const selection = useUiStore((s) => s.selection);
   const tool = useUiStore((s) => s.tool);
   const editable = useEditable();
+  const theme = useResolvedTheme();
 
   useEffect(() => {
     const el = host.current;
@@ -46,8 +48,7 @@ export function CanvasView() {
       };
     });
     sceneRegistry.set(scene);
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    void scene.init(dark).then(() => {
+    void scene.init(currentTheme() === 'dark').then(() => {
       const s = useScenarioStore.getState();
       if (s.scenario) scene.setScenario(s.scenario, s.violations, useUiStore.getState().selection);
       scene.setTool(useUiStore.getState().tool);
@@ -61,6 +62,11 @@ export function CanvasView() {
   useEffect(() => {
     if (scenario) sceneRegistry.get()?.setScenario(scenario, violations, selection);
   }, [scenario, violations, selection]);
+
+  // Schemawechsel ohne Neuladen (US-310)
+  useEffect(() => {
+    sceneRegistry.get()?.setTheme(theme === 'dark');
+  }, [theme]);
 
   useEffect(() => {
     sceneRegistry.get()?.setTool(tool);

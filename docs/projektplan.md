@@ -13,14 +13,14 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
 | M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | PR offen      | 100 %       |
 | M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | PR #3 offen   | 100 %       |
-| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | in Arbeit     | ≈ 50 %      |
+| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | in Arbeit     | ≈ 65 %      |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | offen         | 0 %         |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | offen         | 0 %         |
-| **Gesamt**  |                                                                                  |               | **≈ 70 %**  |
+| **Gesamt**  |                                                                                  |               | **≈ 74 %**  |
 
 **Restaufwand (Schätzung, Sitzungszeit ohne Unterbrechungen durch Nutzungslimits):** M3 ≈ 2–3 Arbeitstage, M4 ≈ 1–1,5 Arbeitstage, M5 ≈ 1 Arbeitstag, zusammen ≈ 5–6 Arbeitstage.
 
-**Nächster Schritt:** Prüfungen zu US-305 abschließen, parallel US-306 (CSV-Export), danach US-309 (Isometrie). Review und Merge der PRs #2 und #3 durch den Autor stehen aus.
+**Nächster Schritt:** US-309 (isometrische Ansicht), danach die Should-Stories US-307 (Welch) und US-308 (Sankey), dann `docs-writer` und PR für M3. Review und Merge der PRs #2 und #3 durch den Autor stehen aus.
 
 ## 2 M2 – Abschluss (100 %, Pull Request offen)
 
@@ -80,10 +80,10 @@ Neuer Branch auf Basis des M2-Stands. Reihenfolge nach Backlog; US-310 (Farbsche
 | US-301 | Kennzahlen-Dashboard (ECharts): Verläufe, Zustandsanteile, Pareto, Reichweite je Sachnummer | Must                     | 4   | erledigt (`ed1b95c`); Prüflauf 13 und 14 bestanden (V-25, V-26 behoben); UI-Review K/H behoben; Logistik: realitätsnah mit Einschränkungen                 |
 | US-302 | Replikationen mit Einschwingphase, Worker-Pool, KI je Kennzahl                              | Must                     | 3   | erledigt (`1cc51f8`); Prüflauf 15 mit Nachlauf bestanden (V-27 behoben); UI-Review K1/H1/H2 und Mittel behoben; Logistik: realitätsnah mit Einschränkungen |
 | US-303 | Szenariovergleich zweier Varianten mit CRN, Differenz-KI                                    | Must                     | 4   | erledigt (`28e0ace`); Prüflauf 16 bestanden; UI-Review K1/H1/H2/H-neu behoben; Logistik: realitätsnah mit Einschränkungen (A-63, A-64)                     |
-| US-304 | Heatmap Verkehrsdichte, Spaghetti-Diagramm, Wartezeiten                                     | Must                     | 3   | erledigt (`7626fd9`, `d8272b1`, A-65); Prüflauf 17 bestanden, UI-Nachprüfung läuft                                                                         |
-| US-305 | Von-Nach-Matrix in LT und LT·m                                                              | Must                     | 2   | umgesetzt (`40a1209`, A-66); Prüflauf 18, Logistik- und UI-Review laufen                                                                                   |
-| US-306 | CSV-Export der Kennzahlen                                                                   | Must                     | 1   | in Arbeit                                                                                                                                                  |
-| US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)                                      | Must                     | 5   | offen                                                                                                                                                      |
+| US-304 | Heatmap Verkehrsdichte, Spaghetti-Diagramm, Wartezeiten                                     | Must                     | 3   | erledigt (`7626fd9`, `d8272b1`, `6598b8b`, A-65); Prüflauf 17 bestanden, UI-Nachprüfung ohne Kritisch/Hoch                                                 |
+| US-305 | Von-Nach-Matrix in LT und LT·m                                                              | Must                     | 2   | erledigt (`40a1209`, `6598b8b`, A-66); Prüflauf 18 bestanden, Logistik-Befund „unrealistisch“ (LT statt TE) behoben, UI-Nachprüfung läuft                  |
+| US-306 | CSV-Export der Kennzahlen                                                                   | Must                     | 1   | erledigt (`617429b`, `7ae647e`, A-67); UI-Befunde H1/H2 behoben, Nachprüfung läuft                                                                         |
+| US-309 | Isometrische Ansicht (Umschalter Draufsicht/Isometrie)                                      | Must                     | 5   | in Arbeit                                                                                                                                                  |
 | US-307 | Einschwingphase grafisch bestimmen (Welch)                                                  | Should (Rang 5)          | 1   | offen                                                                                                                                                      |
 | US-308 | Sankey-Diagramm der Mengenströme                                                            | Should (Rang 6)          | 1   | offen                                                                                                                                                      |
 
@@ -145,3 +145,4 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 | 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün                                      |
 | 2026-12-04 | US-303 Variantenvergleich abgeschlossen (A-63, A-64; Prüflauf 16 bestanden); US-304 Verkehrs-Heatmap umgesetzt (A-65) |
 | 2026-12-04 | US-304 abgeschlossen (Prüflauf 17 bestanden, UI-Befunde H-1 bis H-3 behoben); US-305 Von-Nach-Matrix umgesetzt (A-66) |
+| 2026-12-04 | US-305 nach Reviews überarbeitet (TE, Fahrten, gemeinsame Achse; Prüflauf 18 bestanden); US-306 CSV-Export (A-67)     |

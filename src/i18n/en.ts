@@ -666,13 +666,13 @@ export const en: Record<MessageKey, string> = {
   'mission.best': 'Best score: {score}',
   'mission.missing-parts.title': 'Eliminate airbag shortages',
   'mission.missing-parts.brief':
-    'Station ST-040 regularly runs out of the LHD airbag (81-5001-L): the kanban loop is undersized. Raise output by 5 % and cut line stoppage from missing parts to at most 30 min per day – without a second tugger train and with a small budget for load carriers.',
+    'Station ST-040 regularly runs out of the LHD airbag (81-5001-L): the kanban loop is undersized. Raise output by {g1} % and cut line stoppage from missing parts to at most {g2} min per day – without a second tugger train and with a small budget for load carriers ({budget} €).',
   'mission.logistics-cost.title': 'Cut logistics cost per unit',
   'mission.logistics-cost.brief':
-    'Logistics cost (personnel, vehicle operation and capital cost of investments) per finished unit must fall by 6 %. The forklift pool must not be overloaded (utilisation ≤ 85 %; allowances and battery changes are not modelled), and line stoppage from missing parts must not exceed 30 min per day.',
+    'Logistics cost (personnel, vehicle operation and capital cost of investments) per finished unit must fall by {g1} %. The forklift pool must not be overloaded (utilisation ≤ {g2} %; allowances and battery changes are not modelled), and line stoppage from missing parts must not exceed {g3} min per day.',
   'mission.line-stock.title': 'Reduce line-side stock',
   'mission.line-stock.brief':
-    'Space at the line is scarce: cut point-of-use stock (containers in small and large load carriers, time-weighted) by 10 %. Line stoppage from missing parts must not exceed 30 min per day, and the tugger train must not exceed 85 % utilisation. No investment is planned.',
+    'Space at the line is scarce: cut point-of-use stock (containers in small and large load carriers, time-weighted) by {g1} %. Line stoppage from missing parts must not exceed {g2} min per day, and the tugger train must not exceed {g3} % utilisation. No investment is planned.',
   'mission.goals': 'Goals',
   'mission.goal.abs': '{kpi} {op} {value} {unit}',
   'mission.goal.rel': '{kpi} {op} {pct} of baseline',
@@ -865,10 +865,11 @@ export const en: Record<MessageKey, string> = {
   // Missions with disruptions (US-403)
   'mission.tugger-outage.title': 'Robust against tugger train breakdown',
   'mission.tugger-outage.brief':
-    'On {at} the tugger train breaks down for {min} min; there is no replacement vehicle. Keep line stoppage from missing parts at no more than 25 min per day all the same and raise output by 10 %. Point-of-use stock may grow by at most 50 %; the investment budget is 800 €.',
+    'The tugger train breaks down for {min} min ({at}); there is no replacement vehicle. Keep line stoppage from missing parts at no more than {g1} min per day all the same and raise output by {g2} %. Point-of-use stock may grow by at most {g3} %; the investment budget is {budget} €.',
   'mission.disruptions': 'Planned disruptions',
   'mission.disruption.vehicleDown': '{kind} {id} breaks down on {at} for {min} min',
   'mission.disruption.stationDown': 'Station {id} breaks down on {at} for {min} min',
+  'mission.disruption.nth': 'delivery no. {n}',
   'mission.disruption.supplierDelay': 'Delivery {id} on {at} is delayed by {min} min',
   'import.missionLocked':
     'During a mission the parts master and bill of materials are fixed; applying is locked.',
@@ -889,5 +890,5 @@ export const en: Record<MessageKey, string> = {
   'import.err.jsonSyntax': 'file is not valid JSON ({detail})',
   'import.err.jsonShape': 'JSON must contain an array of objects',
   'import.err.csvQuote':
-    'quotation mark opened in line {detail} is never closed; the rest of the file would be unreadable.',
+    'quotation mark opened in line {detail} is never closed; the rest of the file would be unreadable. Close or remove the quotation mark and choose the file again.',
 };

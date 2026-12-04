@@ -1768,3 +1768,11 @@ button.primary[aria-disabled='true'] {
     padding: 0.6rem 0.8rem;
   }
 }
+
+/* Navigation der Einführung bleibt bei begrenzter Kartenhöhe sichtbar (Nachprüfung N7) */
+.tour-nav {
+  position: sticky;
+  bottom: -0.8rem;
+  padding-bottom: 0.2rem;
+  background: var(--surface);
+}

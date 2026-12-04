@@ -16,15 +16,28 @@ const demo = () => {
 };
 
 describe('Störereignistexte (UI-Review US-403 N5, N6)', () => {
-  it('füllt den Auftrag der Ausfallmission aus den Missionsdaten', () => {
-    const m = MISSIONS.find((x) => x.id === 'tugger-outage');
-    const text = t('mission.tugger-outage.brief', briefParams(t, num, m?.disruptions, demo()));
-    expect(text).toContain('Am Mo 17:30 fällt der Routenzug für 60 min aus');
-    expect(text).not.toContain('{');
-  });
+  it.each(MISSIONS.map((m) => [m.id, m] as const))(
+    'füllt den Auftrag %s vollständig aus den Missionsdaten',
+    (id, m) => {
+      for (const locale of ['de', 'en'] as const) {
+        const text = format(
+          translate(locale, `mission.${id}.brief` as MessageKey),
+          briefParams(t, num, m, demo()),
+        );
+        expect(text).not.toMatch(/[{}]/);
+      }
+    },
+  );
 
-  it('liefert ohne Störereignis keine Platzhalter', () => {
-    expect(briefParams(t, num, undefined, demo())).toEqual({});
+  it('übernimmt Zeitpunkt, Dauer, Ziele und Budget der Ausfallmission', () => {
+    const m = MISSIONS.find((x) => x.id === 'tugger-outage');
+    if (!m) throw new Error('Mission fehlt');
+    const text = t('mission.tugger-outage.brief', briefParams(t, num, m, demo()));
+    expect(text).toContain('Am Mo 17:30 fällt der Routenzug für 60 min aus');
+    expect(text).toContain('höchstens 25 min je Tag');
+    expect(text).toContain('Ausbringung um 10 %');
+    expect(text).toContain('um 50 % wachsen');
+    expect(text).toContain('800 €');
   });
 
   it('nennt bei Lieferverzug den geplanten Zeitpunkt der Anlieferung', () => {

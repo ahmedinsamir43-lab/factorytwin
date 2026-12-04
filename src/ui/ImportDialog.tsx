@@ -343,7 +343,11 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             </label>
           </fieldset>
           {impact && !done && (
-            <p className="small">
+            // Entfallende Datensätze beim Ersetzen als Warnung; Änderung wird angesagt (Nachprüfung M2)
+            <p
+              className={mode === 'replace' && impact.removed > 0 ? 'warn-note small' : 'small'}
+              aria-live="polite"
+            >
               {t(mode === 'replace' ? 'import.impact.replace' : 'import.impact.merge', {
                 added: impact.added,
                 changed: impact.changed,

@@ -192,18 +192,36 @@ const deliveryAtS = (s: Scenario, windowId: string, occurrence: number) => {
 };
 
 /**
- * Platzhalter für Missionstexte aus dem ersten Störereignis der Mission (`{at}`, `{min}`), damit
- * Text und Daten nicht auseinanderlaufen (UI-Review US-403 N6).
+ * Platzhalter für Missionstexte aus den Missionsdaten – Zielwerte `{g1}`…, Budget `{budget}` und
+ * erstes Störereignis `{at}`, `{min}` –, damit Text und Daten nicht auseinanderlaufen
+ * (UI-Review US-403 N6, Nachprüfung M3).
  */
 export function briefParams(
   t: T,
   num: Num,
-  disruptions: readonly Disruption[] | undefined,
+  mission: {
+    readonly goals: readonly MissionGoal[];
+    readonly constraints: readonly { readonly kind: string; readonly eur?: number }[];
+    readonly disruptions?: readonly Disruption[];
+  },
   s: Scenario | undefined,
 ): Record<string, string> {
-  const d = disruptions?.[0];
-  if (!d || !s || d.kind === 'supplierDelay') return {};
-  return { at: clockOf(t, s)(d.atS), min: num(d.durationS / 60, 0) };
+  const out: Record<string, string> = {};
+  // Zielwerte {g1}, {g2}, … : relative Ziele als Änderung in %, Anteile in %, sonst der Wert
+  mission.goals.forEach((g, i) => {
+    const pct = goalFormat(g.kpi).pct;
+    out[`g${String(i + 1)}`] = g.relativeToBaseline
+      ? num(Math.abs(g.target - 1) * 100, 0)
+      : num(pct ? g.target * 100 : g.target, 0);
+  });
+  const budget = mission.constraints.find((c) => c.kind === 'maxBudget');
+  if (budget?.eur !== undefined) out.budget = num(budget.eur, 0);
+  const d = mission.disruptions?.[0];
+  if (d && s && d.kind !== 'supplierDelay') {
+    out.at = clockOf(t, s)(d.atS);
+    out.min = num(d.durationS / 60, 0);
+  }
+  return out;
 }
 
 export function disruptionText(t: T, num: Num, d: Disruption, s: Scenario): string {
@@ -229,7 +247,7 @@ export function disruptionText(t: T, num: Num, d: Disruption, s: Scenario): stri
       const at = deliveryAtS(s, d.inboundWindowId, d.occurrence);
       return t('mission.disruption.supplierDelay', {
         id: d.inboundWindowId,
-        at: at === undefined ? `#${String(d.occurrence)}` : clock(at),
+        at: at === undefined ? t('mission.disruption.nth', { n: d.occurrence }) : clock(at),
         min: num(d.extraDelayS / 60, 0),
       });
     }

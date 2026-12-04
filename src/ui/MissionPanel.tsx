@@ -28,6 +28,12 @@ import {
 
 const KNOWN_KEYS = new Set(messageKeys('de'));
 
+/** Basisszenario aller Missionen (Demo-Szenario). */
+const DEMO_BASE = (() => {
+  const r = validateScenario(demoJson);
+  return r.ok ? r.scenario : undefined;
+})();
+
 /** Definition einer Zielkennzahl für den Tooltip (Kernkennzahl oder Kostenkennzahl). */
 function goalDefKey(kpi: string): MessageKey | undefined {
   if (kpi.startsWith('game.')) return 'mission.cost.def';
@@ -100,7 +106,8 @@ export function MissionPanel() {
                   <p className="small">
                     {t(
                       `mission.${ms.id}.brief` as MessageKey,
-                      briefParams(t, num, ms.disruptions, scenario),
+                      // Basisszenario der Mission, nicht das geladene (UI-Review Nachprüfung H1)
+                      briefParams(t, num, ms, DEMO_BASE),
                     )}
                   </p>
                   <div className="mission-start">
@@ -143,10 +150,7 @@ export function MissionPanel() {
         {t('mission.title')}: {t(`mission.${mission.id}.title` as MessageKey)}
       </h2>
       <p className="small">
-        {t(
-          `mission.${mission.id}.brief` as MessageKey,
-          briefParams(t, num, mission.disruptions, baseline),
-        )}
+        {t(`mission.${mission.id}.brief` as MessageKey, briefParams(t, num, mission, baseline))}
       </p>
       <p className="small">
         <button type="button" className="link" onClick={focusLevers}>

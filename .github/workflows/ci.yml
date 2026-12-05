@@ -27,3 +27,7 @@ jobs:
         run: npm run test:coverage
       - name: Build
         run: npm run build
+      - name: Browser für den Smoke-Test
+        run: npx playwright install --with-deps chromium
+      - name: Smoke-Test (US-505)
+        run: npm run test:e2e

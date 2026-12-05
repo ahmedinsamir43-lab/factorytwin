@@ -1,6 +1,6 @@
 # ADR-0009: Schichtmodell mit zuschaltbaren Schichten und Personalpools je Rolle
 
-Status: vorgeschlagen (M0) · Datum: 2026-11-27
+Status: angenommen (M0) · Datum: 2026-11-27
 
 ## Kontext
 

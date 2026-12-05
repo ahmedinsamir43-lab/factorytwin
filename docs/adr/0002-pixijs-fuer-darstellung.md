@@ -1,6 +1,6 @@
 # ADR-0002: PixiJS (2D-Draufsicht) statt Three.js
 
-Status: vorgeschlagen (M0) · Datum: 2026-11-27
+Status: angenommen (M0) · Datum: 2026-11-27
 
 ## Kontext
 
@@ -8,7 +8,7 @@ Die Hallendarstellung soll ein Rasterlayout editierbar machen, zahlreiche Objekt
 
 ## Entscheidung
 
-PixiJS mit orthogonaler 2D-Draufsicht. Die Projektion ist in `render/projection.ts` gekapselt, damit eine isometrische Darstellung später als reine Koordinatentransformation ergänzt werden kann (Could).
+PixiJS mit orthogonaler 2D-Draufsicht. Die Projektion ist in `render/projection.ts` gekapselt, damit eine isometrische Darstellung als reine Koordinatentransformation ergänzt werden kann. Sie ist als US-309 in M3 fest eingeplant (Entscheidung des Autors vom 2026-11-28): Umschaltbarer Ansichtsmodus; editiert wird weiterhin in der Draufsicht.
 
 ## Begründung
 

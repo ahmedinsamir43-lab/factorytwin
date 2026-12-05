@@ -1,6 +1,6 @@
 # ADR-0007: Linienmodell – synchron getaktet mit asynchronem Validierungsmodus
 
-Status: vorgeschlagen (M0) · Datum: 2026-11-27
+Status: angenommen (M0) · Datum: 2026-11-27
 
 ## Kontext
 
@@ -8,7 +8,7 @@ Vormontagelinien in der Automobilindustrie werden überwiegend getaktet betriebe
 
 ## Entscheidung
 
-- **Modus `synchronous` (Standard):** Ein Linienabschnitt taktet weiter bei t = max(t_letzter Takt + Taktzeit, Zeitpunkt, zu dem alle Stationen fertig sind und der Folgepuffer frei ist). Die Differenz zum nominalen Taktzeitpunkt wird als Stillstand gezählt und der verursachenden Station mit ihrem Zustand zugeordnet. Mögliche Ursachen sind Fehlteil, Störung, Überzug, Blockiert und Unterversorgt. Bei mehreren Verursachern gilt die Station, die zuletzt fertig wird.
+- **Modus `synchronous` (Standard):** Ein Linienabschnitt taktet weiter bei t = max(t_letzter Takt + Taktzeit, Zeitpunkt, zu dem alle Stationen fertig sind und der Folgepuffer frei ist). Die Differenz zum nominalen Taktzeitpunkt wird als Stillstand gezählt und der verursachenden Station mit ihrem Zustand zugeordnet. Mögliche Ursachen sind Fehlteil, Störung, Taktüberschreitung, Blockiert und Unterversorgt. Bei mehreren Verursachern gilt die Station, die zuletzt fertig wird.
 - **Modus `asynchronous`:** Jede Station bedient aus ihrem Eingangspuffer mit Blockierung nach der Bearbeitung (blocking after service). Die Einlastung erfolgt über eine Zwischenankunftszeit-Verteilung.
 - Zwischen Linienabschnitten können Puffer mit begrenzter Kapazität liegen. Sie entkoppeln die Abschnitte.
 

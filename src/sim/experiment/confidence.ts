@@ -1,6 +1,6 @@
 /**
- * Konfidenzintervalle über Replikationsmittelwerte mit t-Verteilung (Law 2015, Kap. 9.4.1)
- * sowie gepaarte Differenzen für den Variantenvergleich mit CRN (Law 2015, Kap. 10.2.1).
+ * Konfidenzintervalle über Replikationsmittelwerte mit t-Verteilung (Law 2015, Abschn. 9.4.1)
+ * sowie gepaarte Differenzen für den Variantenvergleich mit CRN (Law 2015, Abschn. 10.2.1).
  */
 
 /** ln Γ(x) für x > 0, Lanczos-Approximation (Press et al. 1992, Abschn. 6.1). */

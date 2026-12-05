@@ -1,11 +1,19 @@
 import { defineConfig } from 'vitest/config';
 
+declare module 'vitest' {
+  export interface ProvidedContext {
+    coverage: boolean;
+  }
+}
+
 export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     // Validierungsläufe mit Replikationen brauchen unter Coverage-Messung mehrere Sekunden.
     testTimeout: 30_000,
+    // Leistungstests wählen ihre Wandzeitschranke danach, ob v8-Coverage instrumentiert.
+    provide: { coverage: process.argv.includes('--coverage') },
     coverage: {
       provider: 'v8',
       include: ['src/sim/**/*.ts', 'src/domain/**/*.ts', 'src/io/**/*.ts', 'src/store/**/*.ts'],

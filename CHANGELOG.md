@@ -2,6 +2,13 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – CI-Stabilität (Branch `claude/ci-stabilitaet`)
+
+### Behoben
+
+- Leistungstest US-102 (10⁶ Ereignisse): Die feste Wandzeitschranke von 5 s scheiterte im CI unter v8-Coverage knapp (5,1 s). Die Schranke unterscheidet jetzt zwischen Lauf ohne Instrumentierung (3 s; Zielwert < 1 s) und mit Coverage (15 s); der Modus wird über `provide`/`inject` aus der Vitest-Konfiguration übergeben.
+- Property-Test zum Welford-Tally: Vergleich von Minimum und Maximum ohne Unterscheidung von +0 und −0 (fast-check-Gegenbeispiel mit 0 und −0).
+
 ## [Unreleased] – Nachtrag nach M5 (Branch `claude/m6-feinschliff`)
 
 ### Neu

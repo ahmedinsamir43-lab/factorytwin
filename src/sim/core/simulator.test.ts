@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, inject, it } from 'vitest';
 import { Simulator } from './simulator';
 
 interface Ev {
@@ -132,7 +132,11 @@ describe('Simulator', () => {
     const ms = performance.now() - t0;
     console.info(`Hold-Modell: ${sim.eventCount} Ereignisse in ${ms.toFixed(0)} ms`);
     expect(sim.eventCount).toBe(1_000_000);
-    expect(ms).toBeLessThan(5000);
+    // US-102: Zielwert < 1 s ohne Instrumentierung. Die Schranke ist eine Regressionsschranke
+    // mit Puffer für geteilte CI-Runner und parallele Worker; unter v8-Coverage läuft der Kern
+    // etwa um den Faktor 2,5 langsamer, im CI mit parallelen Workern wurden 5,1 s gemessen.
+    // Eine algorithmische Regression (z. B. O(n²) statt O(n log n)) überschreitet beide Werte deutlich.
+    expect(ms).toBeLessThan(inject('coverage') ? 15_000 : 3_000);
   });
 
   it('Vorrückbeobachter: vor jedem Uhrsprung mit altem Zeitstand, nie bei gleicher Zeit', () => {

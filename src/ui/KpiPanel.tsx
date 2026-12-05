@@ -3,7 +3,7 @@ import type { MessageKey } from '../i18n';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { localizeCallOffSource } from './call-off-format';
+import { formatCallOffTime, localizeCallOffSource } from './call-off-format';
 import { CsvExport } from './CsvExport';
 import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
 import { callOffEndS } from '../io/vda4905';
@@ -138,7 +138,15 @@ export function KpiPanel() {
         <p className="muted small">
           {t('panel.callOffRun', {
             source: localizeCallOffSource(callOffRun.source, locale) || '–',
-            until: callOffUntil === undefined ? '–' : when(callOffUntil),
+            until:
+              callOffUntil === undefined
+                ? '–'
+                : formatCallOffTime(
+                    callOffRun.referenceMonday,
+                    callOffUntil,
+                    runScenario.calendar,
+                    locale,
+                  ),
           })}
         </p>
       )}

@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { calendarOffsetS } from '../domain/calendar/calendar';
 import type { Scenario } from '../domain/schema/scenario';
 import { decodeText } from '../io/master-data';
 import {
@@ -17,9 +16,9 @@ import { useMissionStore } from '../store/mission-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { localizeCallOffSource } from './call-off-format';
+import { formatCallOffTime, localizeCallOffSource } from './call-off-format';
 import { downloadText } from './download';
-import { useFormatWhen, useNumberFormat, useT } from './useT';
+import { useNumberFormat, useT } from './useT';
 
 const MAX_ROWS = 50;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,7 +53,6 @@ type Status = { kind: 'done' | 'undone' | 'removed'; text: string } | undefined;
 export function CallOffDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const fmt = useNumberFormat();
-  const when = useFormatWhen();
   const locale = useUiStore((s) => s.locale);
   const scenario = useScenarioStore((s) => s.scenario);
   const runIdle = useRunStore((s) => s.status === 'idle');
@@ -110,20 +108,10 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
   const active = scenario?.inbound?.callOffSchedule;
   const activeDeliveries = active?.lines.filter((l) => l.units > 0).length ?? 0;
 
-  const simStart = useMemo(() => {
-    const n = mondayValid ? dayNumber(monday) : undefined;
-    if (n === undefined) return '–';
-    const offset = scenario?.calendar ? calendarOffsetS(scenario.calendar) : 0;
-    return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
-      weekday: 'short',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'UTC',
-    }).format(new Date((n * 86_400 + offset) * 1000));
-  }, [monday, mondayValid, scenario, locale]);
+  // Kalenderdatum mit Uhrzeit zum Bezugsmontag; „–“ ohne gültigen Montag
+  const at = (simS: number) =>
+    mondayValid ? formatCallOffTime(monday, simS, scenario?.calendar, locale) : '–';
+  const simStart = at(0);
 
   const groups = useMemo(() => {
     const by = new Map<CallOffWarning['code'], CallOffWarning[]>();
@@ -351,13 +339,13 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
               ok: mappable,
               parts: parts.length,
               lt: total,
-              until: when(mapping.horizonEndS),
+              until: at(mapping.horizonEndS),
             })}
           </p>
           <p className="warn-note small">{t('callOff.impact')}</p>
           {coverage && (
             <p className="warn-note small">
-              {t('callOff.runShort', { end: when(coverage.end), k: coverage.k, n: coverage.n })}
+              {t('callOff.runShort', { end: at(coverage.end), k: coverage.k, n: coverage.n })}
             </p>
           )}
           <div className="table-scroll">

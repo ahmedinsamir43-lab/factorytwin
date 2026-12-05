@@ -19,9 +19,9 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M6          | Abschlussarbeiten: Live-Link, Anzeige zu H-39, Lieferabruf (US-405)              | zusammengeführt (#9) | 100 %       |
 | **Gesamt**  |                                                                                  |                      | **≈ 100 %** |
 
-**Restaufwand:** Alle Must- und Should-Stories sind umgesetzt und zusammengeführt. Die Abschlussarbeiten M6 (Abschnitt 5a) sind umgesetzt und zusammengeführt (#9); es verbleiben nur Entscheidungen des Autors (Abschnitt 6) und kleine Nacharbeiten aus den Reviews.
+**Restaufwand:** Alle Stories des Backlogs oberhalb der Schnittlinie sind umgesetzt und zusammengeführt, einschließlich der Abschlussarbeiten M6 (#9) und ihrer Nacharbeiten (#10). Es verbleiben nur Entscheidungen des Autors (Abschnitt 6) sowie die Hinweise H-40 und H-41 ohne Einfluss auf die Richtigkeit.
 
-**Nächster Schritt:** Nacharbeiten aus den M6-Reviews (Branch `claude/m6-nacharbeiten`); danach nur noch die offenen Entscheidungen in Abschnitt 6 (Text zur Person im README).
+**Nächster Schritt:** offene Entscheidungen des Autors in Abschnitt 6 (Text zur Person im README); Erweiterungen unterhalb der Schnittlinie nur auf ausdrücklichen Auftrag.
 
 ## 2 M2 – Abschluss (100 %, zusammengeführt)
 
@@ -173,3 +173,4 @@ Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little fü
 | 2026-12-04 | Nachtrag nach M5 (`claude/m6-feinschliff`): offene UI-Befunde aus M4 behoben; V-9 behoben (Prüflauf 22 bestanden, A-79); offen nur Hinweis H-39                                 |
 | 2026-12-05 | PRs #2 bis #7 zusammengeführt, GitHub Pages aktiv; zwei instabile Tests (Leistungsschranke unter Coverage, ±0 im Welford-Test) mit PR #8 behoben; M6-Abschlussarbeiten begonnen |
 | 2026-12-05 | M6 abgeschlossen: Live-Link, Anzeige zu H-39, US-405 (ADR-0019, A-80); Prüflauf 23 bestanden nach V-30, offen H-40, H-41; Pull Request M6 offen                                 |
+| 2026-12-05 | PR #9 (M6) und #10 (Nacharbeiten) zusammengeführt; Abrufzeitpunkte im Lieferabruf mit Kalenderdatum; Backlog oberhalb der Schnittlinie vollständig                              |

@@ -3,7 +3,7 @@ import type { MessageKey } from '../i18n';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { localizeCallOffSource } from './call-off-format';
+import { formatCallOffTime, localizeCallOffSource } from './call-off-format';
 import { CsvExport } from './CsvExport';
 import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
 import { callOffEndS } from '../io/vda4905';
@@ -110,6 +110,13 @@ export function KpiPanel() {
   // Lauf mit Lieferabruf kenntlich machen (UI-Review N-M4)
   const callOffRun = runScenario?.inbound?.callOffSchedule;
   const callOffUntil = runScenario ? callOffEndS(runScenario) : undefined;
+  // Mit Lieferabruf: Zeiten als Kalenderdatum, damit Laufende und Abrufende vergleichbar sind (M1)
+  const runCalendar = runScenario?.calendar;
+  const at = (s: number) =>
+    callOffRun ? formatCallOffTime(callOffRun.referenceMonday, s, runCalendar, locale) : when(s);
+  const runEndS = runScenario
+    ? runScenario.experiment.warmUpS + runScenario.experiment.runLengthS
+    : undefined;
   const partName = (partNo: string) =>
     scenario?.parts.find((p) => p.partNo === partNo)?.description ?? '';
   const partStation = (partNo: string) =>
@@ -128,18 +135,31 @@ export function KpiPanel() {
       ) : (
         <p className="muted small">
           {t('panel.period', {
-            from: when(warmUp),
-            to: when(time),
+            from: at(warmUp),
+            to: at(time),
             h: fmt((time - warmUp) / 3600, 1),
           })}
         </p>
       )}
       {snapshot && callOffRun && (
         <p className="muted small">
-          {t('panel.callOffRun', {
-            source: localizeCallOffSource(callOffRun.source, locale) || '–',
-            until: callOffUntil === undefined ? '–' : when(callOffUntil),
-          })}
+          {t(
+            callOffUntil !== undefined && runEndS !== undefined && callOffUntil > runEndS
+              ? 'panel.callOffRunBeyond'
+              : 'panel.callOffRun',
+            {
+              source: localizeCallOffSource(callOffRun.source, locale) || '–',
+              until:
+                callOffUntil === undefined
+                  ? '–'
+                  : formatCallOffTime(
+                      callOffRun.referenceMonday,
+                      callOffUntil,
+                      runScenario.calendar,
+                      locale,
+                    ),
+            },
+          )}
         </p>
       )}
       {kpis && (

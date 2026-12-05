@@ -172,6 +172,8 @@ export const de = {
   'run.stopBanner.failure': 'Band steht – Störung an {station}',
   'panel.period': 'Auswertung: {from} bis {to} ({h} h)',
   'panel.callOffRun': 'Mit Lieferabruf {source} (wirksam bis {until}).',
+  'panel.callOffRunBeyond':
+    'Mit Lieferabruf {source} (wirksam bis {until}; der Lauf endet vorher, spätere Termine sind nicht berücksichtigt).',
   'panel.validation': 'Validierung',
   'panel.littleGroup': 'Little-Prüfung (L = λ·W)',
   'panel.unrated': 'nicht bewertet',
@@ -797,7 +799,7 @@ export const de = {
     '{file} – Abruf {no} von Lieferant {supplier}: Sachnummern {ok} von {parts} abbildbar, {lt} LE; Abruf wirksam bis {until}.',
   'callOff.loaded': 'Geladen: {name}',
   'callOff.runShort':
-    'Der Simulationslauf endet {end} und erfasst nur {k} von {n} Lieferpositionen des Abrufs; spätere Termine wirken nicht auf die Kennzahlen.',
+    'Der Simulationslauf endet am {end} und erfasst nur {k} von {n} Lieferpositionen des Abrufs; spätere Termine wirken nicht auf die Kennzahlen.',
   'callOff.templateFile': 'lieferabruf-vorlage.csv',
   'callOff.impact':
     'Wirkung: Der Abruf ersetzt die Anlieferung der abgerufenen Sachnummern bis zu ihrem letzten Abruftermin; alle übrigen Sachnummern werden unverändert angeliefert. Eine Zeitfensterwiederholung, deren Ladung erst durch den Abruf leer wird, fährt nicht an.',

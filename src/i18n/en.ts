@@ -174,6 +174,8 @@ export const en: Record<MessageKey, string> = {
   'run.stopBanner.failure': 'Line stopped – breakdown at {station}',
   'panel.period': 'Evaluation: {from} to {to} ({h} h)',
   'panel.callOffRun': 'With delivery call-off {source} (effective until {until}).',
+  'panel.callOffRunBeyond':
+    'With delivery call-off {source} (effective until {until}; the run ends earlier, later dates are not included).',
   'panel.validation': 'Validation',
   'panel.littleGroup': "Little's law check (L = λ·W)",
   'panel.unrated': 'not rated',
@@ -794,7 +796,7 @@ export const en: Record<MessageKey, string> = {
     '{file} – call-off {no} from supplier {supplier}: part numbers mappable {ok} of {parts}, {lt} load units; call-off effective until {until}.',
   'callOff.loaded': 'Loaded: {name}',
   'callOff.runShort':
-    'The simulation run ends {end} and covers only {k} of {n} delivery lines of the call-off; later dates do not affect the KPIs.',
+    'The simulation run ends on {end} and covers only {k} of {n} delivery lines of the call-off; later dates do not affect the KPIs.',
   'callOff.templateFile': 'delivery-call-off-template.csv',
   'callOff.impact':
     'Effect: the call-off replaces the supply of the called-off part numbers until their last call-off date; all other part numbers are delivered unchanged. A time-window occurrence whose load becomes empty only through the call-off does not arrive.',

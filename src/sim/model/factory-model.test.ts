@@ -7,7 +7,10 @@ import { FactoryModel } from './factory-model';
 
 const demo = scenarioSchema.parse(
   JSON.parse(
-    readFileSync(new URL('../../../scenarios/demo-cockpit.json', import.meta.url), 'utf-8'),
+    readFileSync(
+      new URL('../../../scenarios/reference/demo-cockpit-v0.json', import.meta.url),
+      'utf-8',
+    ),
   ),
 );
 const c = (value: number): Dist => ({ kind: 'const', value });
@@ -38,6 +41,25 @@ describe('Getaktete Linie (synchron)', () => {
     expect(r.kpis.stopShare).toBe(0);
     expect(r.kpis.wipMean).toBeCloseTo(3, 9);
     expect(r.kpis.leadTimeMeanMin).toBeCloseTo((3 * 72) / 60, 9);
+  });
+
+  it('kumulierte Ausbringung (US-307): Zuwachs im Auswertungszeitraum = finishedUnits', () => {
+    // W auf einem Rasterpunkt (120 s), aber nicht auf einem Taktende (72 s): Eine Einheit genau bei W
+    // zählt im halboffenen Zeitraum [W, E) und stünde bereits im Rasterwert bei W.
+    const s = lineOnly([60, 70, 65], 'synchronous');
+    s.experiment = { ...s.experiment, warmUpS: 3720 };
+    const r = run(s);
+    const done = r.series.values[`done:${s.lines[0]?.id ?? ''}`] ?? [];
+    const iW = r.series.t.indexOf(s.experiment.warmUpS);
+    expect(iW).toBeGreaterThan(0);
+    expect((done[done.length - 1] ?? 0) - (done[iW] ?? 0)).toBe(r.kpis.finishedUnits);
+    for (let i = 1; i < done.length; i++)
+      expect(done[i] ?? 0).toBeGreaterThanOrEqual(done[i - 1] ?? 0);
+  });
+
+  it('Stationsauslastung = Mittel von t_i / Takt über die Stationen', () => {
+    const r = run(lineOnly([60, 70, 65], 'synchronous'));
+    expect(r.kpis.stationUtilization).toBeCloseTo((60 + 70 + 65) / (3 * 72), 6);
   });
 
   it('Taktüberschreitung: Ausbringung = 1/max(Takt, t_i), Stillstand als Taktüberschreitung', () => {

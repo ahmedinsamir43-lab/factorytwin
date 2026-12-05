@@ -1,15 +1,32 @@
-import { stationStateStyle } from '../render/palette';
+import { stationStateStyle, tuggerStateStyle, vehicleAlert } from '../render/palette';
+
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { useEditable } from './editing';
+import { useCanvasEditable, useEditable } from './editing';
 import { useT } from './useT';
 import { violationTarget, violationText } from './violation-text';
+
+/** Fahrzeugzustände der Legende (Routenzug, Stapler, FTS). */
+const VEHICLE_STATES = [
+  'travelLoaded',
+  'travelEmpty',
+  'handling',
+  'idle',
+  'blocked',
+  'down',
+  'unstaffed',
+  'break',
+  'offShift',
+] as const;
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 export function Inspector() {
   const t = useT();
   const editable = useEditable();
+  // Löschen nur in der Draufsicht, wie Werkzeugleiste und Entf-Taste (UI-Review US-309 M-d)
+  const canvasEditable = useCanvasEditable();
+  const isoHint = editable && !canvasEditable ? 'iso-hint' : undefined;
   const selection = useUiStore((s) => s.selection);
   const scenario = useScenarioStore((s) => s.scenario);
   const violations = useScenarioStore((s) => s.violations);
@@ -105,7 +122,8 @@ export function Inspector() {
               </select>
             </label>
             <button
-              disabled={!editable}
+              disabled={!canvasEditable}
+              aria-describedby={isoHint}
               onClick={() => {
                 st().deleteWay(way.id);
                 useUiStore.getState().select(undefined);
@@ -172,7 +190,20 @@ export function Inspector() {
       <section className="panel small" aria-labelledby="legend-h">
         <h2 id="legend-h">{t('panel.legend')}</h2>
         <ul className="legend">
-          {(['working', 'done', 'missingPart', 'blocked', 'starved', 'empty'] as const).map((k) => {
+          {(
+            [
+              'working',
+              'done',
+              'missingPart',
+              'down',
+              'unstaffed',
+              'break',
+              'offShift',
+              'blocked',
+              'starved',
+              'empty',
+            ] as const
+          ).map((k) => {
             const s = stationStateStyle[k];
             const label =
               k === 'starved'
@@ -192,11 +223,31 @@ export function Inspector() {
               </li>
             );
           })}
-          <li>{t('legend.tugger')}</li>
           <li>
             {t('legend.rack')} · {t('legend.rackLow')}
           </li>
           <li>{t('legend.violation')}</li>
+        </ul>
+        <h3 className="small">{t('legend.vehicles')}</h3>
+        <ul className="legend">
+          <li>{t('legend.tuggerShape')}</li>
+          <li>{t('legend.forkliftShape')}</li>
+          {VEHICLE_STATES.map((k) => {
+            const alert = vehicleAlert[k];
+            return (
+              <li key={k}>
+                <span
+                  className={alert ? 'sw' : 'sw neutral'}
+                  style={
+                    alert ? { background: hex(alert.color), color: hex(alert.text) } : undefined
+                  }
+                >
+                  {tuggerStateStyle[k].symbol}
+                </span>{' '}
+                {t(`legend.vehicle.${k}`)}
+              </li>
+            );
+          })}
         </ul>
       </section>
     </>

@@ -6,15 +6,21 @@
 
 FactoryTwin ist eine browserbasierte Anwendung zur Layoutplanung und zur ereignisdiskreten Materialflusssimulation einer automobilen Vormontage (Demo: Cockpit-Vormontage aus Sicht eines OEM). Ein Hallenlayout wird im 1-m-Raster editiert, die Versorgung der Montagelinie per Kanban und Routenzug läuft reproduzierbar im Zeitraffer, und Kennzahlen wie Ausbringung, Durchlaufzeit und Bandstillstand durch Fehlteile werden live angezeigt. Das Projekt ist ein **digitales Modell** (keine Kopplung an reale Daten, siehe Abschnitt „Einordnung“), alle Szenariodaten sind synthetisch.
 
-**Stand:** Meilenstein M1 (MVP) abgeschlossen. Was erst in M2 bis M5 folgt, ist im Abschnitt „Funktionsumfang“ gekennzeichnet.
+**Stand:** Meilensteine M1 bis M5 umgesetzt: Simulationskern und Editor (M1), Fördermittel, Lager, Störungen, Schichten und Personal (M2), Auswertung mit Replikationen und Variantenvergleich (M3), Missionen und Stammdatenimport (M4), Dokumentation, Demo und Smoke-Test (M5). Die Pull Requests je Meilenstein stehen zur Abnahme durch den Autor aus.
 
 ## Vorführung
 
-![Simulationslauf mit 1000-fachem Zeitraffer: Routenzug auf dem Rundkurs, Stationszustände, Stillstandsbanner und Kennzahlen](docs/img/simulation.png)
+![Vorführung in 29 s: Lauf im 1000-fachen Zeitraffer mit Fehlteilstillstand an ST-040, Verkehrsauswertung (Durchfahrten, Spaghetti-Diagramm), Auswertung des Laufs und Start der Mission „Fehlteile am Airbag beseitigen“](docs/img/demo.gif)
 
-Weitere Ansichten: [Layout-Editor](docs/img/editor.png), [Ergebnis am Laufende](docs/img/ergebnis.png).
+Weitere Ansichten: [Simulationslauf](docs/img/simulation.png), [Layout-Editor](docs/img/editor.png), [Ergebnis am Laufende](docs/img/ergebnis.png). Das GIF ist mit `RECORD_DEMO=1 npx playwright test demo-recording` reproduzierbar (`e2e/demo-recording.spec.ts`).
 
-> GIF der 5-Minuten-Vorführung: folgt in Meilenstein M5 (US-503).
+**Vorführung in fünf Minuten** (Drehbuch in [docs/backlog.md](docs/backlog.md)); die Schaltfläche „Einführung“ führt durch dieselben Schritte:
+
+1. Demo „Cockpit-Vormontage (OEM)“ laden; Wareneingang, Lager, Supermarkt, Linie mit sieben Taktstationen und Routenzugschleife erläutern.
+2. „Simulation starten“ im Zeitraffer; an ST-040 steht das Band regelmäßig wegen des Airbags LL (81-5001-L).
+3. Mission „Fehlteile am Airbag beseitigen“ starten; Kartenzahl des Kanban-Regelkreises in den Planungsparametern erhöhen und prüfen (10 Replikationen, gepaarter Vergleich mit der Ausgangslage).
+4. Reiter „Auswertung“: Replikationsversuch und Variantenvergleich A/B mit Konfidenzintervallen.
+5. Nach dem Lauf: Verkehrsauswertung (Durchfahrten, Spaghetti-Diagramm), Von-Nach-Matrix und Little-Prüfung; Validierungsbericht und Einordnung als digitales Modell.
 
 ## Problemstellung und Zielsetzung
 
@@ -31,7 +37,7 @@ Ziele des Projekts:
 ### Umgesetzt in M1 (US-101 bis US-115)
 
 - **Layout-Editor:** Stationen, Linienregale, Supermarkt, Puffer, Leergutplatz und Stellflächen im 1-m-Raster platzieren, verschieben, drehen, löschen; Verkehrswege zeichnen; Undo/Redo; Bedienung auch per Tastatur über die Objektliste.
-- **Regelprüfung:** Kollisionen, Objekte außerhalb der Halle, blockierte Verkehrswege und nicht angebundene Andienpunkte werden markiert; ein Start mit Verstößen ist gesperrt. Die Breitenprüfung nach ASR A1.8 folgt erst mit US-207 (M2).
+- **Regelprüfung:** Kollisionen, Objekte außerhalb der Halle, blockierte Verkehrswege und nicht angebundene Andienpunkte werden markiert; ein Start mit Verstößen ist gesperrt. Die Breitenprüfung nach ASR A1.8 ist seit US-207 (M2) umgesetzt.
 - **Wegegraph:** Aus achsparallelen Verkehrswegen entsteht ein Graph (Einbahn, Fahrzeugfreigabe); kürzeste Wege nach Dijkstra.
 - **Getaktete Montagelinie:** synchroner Modus (Stillstandsursachen Fehlteil und Taktüberschreitung) und asynchroner Modus mit Puffern und Blockierung; stochastische Bearbeitungszeiten.
 - **Materialbedarf:** Teilestamm und Stückliste je Station; Verbrauch zu Beginn der Bearbeitung; Linienregale mit Kapazität.
@@ -43,16 +49,47 @@ Ziele des Projekts:
 - **Oberfläche** zweisprachig (Deutsch, Englisch).
 - **Validierung** gegen analytische Referenzfälle (Abschnitt „Validierung“).
 
-### Geplant (noch nicht umgesetzt)
+### Umgesetzt in M2 (US-201 bis US-213)
 
-| Meilenstein | Inhalt                                                                                                                                                               |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M2          | Wareneingang, Lager, Stapler, Bestellpunktverfahren, Blockierung auf Wegen, Störungen (MTBF/MTTR), Schichtmodell, Personalbesetzung, Breitenprüfung der Verkehrswege |
-| M3          | Dashboard, Replikationen im Worker-Pool, A/B-Variantenvergleich mit gemeinsamen Zufallszahlen, Heatmap, Von-Nach-Matrix, CSV-Export, isometrische Ansicht (US-309)   |
-| M4          | Missionen mit Budget und Restriktionen; optional Datenimport                                                                                                         |
-| M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test                                                                                        |
+- **Wareneingang und Lager:** LKW-Zeitfenster mit Verspätung, Tore mit Torzuschlag, Entladung in eine WE-Zone, Einlagerung in ein Lager mit Kapazität in Lagerplätzen; Abruf nach Verbrauch (A-30, A-31, A-35).
+- **Transportpool:** Stapler und fahrerlose Transportsysteme (FTS) in einer Auftragswarteschlange mit Vorrangklassen (Linie vor Supermarkt vor Einlagerung), Disposition an das nächstgelegene freie Fahrzeug und zulässigen Auftragsarten je Fahrzeugtyp ([ADR-0011](docs/adr/0011-transportpool-mit-vorrangklassen-und-auftragsarten.md)).
+- **Bestellpunktverfahren (s, Q):** für GLT-Bereitstellflächen und Supermarkt-Nachschub aus dem Lager; Leergut im Doppelspiel; Leergut-Rückverladung bis zum Warenausgang (A-36, A-53).
+- **JIS (Just-in-Sequence):** Kabelsatz vom Lieferanten mit Perlenkette, Sequenzgestellen, Vertauschungen, Falschteilen und Notversorgung ([ADR-0012](docs/adr/0012-jis-sequenzmodell.md)).
+- **Verkehrssteuerung:** Segmentreservierung je Richtungskante, Wartezeiten, Deadlock-Erkennung und -Auflösung durch Umplanung ([ADR-0013](docs/adr/0013-deadlock-aufloesung-durch-umplanung.md)).
+- **Störungen:** MTBF/MTTR für Stationen und Fahrzeuge mit Unterbrechung und Fortsetzung; geplante Störereignisse (Lieferverzug, Fahrzeug- und Stationsausfall).
+- **Schichtmodell und Personal:** Schichtkalender mit Pausen, Nachtarbeit, Zusatz- und Ausfallschichten; Personal je Rolle und Schicht mit Bindung an Stationen, Fahrzeuge und Aufträge; Kennzahlen je Schicht, Personalauslastung und Personalkosten ([ADR-0009](docs/adr/0009-schicht-und-personalmodell.md), [ADR-0014](docs/adr/0014-betriebszeit-als-bezugsgroesse.md)).
+- **Regelprüfung:** Wegbreitenprüfung in Anlehnung an ASR A1.8 und Erreichbarkeit je Fahrzeugart (A-46).
+- **Demo-Szenario v1** (`scenarios/demo-cockpit.json`) mit allen M2-Teilmodellen; Referenzszenario v0 (`scenarios/reference/`) für die Regression.
 
-Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
+### Umgesetzt in M3 (US-301 bis US-310)
+
+Die Auswertung liegt im Reiter „Auswertung“ (neben „Layout“). Alle Auswertungen laufen im Browser; der Simulationskern ist von ihnen rückwirkungsfrei (Ereignisprotokoll und Kennzahlen bleiben bitgleich, geprüft in den Prüfläufen 13 bis 20a).
+
+- **Kennzahlen-Dashboard** (US-301, ECharts): Bestandsverläufe, gestapelte Zustandsanteile je Ressource, Stillstands-Pareto und Reichweite je Sachnummer am Linienregal; jeweils mit Legende, Einheit und Zeitbezug (A-59 bis A-61).
+- **Replikationsversuch** (US-302): mehrere Replikationen mit verworfener Einschwingphase im Worker-Pool, Fortschrittsanzeige, Mittelwert und 95-%-Konfidenzintervall (Student-t) je Kennzahl; Replikationszahl und Einschwingphase sind einstellbar (A-62).
+- **Variantenvergleich** (US-303): Variante A wird festgehalten, Variante B ist der aktuelle Stand. Beide laufen mit gemeinsamen Zufallszahlen (CRN); je Kennzahl wird die Differenz B − A mit gepaartem Konfidenzintervall und Kennzeichnung „signifikant“ bzw. „nicht nachweisbar“ ausgewiesen, ergänzt um Bestandskennzahlen (A-63, A-64).
+- **Verkehrsauswertung** (US-304): Heatmap der Durchfahrten bzw. Wartezeit je Wegabschnitt und Stunde sowie Verkehrsfluss nach Fahrzeugart (Spaghetti-Diagramm als Verdichtung je Fahrzeugart), ein- und ausblendbar (A-65).
+- **Von-Nach-Matrix** (US-305): Transportbeziehungen in Ladungsträgern (LT), Transporteinheiten (TE) und Fahrten mit Transportaufwand (LT·m bzw. TE·m), konsistent mit den Platzzählern (A-66).
+- **Sankey-Diagramm** (US-308): Mengenströme zwischen Bereichstypen einschließlich Leergut, aus derselben Matrix abgeleitet (A-70).
+- **Welch-Karte** (US-307): grafische Prüfung der Einschwingphase aus gleitenden Mittelwerten über mehrere Replikationen für Ausbringung, Umlaufbestand und die Bestände der Kanban-Kreise (A-69).
+- **CSV-Export** (US-306): Einzellauf, Versuchszusammenfassung und Werte je Replikation; Trennzeichen und Dezimalzeichen wählbar; Metadaten mit Szenario-Hash, Startwert und Replikationen (A-67).
+- **Isometrische Ansicht** (US-309): Umschalter Draufsicht/Isometrie über der Zeichenfläche; Objekte als Quader mit typabhängiger Höhe (A-68), Fahrzeuge und Zustände wie in der Draufsicht. Bearbeitet wird nur in der Draufsicht ([ADR-0016](docs/adr/0016-isometrische-ansicht.md)).
+- **Farbschema** (US-310): System, Hell oder Dunkel in der Kopfzeile, Wahl im Browser gespeichert; Zeichenfläche und Diagramme wechseln ohne Neuladen; Kontraste nach WCAG 2.1 AA geprüft ([ADR-0015](docs/adr/0015-farbschema-hell-dunkel.md)).
+
+**Bedienung (Kurzfassung):** Simulation im Reiter „Layout“ starten, dann im Reiter „Auswertung“ den Lauf auswerten. Für den Replikationsversuch Anzahl (mindestens 5 empfohlen) und Einschwingphase einstellen und den Versuch starten; Intervalle, Welch-Karte und die Zusammenfassungs-CSV beziehen sich auf diesen Versuch. Für den Variantenvergleich die Ausgangsvariante festhalten, das Szenario ändern und den Vergleich starten. Konfidenzintervalle gelten je Kennzahl einzeln (keine Korrektur für Mehrfachvergleiche).
+
+### Umgesetzt in M4 (US-402, US-403, US-404, US-406)
+
+- **Missionen** (US-402, US-403): vier Aufgaben auf dem Demo-Szenario (Fehlteile, Logistikkosten, Bestand am Verbauort, Routenzugausfall) mit Zielen, Restriktionen (Fahrzeuge, Personal, Schichtplan, feste Objekte), Investitionsbudget und Score mit Aufschlüsselung (A-72, A-74, A-75, A-78). Eine Mission gilt erst als erfüllt, wenn die untere Grenze des gepaarten Konfidenzintervalls das Ziel erreicht (A-73). Planungshebel im Editor: Kartenzahl je Kanban-Kreis, Routenzugzyklus, Fahrzeuge und Grundbesetzung (A-71). Restriktionen sperren verletzende Änderungen im Editor ([ADR-0017](docs/adr/0017-missionsmodell.md)).
+- **Stammdatenimport** (US-404): Teilestamm und Stückliste aus CSV oder JSON mit Spaltenzuordnung, Fehlerbericht je Zeile und Übernahme als rückgängig machbarer Schritt; vor der Übernahme zeigt der Dialog die Wirkung (neu, geändert, unverändert, entfallend); ein nicht geschlossenes Anführungszeichen in der CSV wird mit Zeile gemeldet; in Missionen gesperrt (A-76, [ADR-0018](docs/adr/0018-stammdatenimport.md)).
+- **Geführte Einführung** (US-406): fünf Schritte entlang der Vorführung, nicht modal und überspringbar (A-77).
+- **Zurückgestellt:** vereinfachter Lieferabruf (US-405, Could); Begründung in [docs/projektplan.md](docs/projektplan.md). Die Missionswerte sind an das Demo-Szenario gebunden; Änderungen am Demo erfordern eine Neukalibrierung (Tests in `src/game/missions.test.ts`).
+
+### Umgesetzt in M5 (US-501 bis US-505)
+
+- Zweisprachiges README, abschließender Validierungsbericht mit Datum und Commit-Hash, Demo-GIF entlang des Drehbuchs, englische Oberfläche mit einheitlicher Fachterminologie, Playwright-Smoke-Test (Demo laden, Lauf bis Laufende, Ausbringung > 0) in der CI.
+
+Nicht umgesetzt sind die Could-Stories unterhalb der Schnittlinie sowie US-405 (Lieferabruf). Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
 
 ## Fachliche Grundlagen
 
@@ -65,11 +102,15 @@ Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
 - _Kanban_: Pull-Steuerung über Karten. Ist ein Behälter am Verbauort leer, wird die Karte freigegeben und löst die Nachlieferung aus. Die Kartenzahl bestimmt die Reichweite des Regelkreises.
 - _Routenzug_ (tugger train): Fahrzeug mit Anhängern, das nach Fahrplan Haltestellen anfährt, Vollgut liefert und Leergut mitnimmt.
 - _KLT_ (Kleinladungsträger, VDA-Behälter) und _GLT_ (Großladungsträger): Behälterklassen.
-- Bestellpunktverfahren und JIS (Just-in-Sequence, Sequenzanlieferung) sind für M2 geplant. Im Demo-Szenario stehen die zugehörigen Teile in M1 als unbegrenzt verfügbare Platzhalter bereit.
+- _Bestellpunktverfahren (s, Q)_: Unterschreitet die Bestandsposition (volle Ladungsträger plus offene Bestellungen) den Bestellpunkt s, werden Q Ladungsträger aus dem Lager nachgefordert (A-53).
+- _JIS_ (Just-in-Sequence, Sequenzanlieferung): Der Lieferant liefert variantenspezifische Teile in der Reihenfolge der Montagelinie auf Sequenzgestellen; der Abruf erfolgt je Einheit mit einem festen Vorlauf (ADR-0012).
+- _Betriebszeit_: Kalenderzeit ohne Pausen und schichtfreie Zeit; Takt, Fahrplan, Ausfalluhren und Auslastung beziehen sich auf sie (ADR-0014).
 
 **Kanban-Dimensionierung.** Die Kartenzahl im Demo-Szenario folgt K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit Bedarf D, Wiederbeschaffungszeit T_WBZ, Füllmenge C und streuungsbasiertem Sicherheitsbestand SB; der Summand +1 ist der Anbruchbehälter. Herleitung und Begründung: [ADR-0010](docs/adr/0010-kanban-dimensionierung.md).
 
-**Kennzahlen** (Definitionen in der Oberfläche): Ausbringung (Einheiten/h), Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Auslastung und Umlaufzeit des Routenzugs, Ladefaktor, Fahrweg. Die Little-Prüfung vergleicht den gemessenen Bestand mit dem Produkt aus Ankunftsrate und Durchlaufzeit. Der Auswertungszeitraum ist halboffen: [Einschwingende, Laufende).
+**Replikationen und Vergleich.** Stochastische Kennzahlen werden über unabhängige Replikationen mit verworfener Einschwingphase geschätzt und mit einem 95-%-Konfidenzintervall nach Student-t angegeben. Beim Variantenvergleich nutzt Replikation r beider Varianten dieselben Zufallszahlenströme (gemeinsame Zufallszahlen, CRN); das gepaarte Intervall der Differenz ist dadurch bei kleinen Änderungen schmaler. Die Einschwingphase lässt sich nach Welch grafisch prüfen (Law 2015, Abschn. 9.5.1).
+
+**Kennzahlen** (Definitionen in der Oberfläche): Ausbringung (Einheiten/h), Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Auslastung und Umlaufzeit des Routenzugs, Ladefaktor, Fahrweg; seit M2 zusätzlich Auslastung von Staplern und FTS (getrennt), Wareneingang (Wartezeit, Standzeit am Tor), Lagerfüllgrad, Leergutbestand, JIS-Sequenzfehler, Wartezeiten und Verklemmungen auf den Wegen, Stillstandsanteil, Personalauslastung, Ausbringung je Personalstunde und Personalkosten. Die Durchlaufzeit zählt ab dem Einsteuern in die Linie (A-54). Die Little-Prüfung vergleicht den gemessenen Bestand mit dem Produkt aus Ankunftsrate und Durchlaufzeit. Der Auswertungszeitraum ist halboffen: [Einschwingende, Laufende).
 
 ## Architektur
 
@@ -99,15 +140,15 @@ flowchart TB
 | `src/sim`          | Simulationskern (Uhr, Event-Queue, Zufallszahlen, Statistik), Fabrikmodell, Routing, Replikationen |
 | `src/domain`       | Datenvertrag (Zod), Layout-Geometrie, Wegegraph, Regelprüfung                                      |
 | `src/store`        | Zustand der Anwendung, Szenario-Historie, Worker-Client, Persistenz                                |
-| `src/render`       | PixiJS-Szene und Interpolation der Fahrzeugbewegung                                                |
-| `src/ui`           | React-Komponenten (Editor, Laufsteuerung, Kennzahlen)                                              |
+| `src/render`       | PixiJS-Szene, Projektion (Draufsicht/Isometrie), Farbpalette, Interpolation der Fahrzeugbewegung   |
+| `src/ui`           | React-Komponenten (Editor, Laufsteuerung, Kennzahlen, Dashboard, Auswertungskarten mit ECharts)    |
 | `src/i18n`         | Texte Deutsch und Englisch                                                                         |
-| `src/io`           | Szenario laden und speichern                                                                       |
+| `src/io`           | Szenario laden und speichern, CSV-Export, Szenario-Hash                                            |
 | `tests/validation` | Validierungstests gegen analytische Referenzfälle                                                  |
 
 Abhängigkeitsregel: `src/sim` importiert weder React noch PixiJS noch DOM-APIs (per ESLint erzwungen). Der Kern ist deshalb ohne Browser testbar ([ADR-0001](docs/adr/0001-simulationskern-im-web-worker.md)).
 
-**Technologien:** TypeScript (strict), Vite, React, PixiJS, Zustand mit Immer, Zod, Vitest und fast-check. Eine rein clientseitige Anwendung, kein Backend.
+**Technologien:** TypeScript (strict), Vite, React, PixiJS, ECharts (Diagramme), Zustand mit Immer, Zod, Vitest und fast-check. Eine rein clientseitige Anwendung, kein Backend.
 
 Weitere Dokumente:
 
@@ -119,12 +160,12 @@ Weitere Dokumente:
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetischer Datensatz mit Planungsrechnung und Ergebnissen v0 |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter und Annahmen mit Quelle und Status            |
 | [docs/validierung.md](docs/validierung.md)       | Validierungsbericht                                             |
-| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0010)               |
+| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0018)               |
 | [docs/quellen.md](docs/quellen.md)               | Literatur, Normen, Richtlinien                                  |
 
 ## Validierung
 
-Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Letzter Prüflauf (Prüflauf 5): **bestanden**; offen ist V-9 (Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen, daher Little's Law für Puffer und Supermarkt erst ab M2 prüfbar).
+Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Mit M2 kamen Referenzfälle für Stapler- und FTS-Fahrzeiten, Torabläufe, Bestellpunktauslösung, Segmentreservierung, Deadlock-Auflösung, Störungen, Schichtkalender, Personalkosten, JIS-Sequenztreue und Leergut-Ladungsträgererhaltung hinzu (Prüfläufe 6 bis 12). Mit M3 kamen die Prüfläufe 13 bis 20a hinzu: Rückwirkungsfreiheit und Exaktheit der Zeitreihen, Stillstands-Pareto, Replikationsversuch im Worker-Pool, gepaartes Intervall unter gemeinsamen Zufallszahlen, Verkehrsauswertung, Transportjournal der Von-Nach-Matrix, Stationsauslastung sowie Welch-Reihen und Bestandssummen. Prüflauf 21 (Abschlussprüfung nach M4, geprüfter Code `a93bc82`) wiederholte alle Referenzfälle, da der Kern unter `src/sim/` in M4 unverändert blieb, und prüfte zusätzlich die Ersetzung der Störereignisse durch die Mission und die CRN-Paarung des Missionsvergleichs (`tests/validation/mission-disruptions-crn.test.ts`). Jeder Lauf mit Änderungen am Kern fand Befunde (V-10 bis V-29); alle sind behoben und in Folgeläufen bestätigt, Prüflauf 21 fand keine neuen Befunde. Prüflauf 22 (M6, geprüfter Code `4e8cf49`) behob V-9: Verbauort und Supermarkt geben nun stückgenau gebuchte Flusskennzahlen aus (`stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError`); Little's Law liegt für beide Bereiche im 95-%-Konfidenzintervall, wenn das Auswertungsfenster volle Kalenderwochen umfasst, und die Identität ∫N dt = Σ Verweildauern gilt auf 10⁻¹³. Der Stand nach Prüflauf 22 ist „bestanden“, es sind keine Befunde der Klasse V offen. Hinweise ohne Einfluss auf die Richtigkeit bleiben offen, darunter H-28, H-29, H-31 bis H-37 und H-39 (Liste in `docs/validierung.md`).
 
 Ergebnisse, Befunde und Commit-Stände: [docs/validierung.md](docs/validierung.md). Die Simulationsergebnisse des Demo-Szenarios stehen in [docs/demo-szenario.md](docs/demo-szenario.md), Abschnitt 10.
 
@@ -152,10 +193,15 @@ FactoryTwin ist ein **digitales Modell**: Alle Eingangsdaten werden manuell (Sze
 - Die Demo-Linie hat 7 Stationen mit verdichtetem Arbeitsinhalt; reale Cockpit-Vormontagen haben deutlich mehr (Erfahrungswert des `logistik-reviewer`: 10 bis 20).
 - Fahrzeuge fahren mit konstanter Geschwindigkeit, ohne Beschleunigung, Kurvenverlangsamung und Schleppkurven (A-02). Fahrzeiten werden tendenziell unterschätzt.
 - Eine Haltestelle je Linienregal, keine Eilversorgung (Sonderfahrten): Ein Fehlteil wartet auf den nächsten planmäßigen Halt (A-18, A-23).
-- Der Supermarkt wird in M1 unbegrenzt nachversorgt; GLT-Teile und der Kabelsatz sind Platzhalter (A-10, A-19). Wareneingang, Lager, Stapler, Störungen, Schichtmodell und Personal sind noch nicht im Modell, die zugehörigen Werte in `docs/modellannahmen.md` gelten ab M2.
-- Leergut verlässt das System beim Abwurf am Supermarkt-Bahnhof und wird nicht bis zum Warenausgang zurückgeführt (A-24).
+- Wareneingang, Lager, Stapler, FTS, Störungen, Schichtmodell, Personal und JIS sind seit M2 im Modell. Ihre Parameter sind Annahmen und nicht an ein reales Werk kalibriert (`docs/modellannahmen.md`). Das FTS ist Katalogtyp im Demo-Szenario, aber nicht im Fuhrpark; es gibt keine FTS-Leitsteuerung (A-51).
+- GLT-Leergut wird bis zum Warenausgang zurückgeführt (A-36); KLT-Leergut verlässt das System beim Abwurf am Supermarkt-Bahnhof (A-24). Leergestelle des JIS-Lieferanten verlassen das System am Dock (A-47).
+- Fahrzeuge halten an Andienpunkten neben dem Fahrweg; Gegenverkehr auf schmalen Wegen und Folgefahrt innerhalb einer Kante sind vereinfacht, Wartezeiten werden eher unterschätzt (A-34). Im Demo-Layout entstehen keine Deadlocks; die Auflösung ist an synthetischen Layouts validiert (ADR-0013).
+- Personen werden nicht simuliert; Springer:innen, Mehrfachqualifikation und Wege der Kommissionierkräfte fehlen (A-12, A-45).
 - Synchrone Linie ohne Springer und ohne Arbeiten in die Folgestation (A-03).
-- Bekannter offener Befund V-9 (siehe Abschnitt „Validierung“).
+- Auswertung (M3): Konfidenzintervalle gelten je Kennzahl einzeln, ohne Korrektur für Mehrfachvergleiche; „kein Unterschied nachweisbar“ ist kein Nachweis der Gleichwertigkeit (A-62, A-63). Die Einschwingphase wird nicht automatisch bestimmt, die Welch-Karte ist eine Sichtprüfung (A-69). Variante A geht beim Neuladen der Seite verloren (A-63). Heatmap, Verkehrsfluss, Von-Nach-Matrix und Sankey-Diagramm werten einen einzelnen Lauf aus, nicht das Mittel über Replikationen (A-65, A-66). Die Von-Nach-Matrix rechnet mit dem kürzesten Weg, nicht mit der gefahrenen Strecke, und addiert KLT und GLT ungewichtet (A-66).
+- Isometrische Ansicht: reine Anzeige mit pauschalen Höhen je Objektart (A-68); überlappende Grundrisse können falsch verdeckt dargestellt werden, Fahrzeuge werden nicht von Quadern verdeckt. Die Bildrate wurde nur im kopflosen Browser mit Software-Rendering gemessen, eine Messung auf Zielhardware steht aus (ADR-0016).
+- Das Demo-Szenario schwingt aus dem vollen Anfangsbestand der Supermarktfächer langsamer ein als die Linie; die Einschwingphase von 3,5 h liegt knapp vor dem abgelesenen Ende (≈ 4 h, A-69). Auf eine Neukalibrierung wurde verzichtet, weil die Missionen an die Kennzahlen des Demo-Szenarios kalibriert sind (A-75).
+- `littleDeviation` je Bereich (Verbauort, Supermarkt) ist im kurzen Auswertungsfenster vom Randterm der Ordnung W/T bestimmt (Demo, 24 h: Supermarkt −2,1 %, W ≈ 6,5–8 h) und erst über volle Kalenderwochen aussagekräftig (H-39, A-79). Weitere offene Hinweise zur Auswertung siehe Abschnitt „Validierung“.
 - Alle Standardparameter ohne Beleg haben den Status **Annahme**; Quellenangaben mit `[Quelle prüfen]` sind am Original noch zu verifizieren ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, Start, Tests
@@ -175,6 +221,12 @@ npm run check
 ```
 
 `npm run check` führt Formatierungsprüfung, Lint, Typprüfung und Tests mit Abdeckung aus. Die Tests umfassen Unit-, Property- und Validierungstests (`tests/validation/`). Den Produktions-Build erzeugt `npm run build`.
+
+```bash
+npm run test:e2e
+```
+
+Der Smoke-Test (`e2e/smoke.spec.ts`) baut die Anwendung, startet `vite preview` und prüft im Browser: Demo laden, Lauf bis Laufende, Ausbringung größer null. Er benötigt einen Chromium-Browser für Playwright (`npx playwright install chromium`).
 
 Hinweis: Neue Abhängigkeiten werden mit npm ≥ 11 installiert (`npx npm@11 install …`). Bei npm 10.9 tritt beim Auflösen der Peer-Abhängigkeiten von Vitest 5 ein interner Fehler auf; `npm ci` ist davon nicht betroffen.
 

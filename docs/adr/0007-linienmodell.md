@@ -1,6 +1,6 @@
 # ADR-0007: Linienmodell – synchron getaktet mit asynchronem Validierungsmodus
 
-Status: vorgeschlagen (M0) · Datum: 2026-11-27
+Status: angenommen (M0) · Datum: 2026-11-27
 
 ## Kontext
 

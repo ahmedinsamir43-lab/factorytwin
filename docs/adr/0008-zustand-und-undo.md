@@ -1,6 +1,6 @@
 # ADR-0008: Zustand-Stores mit Immer-Patches für Undo/Redo
 
-Status: vorgeschlagen (M0) · Datum: 2026-11-27
+Status: angenommen (M0) · Datum: 2026-11-27
 
 ## Kontext
 

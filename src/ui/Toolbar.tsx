@@ -1,7 +1,7 @@
 import type { PlaceKind } from '../render/scene';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
-import { useEditable } from './editing';
+import { useCanvasEditable, useEditable } from './editing';
 import { sceneRegistry } from './scene-registry';
 import { useT } from './useT';
 
@@ -19,6 +19,10 @@ export function Toolbar() {
   const tool = useUiStore((s) => s.tool);
   const selection = useUiStore((s) => s.selection);
   const editable = useEditable();
+  const canvasEditable = useCanvasEditable();
+  const viewMode = useUiStore((s) => s.viewMode);
+  // Gesperrte Zeichenwerkzeuge verweisen in der Isometrie auf den Hinweis (UI-Review US-309 N5)
+  const isoHint = editable && viewMode === 'iso' ? 'iso-hint' : undefined;
   const canUndo = useScenarioStore((s) => s.past.length > 0);
   const canRedo = useScenarioStore((s) => s.future.length > 0);
   const canDelete = useScenarioStore((s) =>
@@ -45,7 +49,8 @@ export function Toolbar() {
         ⬚ {t('tool.select')}
       </button>
       <button
-        disabled={!editable}
+        disabled={!canvasEditable}
+        aria-describedby={isoHint}
         aria-pressed={tool === 'way'}
         onClick={() => {
           setTool('way');
@@ -56,7 +61,8 @@ export function Toolbar() {
       <label className="place">
         {t('tool.palette')}
         <select
-          disabled={!editable}
+          disabled={!canvasEditable}
+          aria-describedby={isoHint}
           value={tool.startsWith('place:') ? tool.slice(6) : ''}
           onChange={(e) => {
             setTool(e.target.value ? (`place:${e.target.value}` as typeof tool) : 'select');
@@ -91,14 +97,19 @@ export function Toolbar() {
       </button>
       <span className="sep" />
       <button
-        disabled={!editable || selection?.kind !== 'object'}
+        disabled={!canvasEditable || selection?.kind !== 'object'}
+        aria-describedby={isoHint}
         onClick={() => {
           if (selection?.kind === 'object') st().rotateObject(selection.id);
         }}
       >
         ⟳ {t('tool.rotate')}
       </button>
-      <button disabled={!editable || !selection || !canDelete} onClick={remove}>
+      <button
+        disabled={!canvasEditable || !selection || !canDelete}
+        aria-describedby={isoHint}
+        onClick={remove}
+      >
         ✕ {t('tool.delete')}
       </button>
       <span className="sep" />
@@ -117,7 +128,26 @@ export function Toolbar() {
         －
       </button>
       <button onClick={() => sceneRegistry.get()?.fit()}>{t('tool.fit')}</button>
+      <span className="sep" />
+      <div className="view-toggle" role="group" aria-label={t('view.label')}>
+        {(['top', 'iso'] as const).map((m) => (
+          <button
+            key={m}
+            aria-pressed={viewMode === m}
+            onClick={() => {
+              useUiStore.getState().setViewMode(m);
+            }}
+          >
+            {t(`view.${m}`)}
+          </button>
+        ))}
+      </div>
       {!editable && <span className="badge">🔒 {t('tool.locked')}</span>}
+      {editable && viewMode === 'iso' && (
+        <span id="iso-hint" className="badge">
+          {t('view.isoOnly')}
+        </span>
+      )}
     </div>
   );
 }

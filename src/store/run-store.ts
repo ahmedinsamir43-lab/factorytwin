@@ -20,7 +20,7 @@ const defaultFactory: WorkerFactory = () =>
 
 /** Ursache des aktuellen bzw. zuletzt beobachteten Bandstillstands (Befund H4). */
 export interface StopInfo {
-  readonly cause: 'missingPart' | 'overrun';
+  readonly cause: 'missingPart' | 'failure' | 'staffing' | 'overrun';
   readonly station: string;
   readonly parts: readonly string[];
 }
@@ -31,8 +31,15 @@ export const STOP_HOLD_MS = 1500;
 export function stopInfoOf(snapshot: Snapshot): StopInfo | undefined {
   const line = snapshot.lines[0];
   if (!line?.stopped) return undefined;
+  // Ursache nach derselben Regel wie die Verbuchung in der Simulation (Befund K1).
+  if (line.stop)
+    return { cause: line.stop.cause, station: line.stop.station, parts: line.stop.parts };
   const missing = line.waitingFor.find((w) => w.state === 'missingPart');
   if (missing) return { cause: 'missingPart', station: missing.station, parts: missing.parts };
+  const down = line.waitingFor.find((w) => w.state === 'down');
+  if (down) return { cause: 'failure', station: down.station, parts: [] };
+  const unstaffed = line.waitingFor.find((w) => w.state === 'unstaffed');
+  if (unstaffed) return { cause: 'staffing', station: unstaffed.station, parts: [] };
   const working = line.waitingFor[0];
   return working ? { cause: 'overrun', station: working.station, parts: [] } : undefined;
 }
@@ -45,6 +52,8 @@ export interface RunState {
   /** Wanduhrzeit (performance.now) beim Eintreffen des letzten Snapshots, für die Interpolation. */
   snapshotWallMs: number;
   result: RunResult | undefined;
+  /** Szenario, mit dem der aktuelle Lauf gestartet wurde (Metadaten des CSV-Exports, US-306). */
+  scenario: Scenario | undefined;
   error: string | undefined;
   stopInfo: StopInfo | undefined;
   stopInfoUntil: number;
@@ -112,6 +121,7 @@ export const useRunStore = create<RunState>()((set, get) => {
     snapshot: undefined,
     snapshotWallMs: 0,
     result: undefined,
+    scenario: undefined,
     error: undefined,
     stopInfo: undefined,
     stopInfoUntil: 0,
@@ -128,6 +138,7 @@ export const useRunStore = create<RunState>()((set, get) => {
         status: 'idle',
         snapshot: undefined,
         result: undefined,
+        scenario,
         error: undefined,
         stopInfo: undefined,
       });
@@ -156,6 +167,7 @@ export const useRunStore = create<RunState>()((set, get) => {
         status: 'idle',
         snapshot: undefined,
         result: undefined,
+        scenario: undefined,
         error: undefined,
         actualSpeed: 0,
         stopInfo: undefined,

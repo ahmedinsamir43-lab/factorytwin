@@ -99,3 +99,24 @@ export function takeEmpties(slot: SlotState, max: number): number {
 export function onHandPcs(slot: SlotState): number {
   return slot.openPcs + slot.fullLT * slot.qtyPerContainer;
 }
+
+/**
+ * Entnimmt bis zu `n` volle Ladungsträger (Auslagerung, Kommissionierung, Abholung).
+ * Der Abgang zählt als Verbrauch des Platzes (Erhaltungsprüfung). Liefert die entnommene Anzahl.
+ */
+export function dispatchFull(slot: SlotState, n: number): number {
+  if (slot.unlimited) {
+    slot.consumedPcs += n * slot.qtyPerContainer;
+    slot.receivedPcs += n * slot.qtyPerContainer;
+    return n;
+  }
+  const k = Math.min(n, slot.fullLT);
+  slot.fullLT -= k;
+  slot.consumedPcs += k * slot.qtyPerContainer;
+  return k;
+}
+
+/** Bucht leere Ladungsträger am Platz zu (z. B. Leergutplatz). */
+export function receiveEmpties(slot: SlotState, n: number): void {
+  slot.emptyLT += n;
+}

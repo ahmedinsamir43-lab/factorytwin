@@ -1,6 +1,6 @@
 # ADR-0001: Simulationskern als UI-unabhängiges Modul im Web Worker
 
-Status: vorgeschlagen (M0) · Datum: 2026-11-27
+Status: angenommen (M0) · Datum: 2026-11-27
 
 ## Kontext
 

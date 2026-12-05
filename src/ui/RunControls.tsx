@@ -1,7 +1,8 @@
-import { formatSimClock } from '../render/interpolation';
+import { formatCalendarClock, formatSimClock } from '../render/interpolation';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
+import { DisruptionTimeline } from './DisruptionTimeline';
 import { BLOCKING_KINDS } from './editing';
 import { useT } from './useT';
 
@@ -17,6 +18,19 @@ export function RunControls() {
   const actual = useRunStore((s) => s.actualSpeed);
   const time = useRunStore((s) => s.snapshot?.time ?? 0);
   const endTime = useRunStore((s) => s.endTime);
+  const calendar = useScenarioStore((s) => s.scenario?.calendar);
+  const shiftId = useRunStore((s) => s.snapshot?.calendar?.shiftTypeId);
+  const weekdays = t('run.weekdays').split(',');
+  const shiftName = calendar?.shiftTypes.find((x) => x.id === shiftId)?.name;
+  const clockText = calendar
+    ? formatCalendarClock(
+        time,
+        calendar.startWeekday,
+        calendar.startTime ?? '00:00',
+        weekdays,
+        shiftName,
+      )
+    : formatSimClock(time, 6, t('run.day'));
   const error = useRunStore((s) => s.error);
   const blocking = useScenarioStore(
     (s) => s.violations.filter((v) => BLOCKING_KINDS.has(v.kind)).length,
@@ -117,13 +131,12 @@ export function RunControls() {
         )}
       </div>
       <div className="clock">
-        <span className="muted">{t('run.clock')}</span>{' '}
-        <strong>{formatSimClock(time, 6, t('run.day'))}</strong>
-        {endTime > 0 && <progress max={endTime} value={time} aria-label={t('run.clock')} />}
+        <span className="muted">{t('run.clock')}</span> <strong>{clockText}</strong>
         <span className="muted" role="status">
           {t(`run.status.${status}`)}
         </span>
       </div>
+      {endTime > 0 && <DisruptionTimeline endTime={endTime} />}
       {blocking > 0 && (
         <p id="run-blocked" className="error" role="status">
           {t('run.blocked', { n: blocking })}

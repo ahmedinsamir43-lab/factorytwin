@@ -50,7 +50,7 @@ function loopOf(s: Scenario, key: string) {
 }
 
 function supplyIndex(s: Scenario, key: string): number {
-  const i = s.supply.findIndex((p) => `${p.pointOfUseId}/${p.partNo}` === key);
+  const i = s.supply.findIndex((p) => p.kind !== 'jis' && `${p.pointOfUseId}/${p.partNo}` === key);
   expect(i).toBeGreaterThanOrEqual(0);
   return i;
 }
@@ -372,7 +372,10 @@ describe('V-7: Fehlteil über das Ende der Einschwingphase', () => {
     const { readFileSync } = await import('node:fs');
     const demo = scenarioSchema.parse(
       JSON.parse(
-        readFileSync(new URL('../../scenarios/demo-cockpit.json', import.meta.url), 'utf-8'),
+        readFileSync(
+          new URL('../../scenarios/reference/demo-cockpit-v0.json', import.meta.url),
+          'utf-8',
+        ),
       ),
     );
     const k = demo.supply.find((p) => p.kind === 'kanban' && p.partNo === '07-0812');

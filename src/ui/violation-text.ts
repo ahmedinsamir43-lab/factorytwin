@@ -20,6 +20,21 @@ export function violationText(
     return t('rule.unreachableAccessPoint', { a: name(a), b: b ?? '' });
   if (v.kind === 'wayBlocked') return t('rule.wayBlocked', { a: a ?? '', b: name(b) });
   if (v.kind === 'objectOverlap') return t('rule.objectOverlap', { a: name(a), b: name(b) });
+  if (v.kind === 'wayTooNarrow') {
+    const num = (k: string) =>
+      Number(v.detail?.[k] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return t('rule.wayTooNarrow', {
+      a: a ?? '',
+      actual: num('actualM'),
+      required: num('requiredM'),
+    });
+  }
+  if (v.kind === 'unreachableForVehicle') {
+    const kind = String(v.detail?.['vehicle'] ?? 'forklift');
+    const key =
+      kind === 'tugger' ? 'vehicle.tugger' : kind === 'agv' ? 'vehicle.agv' : 'vehicle.forklift';
+    return t('rule.unreachableForVehicle', { vehicle: t(key), a: name(a), b: name(b) });
+  }
   return t('rule.outsideHall', { a: name(a) });
 }
 

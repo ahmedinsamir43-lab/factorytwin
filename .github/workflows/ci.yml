@@ -25,6 +25,8 @@ jobs:
         run: npm run typecheck
       - name: Tests mit Abdeckung
         run: npm run test:coverage
+      - name: Leistungstest ohne Instrumentierung (US-102)
+        run: npx vitest run src/sim/core/simulator.test.ts -t "Leistung"
       - name: Build
         run: npm run build
       - name: Browser für den Smoke-Test

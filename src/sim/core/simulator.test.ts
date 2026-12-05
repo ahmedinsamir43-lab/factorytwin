@@ -8,6 +8,28 @@ interface Ev {
 }
 const describeEv = (e: Ev) => ({ type: e.type, entityId: e.id });
 
+/**
+ * Hold-Modell (Vaucher/Duval 1975): `pending` Ereignisse stehen ständig aus; jedes ausgeführte
+ * Ereignis plant ein Folgeereignis mit pseudozufälliger Verzögerung, bis `total` erreicht ist.
+ */
+function holdModel(pending: number, total: number): { ms: number; events: number } {
+  const sim = new Simulator<Ev>({ describe: describeEv });
+  const ev: Ev = { type: 'hold', id: 'h' };
+  let remaining = total - pending;
+  let x = 0.5;
+  sim.setHandler((_e, s) => {
+    if (remaining > 0) {
+      remaining--;
+      x = (x * 9301 + 0.49297) % 1; // deterministische Pseudo-Verzögerung, nur für den Lasttest
+      s.schedule(x * 10, ev);
+    }
+  });
+  for (let i = 0; i < pending; i++) sim.scheduleAt((i * 10) / pending, ev);
+  const t0 = performance.now();
+  sim.run();
+  return { ms: performance.now() - t0, events: sim.eventCount };
+}
+
 describe('Simulator', () => {
   it('Simulationszeit ist monoton, auch wenn Handler Folgeereignisse planen (Kausalität)', () => {
     fc.assert(
@@ -114,29 +136,34 @@ describe('Simulator', () => {
     expect(sim.step()).toBe(false);
   });
 
-  it('Leistung: 10^6 Ereignisse im Hold-Modell (Regressionsschranke)', () => {
-    const sim = new Simulator<Ev>({ describe: describeEv });
-    const ev: Ev = { type: 'hold', id: 'h' };
-    let remaining = 1_000_000 - 1000;
-    let x = 0.5;
-    sim.setHandler((_e, s) => {
-      if (remaining > 0) {
-        remaining--;
-        x = (x * 9301 + 0.49297) % 1; // deterministische Pseudo-Verzögerung, nur für den Lasttest
-        s.schedule(x * 10, ev);
-      }
-    });
-    for (let i = 0; i < 1000; i++) sim.scheduleAt(i / 100, ev);
-    const t0 = performance.now();
-    sim.run();
-    const ms = performance.now() - t0;
-    console.info(`Hold-Modell: ${sim.eventCount} Ereignisse in ${ms.toFixed(0)} ms`);
-    expect(sim.eventCount).toBe(1_000_000);
-    // US-102: Zielwert < 1 s ohne Instrumentierung. Die Schranke ist eine Regressionsschranke
-    // mit Puffer für geteilte CI-Runner und parallele Worker; unter v8-Coverage läuft der Kern
-    // etwa um den Faktor 2,5 langsamer, im CI mit parallelen Workern wurden 5,1 s gemessen.
-    // Eine algorithmische Regression (z. B. O(n²) statt O(n log n)) überschreitet beide Werte deutlich.
-    expect(ms).toBeLessThan(inject('coverage') ? 15_000 : 3_000);
+  it.skipIf(inject('coverage'))(
+    'Leistung: 10^6 Ereignisse im Hold-Modell (US-102, ohne Instrumentierung)',
+    () => {
+      const { ms, events } = holdModel(1000, 1_000_000);
+      console.info(`Hold-Modell: ${events} Ereignisse in ${ms.toFixed(0)} ms`);
+      expect(events).toBe(1_000_000);
+      // Zielwert US-102: < 1 s in Node. Die Schranke von 5 s ist ein Puffer für geteilte
+      // CI-Runner mit parallelen Workern. Unter v8-Coverage ist die Wandzeit nicht aussagekräftig
+      // (Faktor ≈ 2,5); dort sichert der folgende Komplexitätstest gegen Regressionen ab.
+      expect(ms).toBeLessThan(5000);
+    },
+  );
+
+  it('Komplexität: Aufwand je Ereignis wächst höchstens logarithmisch mit der Warteschlangenlänge', () => {
+    // Maschinenunabhängiges Kriterium: gleiche Ereigniszahl bei 10^3 bzw. 10^4 gleichzeitig
+    // ausstehenden Ereignissen. Binärer Heap: Verhältnis ≈ log(10^4)/log(10^3) ≈ 1,3 (zuzüglich
+    // Cache-Effekte); eine O(n)-Warteschlange (sortiertes Array) läge bei ≈ 10. Bestwert aus drei
+    // Läufen dämpft Störungen durch parallele Worker und Garbage Collection.
+    const best = (pending: number) =>
+      Math.min(...[0, 1, 2].map(() => holdModel(pending, 300_000).ms));
+    best(1000); // Aufwärmen (JIT)
+    const small = best(1000);
+    const large = best(10_000);
+    const ratio = large / small;
+    console.info(
+      `Hold-Modell 3·10^5 Ereignisse: ${small.toFixed(0)} ms (10^3 ausstehend), ${large.toFixed(0)} ms (10^4), Verhältnis ${ratio.toFixed(2)}`,
+    );
+    expect(ratio).toBeLessThan(3);
   });
 
   it('Vorrückbeobachter: vor jedem Uhrsprung mit altem Zeitstand, nie bei gleicher Zeit', () => {

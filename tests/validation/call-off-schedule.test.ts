@@ -147,6 +147,12 @@ function observe(m: FactoryModel, s: Scenario): Observation {
   const onShift = (t: number) => shifts.some((x) => t >= x.startS && t < x.endS);
   const sto = must(lg.storages.get('STO-1'), 'STO-1');
   const parts = [...sto.perLE.keys()];
+  // Abruf nach Verbrauch umfasst die Sachnummern aus der Ladung der Zeitfenster des Lagers (A-31)
+  const ordered = new Map<string, number>();
+  for (const w of windows)
+    if (w.storageId === 'STO-1')
+      for (const l of w.load)
+        if (!ordered.has(l.partNo)) ordered.set(l.partNo, l.containersPerUnit);
   const account = (p: string) => lg.consumedSinceCallOff.get(`STO-1/${p}`) ?? 0;
   const balance = () => {
     const pipe = inboundPipeline(v);
@@ -189,7 +195,7 @@ function observe(m: FactoryModel, s: Scenario): Observation {
     const accBefore = new Map(parts.map((p) => [p, account(p)]));
     const base = new Map<string, number>(); // Ladungsträger je Sachnummer
     if (consumption)
-      for (const [p, cpu] of sto.perLE) {
+      for (const [p, cpu] of ordered) {
         const a = accBefore.get(p) ?? 0;
         base.set(p, a > 0 ? Math.ceil(a / cpu) * cpu : 0);
       }
@@ -236,7 +242,7 @@ function observe(m: FactoryModel, s: Scenario): Observation {
       } else obs.suppressed++;
       // Abrufkonto nach A-31 verrechnet (auch für aktive Sachnummern: kein zweites Bestellen)
       if (consumption)
-        for (const [p, cpu] of sto.perLE) {
+        for (const [p, cpu] of ordered) {
           const after = account(p);
           if (after !== (accBefore.get(p) ?? 0) - (base.get(p) ?? 0))
             fail(`${tag}: Abrufkonto ${p} falsch verrechnet`);
@@ -398,6 +404,30 @@ describe('Lieferabruf je Sachnummer gegen unabhängige Referenz (US-405, A-80)',
       expect(obs.linesLostOffShift).toBe(7 + 24);
       // Wiederholungen nach dem Wochenende werden weiter richtig gezählt (Montag Woche 2)
       expect(at(obs, 'LKW-00#8').offShift).toBe(false);
+    },
+  );
+});
+
+describe('Sachnummer nur im Abruf, in keiner Fensterladung (V-30)', () => {
+  // A-80: Der Abruf ersetzt die Anlieferung der Sachnummer bis zu ihrem letzten Abruftermin, danach
+  // gilt die bisherige Anlieferung. 81-6101 steht hier in keiner Fensterladung, wird also ohne Abruf
+  // weder fest noch nach Verbrauch (A-31) angeliefert; nach u = 9 000 s darf sie nicht mehr kommen.
+  const parts = [
+    ...new Set(loadDemoV1().inbound?.windows.flatMap((w) => w.load.map((l) => l.partNo))),
+  ];
+  it.each(['fixed', 'consumption'] as const)(
+    '%s: nur die Abrufzeile wird angeliefert',
+    (callOff) => {
+      const { obs } = runObserved({
+        callOff,
+        lines: [line('LKW-02', 1, '81-6101', 1, 24)],
+        days: 2,
+        parts: parts.filter((p) => p !== '81-6101'),
+      });
+      const got = [...obs.arrivals]
+        .filter(([, a]) => (a.load.get('81-6101') ?? 0) > 0)
+        .map(([tag, a]) => `${tag}: ${String(a.load.get('81-6101'))}`);
+      expect(got).toEqual(['LKW-02#1: 24']);
     },
   );
 });

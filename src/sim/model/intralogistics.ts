@@ -130,6 +130,8 @@ interface StorageRt {
   readonly capacityLE: number;
   /** Ladungsträger je Ladeeinheit und Sachnummer (aus den Anlieferungen, sonst 1). */
   readonly perLE: Map<string, number>;
+  /** Sachnummern der Fensterladungen: Umfang des Abrufs nach Verbrauch (A-31, V-30). */
+  readonly consumptionParts: ReadonlySet<string>;
   readonly keys: readonly string[];
   /** Disponierte, noch nicht eingelagerte Entladeaufträge (je 1 LE). */
   inbound: number;
@@ -431,6 +433,9 @@ export class Intralogistics {
           for (const l of w.load)
             if (!perLE.has(l.partNo)) perLE.set(l.partNo, l.containersPerUnit);
         }
+        // Sachnummern nur aus dem Lieferabruf erweitern `perLE` (Lagerbelegung in LE), werden aber
+        // nach ihrem letzten Abruftermin nicht nach Verbrauch nachbestellt (V-30).
+        const consumptionParts = new Set(perLE.keys());
         for (const l of s.inbound?.callOffSchedule?.lines ?? []) {
           const w = s.inbound?.windows.find((x) => x.id === l.windowId);
           if (w?.storageId === o.id && !perLE.has(l.partNo))
@@ -439,6 +444,7 @@ export class Intralogistics {
         const st: StorageRt = {
           capacityLE: o.capacityLT,
           perLE,
+          consumptionParts,
           keys: o.slots.map((sl) => keyOf(o.id, sl.partNo)),
           inbound: 0,
           fill: host.stats.register(new TimeWeighted(0)),
@@ -552,8 +558,9 @@ export class Intralogistics {
   ): { partNo: string; units: number; containersPerUnit: number }[] {
     // Jeder Abruf umfasst alle Sachnummern des Lagers, die über die Zeitfenster angeliefert werden;
     // sonst würden Langsamdreher, die nur in wenigen Fenstern stehen, stundenlang nicht nachgeliefert.
-    const parts = this.storages.get(w.storageId)?.perLE ?? new Map<string, number>();
-    return [...parts].map(([partNo, containersPerUnit]) => {
+    const st = this.storages.get(w.storageId);
+    const parts = [...(st?.perLE ?? [])].filter(([p]) => st?.consumptionParts.has(p) === true);
+    return parts.map(([partNo, containersPerUnit]) => {
       const key = keyOf(w.storageId, partNo);
       const acc = this.consumedSinceCallOff.get(key) ?? 0;
       // Aufrunden auf volle LE; die Überlieferung wird als Guthaben mit dem nächsten Abruf verrechnet.

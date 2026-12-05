@@ -16,18 +16,27 @@ import {
 } from './support/logistics-reference';
 
 /**
- * Lieferabruf je Sachnummer (US-405, ADR-0019, A-80), Prüflauf 23.
+ * Lieferabruf je Sachnummer (US-405, ADR-0019, A-80), Prüflauf 23; Übertrag aus schichtfreier Zeit
+ * und Kennzahlen zum Lieferabruf (H-40, H-41) seit Prüflauf 24.
  *
  * Unabhängige Referenz je LKW-Ankunft, aus Szenario und Kalender hergeleitet:
  * - Wiederholung k = eigene Zählung der Ankünfte je Zeitfenster (auch außerhalb der Schichten);
  *   geplante Zeit t_plan = startS + (k − 1) · periodS, unabhängig von `delayS` und `supplierDelay`.
  * - Abrufende je Sachnummer u(p) = max t_plan über alle Abrufzeilen von p (alle Zeitfenster).
  *   p ist bei der Ankunft aktiv, wenn t_plan ≤ u(p).
- * - Außerhalb der Schichten (Kalender, halboffen [Beginn, Ende)) fährt der LKW nicht (A-44).
+ * - Außerhalb der Schichten (Kalender, halboffen [Beginn, Ende)) fährt der LKW nicht (A-44). Die
+ *   Abrufzeilen dieser Wiederholung mit LE > 0 gehen in den Übertrag des Zeitfensters (H-40);
+ *   mehrere Überträge kumulieren.
  * - Sonst Ladung je Sachnummer (in Ladungsträgern): aktive p nur die Abrufzeilen dieser
  *   Wiederholung, übrige p die Basisladung (fest bzw. nach A-31 aus dem Abrufkonto vor der Ankunft:
  *   ⌈Konto / LT je LE⌉ LE bei Konto > 0). Der LKW fährt nicht an, wenn diese Ladung leer ist, die
- *   Basisladung aber nicht.
+ *   Basisladung aber nicht. Hinzu kommt der Übertrag des Zeitfensters, unabhängig davon, ob die
+ *   Sachnummer noch aktiv ist; danach ist der Übertrag leer. Eine Wiederholung mit Übertrag fährt an.
+ * - Kennzahlen ab dem Einschwingende W (H-41): `inbound.trucksCancelledCallOff` = Wiederholungen in
+ *   der Schicht ohne Fahrt; `inbound.callOffCarriedUnits` = LE der Abrufzeilen, die außerhalb der
+ *   Schicht in den Übertrag gehen (gezählt beim Ausfall, auch wenn sie im Lauf nicht mehr kommen).
+ * - Erhaltung der Abrufmengen: Σ Abrufzeilen der eingetroffenen Wiederholungen = direkt angeliefert
+ *   + mit Übertrag angeliefert + Übertrag am Laufende (gegen den Übertrag im Modell geprüft).
  * - Lagerbilanz je Sachnummer: X = Lagerbestand + WE-Pipeline + Abrufkonto. X ändert sich nur bei
  *   einer Ankunft, und zwar um (angeliefert − Basisladung beim Abruf nach Verbrauch) bzw. um
  *   (angeliefert) bei fester Ladung. Beim Abruf nach Verbrauch liegt das Konto einer aktiven
@@ -38,7 +47,13 @@ import {
 const H = 3600;
 const D = 86_400;
 type Line = CallOffSchedule['lines'][number];
-type Logistics = LogisticsView & { readonly trucksSkipped: number };
+type Logistics = LogisticsView & {
+  readonly trucksSkipped: number;
+  readonly callOffCarry: ReadonlyMap<
+    number,
+    readonly { partNo: string; units: number; containersPerUnit: number }[]
+  >;
+};
 
 const line = (
   windowId: string,
@@ -80,6 +95,8 @@ interface Variant {
   readonly parts?: readonly string[];
   /** `delayS` entfernen (Ankunft genau zur geplanten Zeit plus Verzug). */
   readonly exact?: boolean;
+  /** Einschwingphase; das Laufende bleibt bei `days` Tagen. */
+  readonly warmUpS?: number;
 }
 
 function scenario(v: Variant): Scenario {
@@ -100,7 +117,11 @@ function scenario(v: Variant): Scenario {
       callOffSchedule: { source: 'Prüflauf 23', referenceMonday: '2026-12-07', lines: v.lines },
     },
     disruptions: [...(d.disruptions ?? []), ...(v.delays ?? [])],
-    experiment: { ...d.experiment, warmUpS: 0, runLengthS: v.days * D },
+    experiment: {
+      ...d.experiment,
+      warmUpS: v.warmUpS ?? 0,
+      runLengthS: v.days * D - (v.warmUpS ?? 0),
+    },
   });
 }
 
@@ -117,9 +138,20 @@ interface Observation {
   arrived: number;
   suppressed: number;
   offShift: number;
-  /** Ladungsträger aus Abrufzeilen: angeliefert bzw. mit einer Wiederholung außerhalb der Schicht entfallen */
+  /** Ladungsträger aus Abrufzeilen eingetroffener Wiederholungen (LE > 0) */
+  linesTotal: number;
+  /** davon mit der eigenen Wiederholung angeliefert */
   linesDelivered: number;
-  linesLostOffShift: number;
+  /** davon außerhalb der Schicht in den Übertrag gegangen (H-40) */
+  linesCarried: number;
+  /** mit einer späteren Wiederholung angelieferter Übertrag */
+  carryDelivered: number;
+  /** Übertrag je Zeitfenster-Index und Sachnummer (Ladungsträger) */
+  readonly carry: Map<number, Map<string, number>>;
+  /** Referenz der Kennzahlen ab dem Einschwingende (H-41) */
+  cancelledAfterW: number;
+  carriedLEAfterW: number;
+  offShiftAfterW: number;
   checks: number;
 }
 
@@ -170,10 +202,17 @@ function observe(m: FactoryModel, s: Scenario): Observation {
     arrived: 0,
     suppressed: 0,
     offShift: 0,
+    linesTotal: 0,
     linesDelivered: 0,
-    linesLostOffShift: 0,
+    linesCarried: 0,
+    carryDelivered: 0,
+    carry: new Map(),
+    cancelledAfterW: 0,
+    carriedLEAfterW: 0,
+    offShiftAfterW: 0,
     checks: 0,
   };
+  const warmUp = s.experiment.warmUpS;
   const fail = (msg: string) => {
     throw new Error(`${msg} (t = ${String(m.sim.now)})`);
   };
@@ -214,6 +253,8 @@ function observe(m: FactoryModel, s: Scenario): Observation {
       expLoad.set(l.partNo, (expLoad.get(l.partNo) ?? 0) + l.units * l.containersPerUnit);
     }
     const linePcs = myLines.reduce((a, l) => a + l.units * l.containersPerUnit, 0);
+    obs.linesTotal += linePcs;
+    const afterW = t >= warmUp;
     let load = new Map<string, number>();
     if (off) {
       if (created !== 0 || lg.trucksSkipped !== skippedBefore + 1)
@@ -221,8 +262,27 @@ function observe(m: FactoryModel, s: Scenario): Observation {
       for (const p of parts)
         if (account(p) !== accBefore.get(p)) fail(`${tag}: Abrufkonto ${p} außerhalb der Schicht`);
       obs.offShift++;
-      obs.linesLostOffShift += linePcs;
+      if (afterW) obs.offShiftAfterW++;
+      // Übertrag auf die nächste Wiederholung des Fensters in der Schicht (H-40)
+      const c = obs.carry.get(wi) ?? new Map<string, number>();
+      for (const l of myLines)
+        if (l.units > 0) {
+          c.set(l.partNo, (c.get(l.partNo) ?? 0) + l.units * l.containersPerUnit);
+          if (afterW) obs.carriedLEAfterW += l.units;
+        }
+      if (c.size > 0) obs.carry.set(wi, c);
+      obs.linesCarried += linePcs;
     } else {
+      // Übertrag kommt zusätzlich, auch wenn die Sachnummer nicht mehr aktiv ist (H-40)
+      const c = obs.carry.get(wi);
+      let carried = 0;
+      if (c) {
+        for (const [p, n] of c) {
+          expLoad.set(p, (expLoad.get(p) ?? 0) + n);
+          carried += n;
+        }
+        obs.carry.delete(wi);
+      }
       if (lg.trucksSkipped !== skippedBefore)
         fail(`${tag}: in der Schicht als ausgefallen gezählt`);
       const expArrive =
@@ -239,7 +299,11 @@ function observe(m: FactoryModel, s: Scenario): Observation {
           fail(`${tag}: Ladung ${JSON.stringify([...load])}, erwartet ${JSON.stringify([...exp])}`);
         obs.arrived++;
         obs.linesDelivered += linePcs;
-      } else obs.suppressed++;
+        obs.carryDelivered += carried;
+      } else {
+        obs.suppressed++;
+        if (afterW) obs.cancelledAfterW++;
+      }
       // Abrufkonto nach A-31 verrechnet (auch für aktive Sachnummern: kein zweites Bestellen)
       if (consumption)
         for (const [p, cpu] of ordered) {
@@ -266,6 +330,30 @@ function observe(m: FactoryModel, s: Scenario): Observation {
   const finalCheck = () => {
     const x = balance();
     for (const p of parts) if (x.get(p) !== expectedX.get(p)) fail(`Lagerbilanz ${p} am Laufende`);
+    // Übertrag am Laufende: Modell wie Referenz
+    const model = new Map<number, Map<string, number>>();
+    for (const [wi, ls] of lg.callOffCarry) {
+      const c = new Map<string, number>();
+      for (const l of ls) c.set(l.partNo, (c.get(l.partNo) ?? 0) + l.units * l.containersPerUnit);
+      model.set(wi, nonZero(c));
+    }
+    const ref = new Map([...obs.carry].map(([wi, c]) => [wi, nonZero(c)]));
+    const key = (mm: Map<number, Map<string, number>>) =>
+      JSON.stringify([...mm].sort((a, b) => a[0] - b[0]).map(([wi, c]) => [wi, [...c]]));
+    if (key(model) !== key(ref)) fail(`Übertrag am Laufende ${key(model)}, erwartet ${key(ref)}`);
+    // Erhaltung der Abrufmengen
+    const pending = [...obs.carry.values()].reduce(
+      (a, c) => a + [...c.values()].reduce((b, n) => b + n, 0),
+      0,
+    );
+    if (obs.linesTotal !== obs.linesDelivered + obs.carryDelivered + pending)
+      fail(
+        `Abrufmengen: ${String(obs.linesTotal)} ≠ ${String(obs.linesDelivered)} + ${String(obs.carryDelivered)} + ${String(pending)}`,
+      );
+    if (obs.linesCarried !== obs.carryDelivered + pending)
+      fail(
+        `Übertrag: ${String(obs.linesCarried)} ≠ ${String(obs.carryDelivered)} + ${String(pending)}`,
+      );
   };
   (obs as Observation & { finalCheck: () => void }).finalCheck = finalCheck;
   return obs;
@@ -277,8 +365,15 @@ function runObserved(v: Variant, seed = 2026, rep = 0) {
   const obs = observe(m, s) as Observation & { finalCheck: () => void };
   const r = m.run();
   obs.finalCheck();
+  // Kennzahlen zum Lieferabruf (H-41) gegen die Referenz
+  expect(kpi(r, 'inbound.trucksCancelledCallOff')).toBe(obs.cancelledAfterW);
+  expect(kpi(r, 'inbound.callOffCarriedUnits')).toBe(obs.carriedLEAfterW);
+  expect(kpi(r, 'inbound.trucksSkipped')).toBe(obs.offShiftAfterW);
   return { s, obs, r };
 }
+
+const pendingPcs = (obs: Observation) =>
+  [...obs.carry.values()].reduce((a, c) => a + [...c.values()].reduce((b, n) => b + n, 0), 0);
 
 const at = (obs: Observation, tag: string) => must(obs.arrivals.get(tag), tag);
 
@@ -375,7 +470,7 @@ describe('Lieferabruf je Sachnummer gegen unabhängige Referenz (US-405, A-80)',
   );
 
   it.each(['fixed', 'consumption'] as const)(
-    'Woche mit Abrufzeilen außerhalb der Schicht (%s): Wiederholung zählt, Abrufmenge entfällt',
+    'Woche mit Abrufzeilen außerhalb der Schicht (%s): Abrufmenge kommt mit der nächsten Wiederholung in der Schicht (H-40)',
     (callOff) => {
       const lines = [
         ...LINES_A,
@@ -384,7 +479,7 @@ describe('Lieferabruf je Sachnummer gegen unabhängige Referenz (US-405, A-80)',
         // Samstag 18:30: außerhalb der Schicht geplant (der Einleser erzeugt das nicht)
         line('LKW-12', 6, '81-6101', 1, 24),
       ];
-      const { obs } = runObserved({
+      const { obs, r } = runObserved({
         callOff,
         lines,
         days: 8,
@@ -394,18 +489,147 @@ describe('Lieferabruf je Sachnummer gegen unabhängige Referenz (US-405, A-80)',
         ],
       });
       console.info(
-        `[P23 C ${callOff}] Ankünfte ${String(obs.checks)}, angefahren ${String(obs.arrived)}, ` +
+        `[P24 C ${callOff}] Ankünfte ${String(obs.checks)}, angefahren ${String(obs.arrived)}, ` +
           `ohne Fahrt ${String(obs.suppressed)}, außerhalb der Schicht ${String(obs.offShift)}, ` +
-          `LT aus Abrufzeilen angeliefert ${String(obs.linesDelivered)}, entfallen ${String(obs.linesLostOffShift)}`,
+          `LT aus Abrufzeilen direkt ${String(obs.linesDelivered)}, übertragen ${String(obs.linesCarried)}, ` +
+          `davon angeliefert ${String(obs.carryDelivered)}; Kennzahlen ohne Fahrt ` +
+          `${String(kpi(r, 'inbound.trucksCancelledCallOff'))}, übertragen ${String(kpi(r, 'inbound.callOffCarriedUnits'))} LE`,
       );
       expect(obs.checks).toBe(8 * 24);
       expect(at(obs, 'LKW-23#5').offShift).toBe(true);
       expect(at(obs, 'LKW-12#6').offShift).toBe(true);
-      expect(obs.linesLostOffShift).toBe(7 + 24);
+      // beide Zeilen übertragen (7 LT bzw. 24 LT, zusammen 8 LE) und im Lauf angeliefert
+      expect(obs.linesCarried).toBe(7 + 24);
+      expect(kpi(r, 'inbound.callOffCarriedUnits')).toBe(8);
+      expect(obs.carryDelivered).toBe(7 + 24);
+      expect(pendingPcs(obs)).toBe(0);
+      // LKW-12, Wdh. 7 (So) außerhalb der Schicht, Wdh. 8 (Mo) nach dem Abrufende von 81-6101:
+      // Basisladung (fest 24 LT) plus Übertrag 24 LT
+      expect(at(obs, 'LKW-12#7').offShift).toBe(true);
+      expect(at(obs, 'LKW-12#8').offShift).toBe(false);
+      if (callOff === 'fixed') expect(at(obs, 'LKW-12#8').load.get('81-6101')).toBe(48);
+      // LKW-23, Wdh. 6 (So 05:30) und 7 (Mo 05:30) außerhalb der Schicht; Wdh. 8 (Di 05:30) bringt 7 LT
+      // zusätzlich zur Basisladung (81-3001 nach u = Sa 05:30 nicht mehr aktiv)
+      expect(at(obs, 'LKW-23#6').offShift).toBe(true);
+      expect(at(obs, 'LKW-23#7').offShift).toBe(true);
+      if (callOff === 'fixed') expect(at(obs, 'LKW-23#8').load.get('81-3001')).toBe(9 + 7);
       // Wiederholungen nach dem Wochenende werden weiter richtig gezählt (Montag Woche 2)
       expect(at(obs, 'LKW-00#8').offShift).toBe(false);
     },
   );
+});
+
+/**
+ * Grenzfälle H-40 ohne Ankunftsstreuung, Fensterladung beschränkt auf 81-3001, 81-6102, 07-0812:
+ * - LKW-01 (nur 81-3001): Zeilen in Wdh. 6 (Sa) und 7 (So) außerhalb der Schicht ⇒ mehrfacher
+ *   Übertrag auf Wdh. 8 (Mo Woche 2); 81-3001 ist bis u = Di Woche 2 07:30 (Zeile 0 LE in LKW-01,
+ *   Wdh. 9) aktiv, Wdh. 8 entfiele ohne Übertrag.
+ * - LKW-03 (81-3001, 81-6102): Zeile 81-6102 in Wdh. 6 (Sa 09:30) ist zugleich das Abrufende von
+ *   81-6102 ⇒ Übertrag über das Abrufende hinaus: Wdh. 8 bringt Basisladung plus Übertrag.
+ * - LKW-22 (nur 81-3001): Zeile in Wdh. 5 (Sa 04:30, in der Schicht), durch Verzug +2 h außerhalb;
+ *   Wdh. 6 (So) und 7 (Mo 04:30) außerhalb ⇒ Übertrag auf Wdh. 8 (Di 04:30).
+ * - LKW-20 (nur 81-3001): Zeile in Wdh. 7 (So 20:30) ⇒ Wdh. 8 (Mo 20:30).
+ * Laufende nach 7 Tagen (Mo 06:00 Woche 2): Alle Überträge stehen am Laufende noch aus.
+ */
+const LINES_H40: Line[] = [
+  line('LKW-01', 6, '81-3001', 2),
+  line('LKW-01', 7, '81-3001', 3),
+  line('LKW-01', 9, '81-3001', 0),
+  line('LKW-03', 6, '81-6102', 2, 24),
+  line('LKW-22', 5, '81-3001', 6),
+  line('LKW-20', 7, '81-3001', 4),
+];
+const H40: Omit<Variant, 'callOff' | 'days'> = {
+  lines: LINES_H40,
+  parts: ['81-3001', '81-6102', '07-0812'],
+  exact: true,
+  delays: [{ kind: 'supplierDelay', inboundWindowId: 'LKW-22', occurrence: 5, extraDelayS: 2 * H }],
+};
+const H40_LE = 2 + 3 + 2 + 6 + 4;
+const H40_LT = 2 + 3 + 48 + 6 + 4;
+
+describe('Übertrag aus schichtfreier Zeit (H-40) und Kennzahlen zum Lieferabruf (H-41)', () => {
+  it.each(['fixed', 'consumption'] as const)(
+    '%s, 8 d: mehrfacher Übertrag, Übertrag über das Abrufende, in eine sonst entfallende Wiederholung, durch Verzug',
+    (callOff) => {
+      const { obs, r } = runObserved({ ...H40, callOff, days: 8 });
+      console.info(
+        `[P24 D ${callOff}] Ankünfte ${String(obs.checks)}, angefahren ${String(obs.arrived)}, ` +
+          `ohne Fahrt ${String(obs.suppressed)}, außerhalb der Schicht ${String(obs.offShift)}, ` +
+          `übertragen ${String(obs.linesCarried)} LT, angeliefert ${String(obs.carryDelivered)} LT; ` +
+          `Kennzahlen ohne Fahrt ${String(kpi(r, 'inbound.trucksCancelledCallOff'))}, ` +
+          `übertragen ${String(kpi(r, 'inbound.callOffCarriedUnits'))} LE`,
+      );
+      expect(obs.checks).toBe(8 * 24);
+      for (const tag of ['LKW-01#6', 'LKW-01#7', 'LKW-03#6', 'LKW-22#5', 'LKW-22#7', 'LKW-20#7'])
+        expect(at(obs, tag).offShift, tag).toBe(true);
+      expect(at(obs, 'LKW-22#5').t).toBe(81_000 + 4 * D + 2 * H);
+      expect(kpi(r, 'inbound.callOffCarriedUnits')).toBe(H40_LE);
+      expect(obs.linesCarried).toBe(H40_LT);
+      expect(obs.carryDelivered).toBe(H40_LT);
+      expect(pendingPcs(obs)).toBe(0);
+      // mehrfacher Übertrag in eine Wiederholung, die ohne Übertrag entfiele
+      expect(at(obs, 'LKW-01#8').load).toEqual(new Map([['81-3001', 5]]));
+      expect(at(obs, 'LKW-22#8').load).toEqual(new Map([['81-3001', 6]]));
+      expect(at(obs, 'LKW-20#8').load).toEqual(new Map([['81-3001', 4]]));
+      // ohne Übertrag entfällt die Wiederholung weiterhin (H-41)
+      if (callOff === 'fixed') expect(at(obs, 'LKW-01#5').created).toBe(false);
+      expect(kpi(r, 'inbound.trucksCancelledCallOff')).toBeGreaterThan(0);
+      // Übertrag über das Abrufende hinaus: fest Basis 24 LT plus Übertrag 48 LT
+      if (callOff === 'fixed') expect(at(obs, 'LKW-03#8').load).toEqual(new Map([['81-6102', 72]]));
+      else expect(at(obs, 'LKW-03#8').load.get('81-6102') ?? 0).toBeGreaterThanOrEqual(48);
+    },
+  );
+
+  it.each(['fixed', 'consumption'] as const)(
+    '%s, 7 d: Übertrag am Laufende wird gezählt, aber nicht angeliefert',
+    (callOff) => {
+      const { obs, r } = runObserved({ ...H40, callOff, days: 7 });
+      expect(obs.checks).toBe(7 * 24);
+      expect(kpi(r, 'inbound.callOffCarriedUnits')).toBe(H40_LE);
+      expect(obs.carryDelivered).toBe(0);
+      expect(pendingPcs(obs)).toBe(H40_LT);
+    },
+  );
+
+  it('Einschwingende So 06:00: Kennzahlen zählen nur danach (Rücksetzung)', () => {
+    const { obs, r } = runObserved({ ...H40, callOff: 'fixed', days: 8, warmUpS: 6 * D });
+    // nach W: LKW-01, Wdh. 7 (3 LE) und LKW-20, Wdh. 7 (4 LE); davor LKW-01/6, LKW-03/6, LKW-22/5
+    expect(kpi(r, 'inbound.callOffCarriedUnits')).toBe(3 + 4);
+    expect(obs.carryDelivered).toBe(H40_LT);
+    expect(kpi(r, 'inbound.trucksCancelledCallOff')).toBe(obs.cancelledAfterW);
+    expect(obs.cancelledAfterW).toBeGreaterThan(0);
+    expect(obs.cancelledAfterW).toBeLessThan(obs.suppressed);
+  });
+
+  it('Kennzahlen nur mit Lieferabruf mit Zeilen; gleicher Seed ⇒ gleicher Hash mit Übertrag', () => {
+    const d = loadDemoV1();
+    const inbound = must(d.inbound, 'inbound');
+    const none = runModel(d, 2026, 0);
+    const empty = runModel(
+      scenarioSchema.parse({
+        ...d,
+        inbound: {
+          ...inbound,
+          callOffSchedule: { source: '', referenceMonday: '2026-12-07', lines: [] },
+        },
+      }),
+      2026,
+      0,
+    );
+    for (const r of [none, empty]) {
+      expect(r.kpis['inbound.trucksCancelledCallOff']).toBeUndefined();
+      expect(r.kpis['inbound.callOffCarriedUnits']).toBeUndefined();
+    }
+    const s = scenario({ ...H40, callOff: 'consumption', days: 8, exact: false });
+    const a = runModel(s, 2026, 0);
+    const b = runModel(s, 2026, 0);
+    const c = runModel(s, 4711, 0);
+    expect(b.eventLogHash).toBe(a.eventLogHash);
+    expect(b.kpis).toEqual(a.kpis);
+    expect(c.eventLogHash).not.toBe(a.eventLogHash);
+    expect(kpi(a, 'inbound.callOffCarriedUnits')).toBe(H40_LE);
+  });
 });
 
 describe('Sachnummer nur im Abruf, in keiner Fensterladung (V-30)', () => {

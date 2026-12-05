@@ -41,6 +41,47 @@ describe('Lieferabruf im Modell (US-405, A-80)', () => {
       ]),
     });
     expect(r.kpis['inbound.trucks']).toBe(2 + 9);
+    // H-41: die 9 Wiederholungen bis 16:30 ohne Abrufmenge fahren nicht an
+    expect(r.kpis['inbound.trucksCancelledCallOff']).toBe(9);
+    expect(fixed.kpis['inbound.trucksCancelledCallOff']).toBeUndefined();
+  });
+
+  it('Abrufmenge einer Wiederholung außerhalb der Schicht kommt mit der nächsten (H-40)', () => {
+    // LKW-00 (06:30): Wdh. 6 = Sa 06:30 außerhalb der Schicht; nächste in der Schicht: Wdh. 8 = Mo
+    // der Woche 2. Abrufende 81-3001 = Sa 06:30, danach wieder feste Ladung plus Übertrag.
+    const s = scenarioSchema.parse({
+      ...demo,
+      inbound: {
+        windows: onlyPart,
+        callOff: 'fixed',
+        callOffSchedule: schedule([{ windowId: 'LKW-00', occurrence: 6, units: 5 }]),
+      },
+      experiment: { ...demo.experiment, warmUpS: 0, runLengthS: 7 * 86_400 + 3600 },
+    });
+    const r = new FactoryModel(s, new RngStreams(2026, 0)).run();
+    expect(r.kpis['inbound.callOffCarriedUnits']).toBe(5);
+    const base = new FactoryModel(
+      scenarioSchema.parse({ ...s, inbound: { windows: onlyPart, callOff: 'fixed' } }),
+      new RngStreams(2026, 0),
+    ).run();
+    // Mo–Fr ohne Abruf bis Sa 06:30 keine Anlieferung von 81-3001 außer dem Übertrag am Mo 06:30
+    expect(r.kpis['inbound.trucks']).toBe(1);
+    // Der Übertrag wirkt auf die Ladung: gleicher Abruf mit 0 LE ergibt einen anderen Ablauf (H-42)
+    const zero = new FactoryModel(
+      scenarioSchema.parse({
+        ...s,
+        inbound: {
+          windows: onlyPart,
+          callOff: 'fixed',
+          callOffSchedule: schedule([{ windowId: 'LKW-00', occurrence: 6, units: 0 }]),
+        },
+      }),
+      new RngStreams(2026, 0),
+    ).run();
+    expect(zero.kpis['inbound.trucks']).toBe(1);
+    expect(zero.kpis['inbound.callOffCarriedUnits']).toBe(0);
+    expect(r.eventLogHash).not.toBe(zero.eventLogHash);
+    expect(base.kpis['inbound.trucks']).toBeGreaterThan(100);
   });
 
   it('nicht abgerufene Sachnummern werden unverändert angeliefert', () => {

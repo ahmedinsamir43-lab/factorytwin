@@ -19,7 +19,7 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M6          | Abschlussarbeiten: Live-Link, Anzeige zu H-39, Lieferabruf (US-405)              | zusammengeführt (#9) | 100 %       |
 | **Gesamt**  |                                                                                  |                      | **≈ 100 %** |
 
-**Restaufwand:** Alle Stories des Backlogs oberhalb der Schnittlinie sind umgesetzt und zusammengeführt, einschließlich der Abschlussarbeiten M6 (#9) und ihrer Nacharbeiten (#10). Es verbleiben nur Entscheidungen des Autors (Abschnitt 6) sowie die Hinweise H-40 und H-41 ohne Einfluss auf die Richtigkeit.
+**Restaufwand:** Alle Stories des Backlogs oberhalb der Schnittlinie sind umgesetzt und zusammengeführt, einschließlich der Abschlussarbeiten M6 (#9) und ihrer Nacharbeiten (#10). Es verbleiben nur Entscheidungen des Autors (Abschnitt 6).
 
 **Nächster Schritt:** offene Entscheidungen des Autors in Abschnitt 6 (Text zur Person im README); Erweiterungen unterhalb der Schnittlinie nur auf ausdrücklichen Auftrag.
 
@@ -126,16 +126,16 @@ weil die Missionen an seine Kennzahlen kalibriert sind (A-75). Das GIF entsteht 
 Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. `[Quelle erforderlich]` in
 `docs/` am Original verifizieren; GitHub Pages aktivieren; FPS auf realer Hardware messen.
 
-Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little für Verbauort und Supermarkt, A-79). Offen bleiben nur Hinweise ohne Einfluss auf die Richtigkeit, darunter H-39 (`littleDeviation` im kurzen Fenster vom Randterm bestimmt; die Oberfläche bewertet seit M6 nur volle Kalenderwochen), H-40 und H-41 (Lieferabruf, Prüflauf 23).
+Offene Punkte aus der Validierung: keine. V-9 ist seit Prüflauf 22 behoben (A-79), V-30 seit Prüflauf 23; die Hinweise H-39 bis H-42 sind erledigt (H-40 und H-41 in Prüflauf 24: Übertrag von Abrufmengen aus schichtfreier Zeit, Kennzahlen zum Lieferabruf).
 
 ## 5a M6 – Abschlussarbeiten
 
-| Punkt                                                     | Prio  | Stand                                                                                                   |
-| --------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------- |
-| Live-Demo-Link in README (DE/EN), Projektplan nachgeführt | –     | erledigt                                                                                                |
-| H-39: Little-Abweichung der Puffer in der Oberfläche      | –     | erledigt (`358013b`, `f0f8856`); UI-Review H1/H2/M1–M6 behoben                                          |
-| US-405 Vereinfachter Lieferabruf (VDA 4905)               | Could | erledigt (`11e0675`, `b36c054`, ADR-0019, A-80); Prüflauf 23 bestanden (V-30 behoben), offen H-40, H-41 |
-| `docs-writer` und Pull Request                            | –     | erledigt (Dokumentation nachgeführt); Pull Request offen, Merge durch den Autor                         |
+| Punkt                                                     | Prio  | Stand                                                                                                                     |
+| --------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- |
+| Live-Demo-Link in README (DE/EN), Projektplan nachgeführt | –     | erledigt                                                                                                                  |
+| H-39: Little-Abweichung der Puffer in der Oberfläche      | –     | erledigt (`358013b`, `f0f8856`); UI-Review H1/H2/M1–M6 behoben                                                            |
+| US-405 Vereinfachter Lieferabruf (VDA 4905)               | Could | erledigt (`11e0675`, `b36c054`, ADR-0019, A-80); Prüflauf 23 bestanden (V-30 behoben); H-40, H-41 in Prüflauf 24 erledigt |
+| `docs-writer` und Pull Request                            | –     | erledigt (Dokumentation nachgeführt); Pull Request offen, Merge durch den Autor                                           |
 
 ## 6 Entscheidungen und Mitwirkung des Auftraggebers
 
@@ -174,3 +174,4 @@ Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little fü
 | 2026-12-05 | PRs #2 bis #7 zusammengeführt, GitHub Pages aktiv; zwei instabile Tests (Leistungsschranke unter Coverage, ±0 im Welford-Test) mit PR #8 behoben; M6-Abschlussarbeiten begonnen |
 | 2026-12-05 | M6 abgeschlossen: Live-Link, Anzeige zu H-39, US-405 (ADR-0019, A-80); Prüflauf 23 bestanden nach V-30, offen H-40, H-41; Pull Request M6 offen                                 |
 | 2026-12-05 | PR #9 (M6) und #10 (Nacharbeiten) zusammengeführt; Abrufzeitpunkte im Lieferabruf mit Kalenderdatum; Backlog oberhalb der Schnittlinie vollständig                              |
+| 2026-12-05 | H-40/H-41: Übertrag von Abrufmengen aus schichtfreier Zeit und Kennzahlen zum Lieferabruf; Prüflauf 24 bestanden, Logistik-Review realitätsnah                                  |

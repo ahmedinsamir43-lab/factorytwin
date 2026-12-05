@@ -1,33 +1,51 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { MessageKey } from '../i18n';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { CsvExport } from './CsvExport';
 import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
-import { KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
+import { callOffEndS } from '../io/vda4905';
+import { isFullWeeks, KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
-function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
+function KpiTile({
+  def,
+  value,
+  unrated = false,
+  noWarn = false,
+  describedBy,
+}: {
+  def: KpiDef;
+  value: number | undefined;
+  /** Wert nur zur Information, ohne Bewertung (H-39). */
+  unrated?: boolean;
+  /** Warnung unterdrücken, z. B. Little-Prüfung während des Laufs (Randterm noch groß). */
+  noWarn?: boolean;
+  describedBy?: string;
+}) {
   const t = useT();
   const fmt = useNumberFormat();
   const [open, setOpen] = useState(false);
   const label = t(`kpi.${def.key}` as MessageKey);
+  const shortLabel = def.short ? t(`kpi.${def.key}.short` as MessageKey) : label;
   const definition = t(`kpi.${def.key}.def` as MessageKey);
   const shown =
-    value === undefined
+    value === undefined || Number.isNaN(value)
       ? '–'
       : def.format === 'pct'
         ? fmt(value * 100, def.digits)
         : fmt(value, def.digits);
   const unit = def.unit === '' || def.unit === '%' ? def.unit : t(def.unit);
   const warn =
+    !unrated &&
+    !noWarn &&
     value !== undefined &&
     ((def.warnAbove !== undefined && value > def.warnAbove) ||
       (def.warnAbsAbove !== undefined && Math.abs(value) > def.warnAbsAbove));
   return (
-    <div className={warn ? 'kpi warn' : 'kpi'}>
+    <div className={warn ? 'kpi warn' : unrated ? 'kpi info' : 'kpi'}>
       <dt>
-        {label}
+        {shortLabel}
         <button
           className="info"
           aria-expanded={open}
@@ -39,7 +57,7 @@ function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
           ⓘ
         </button>
       </dt>
-      <dd>
+      <dd aria-describedby={describedBy}>
         {warn && (
           <>
             <span className="warn-icon" aria-hidden="true">
@@ -48,7 +66,19 @@ function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
             <span className="sr-only">{t('panel.warnOutOfRange')}: </span>
           </>
         )}
-        {shown} <span className="unit">{unit}</span>
+        {shown}
+        {shown !== '–' && unit !== '' && (
+          <>
+            {' '}
+            <span className="unit">{unit}</span>
+          </>
+        )}
+        {unrated && (
+          <>
+            {' '}
+            <span className="badge unrated">{t('panel.unrated')}</span>
+          </>
+        )}
       </dd>
       {open && <dd className="def">{definition}</dd>}
     </div>
@@ -67,6 +97,16 @@ export function KpiPanel() {
   const inWarmUp = snapshot !== undefined && time < warmUp;
   const kpis = inWarmUp ? undefined : (result?.kpis ?? snapshot?.kpis);
   const when = useFormatWhen();
+  const noteId = useId();
+  const groupId = useId();
+  // Pufferprüfungen: während des Laufs ohne Wert, danach nur bei ganzen Wochen bewertet (H-39)
+  const weeksRated = result !== undefined && isFullWeeks(time - warmUp);
+  const shownWeeksOnly = (d: KpiDef) => !d.weeksOnly || result !== undefined;
+  const bufferNote =
+    !weeksRated && VALIDATION_DEFS.some((d) => d.weeksOnly && kpis?.[d.key] !== undefined);
+  // Lauf mit Lieferabruf kenntlich machen (UI-Review N-M4)
+  const callOffRun = runScenario?.inbound?.callOffSchedule;
+  const callOffUntil = runScenario ? callOffEndS(runScenario) : undefined;
   const partName = (partNo: string) =>
     scenario?.parts.find((p) => p.partNo === partNo)?.description ?? '';
   const partStation = (partNo: string) =>
@@ -91,6 +131,14 @@ export function KpiPanel() {
           })}
         </p>
       )}
+      {snapshot && callOffRun && (
+        <p className="muted small">
+          {t('panel.callOffRun', {
+            source: callOffRun.source || '–',
+            until: callOffUntil === undefined ? '–' : when(callOffUntil),
+          })}
+        </p>
+      )}
       {kpis && (
         <>
           <dl className="kpis">
@@ -99,11 +147,28 @@ export function KpiPanel() {
             ))}
           </dl>
           <h3 className="small">{t('panel.validation')}</h3>
-          <dl className="kpis">
-            {VALIDATION_DEFS.map((d) => (
-              <KpiTile key={d.key} def={d} value={kpis[d.key]} />
-            ))}
-          </dl>
+          <h4 id={groupId} className="small kpi-group-title">
+            {t('panel.littleGroup')}
+          </h4>
+          <div role="group" aria-labelledby={groupId}>
+            <dl className="kpis">
+              {VALIDATION_DEFS.filter((d) => !d.optional || kpis[d.key] !== undefined).map((d) => (
+                <KpiTile
+                  key={d.key}
+                  def={d}
+                  value={shownWeeksOnly(d) ? kpis[d.key] : undefined}
+                  unrated={d.weeksOnly === true && !weeksRated}
+                  noWarn={result === undefined}
+                  describedBy={d.weeksOnly && bufferNote ? noteId : undefined}
+                />
+              ))}
+            </dl>
+          </div>
+          {bufferNote && (
+            <p id={noteId} className="muted small">
+              {t('panel.bufferLittleNote')}
+            </p>
+          )}
         </>
       )}
       {result && runScenario ? (

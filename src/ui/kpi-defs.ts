@@ -13,6 +13,13 @@ export interface KpiDef {
   readonly warnAbsAbove?: number;
   /** Kachel ausblenden, wenn die Kennzahl im Szenario nicht vorkommt (z. B. FTS-Auslastung ohne FTS). */
   readonly optional?: boolean;
+  /** Kurzbezeichnung in einer Gruppe mit gemeinsamer Überschrift (Schlüssel `kpi.<key>.short`). */
+  readonly short?: boolean;
+  /**
+   * Nur zur Information, solange das Auswertungsfenster nicht aus ganzen Wochen besteht (H-39);
+   * während des Laufs ohne Wert.
+   */
+  readonly weeksOnly?: boolean;
   /** Kennzahl seltener Ereignisse (viele Nullen, schiefe Verteilung); im Versuch mit Anteil > 0 (US-302). */
   readonly rare?: boolean;
   /** Teilgröße der vorangehenden Kennzahl („davon …“). */
@@ -124,5 +131,41 @@ export const KPI_DEFS: readonly KpiDef[] = [
 
 /** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */
 export const VALIDATION_DEFS: readonly KpiDef[] = [
-  { key: 'littleDeviation', unit: '%', format: 'pct', digits: 2, warnAbsAbove: 0.05 },
+  { key: 'littleDeviation', unit: '%', format: 'pct', digits: 2, warnAbsAbove: 0.05, short: true },
+  // Pufferbestände (V-9, A-79): Warnschwelle 5 % nur bei Bewertung über volle Kalenderwochen, weil
+  // die Abweichung im kurzen Fenster vom Randterm (R_E − R_A)/T bestimmt wird (H-39).
+  {
+    key: 'lineSide.littleDeviation',
+    unit: '%',
+    format: 'pct',
+    digits: 1,
+    warnAbsAbove: 0.05,
+    optional: true,
+    short: true,
+    weeksOnly: true,
+  },
+  {
+    key: 'supermarket.littleDeviation',
+    unit: '%',
+    format: 'pct',
+    digits: 1,
+    warnAbsAbove: 0.05,
+    optional: true,
+    short: true,
+    weeksOnly: true,
+  },
 ];
+
+/** Länge einer Kalenderwoche in s; Bezug der Pufferprüfung (Schichtkalender wochenperiodisch). */
+export const WEEK_S = 7 * 86_400;
+
+/**
+ * Prüft, ob ein Auswertungsfenster aus vollen Kalenderwochen besteht (Toleranz 1 s). Nur dann
+ * beginnen und enden die Pufferbestände in derselben Wochenphase, und der Randterm der
+ * Little-Prüfung verschwindet asymptotisch (H-39).
+ */
+export function isFullWeeks(windowS: number): boolean {
+  if (!(windowS >= WEEK_S - 1)) return false;
+  const rest = windowS % WEEK_S;
+  return rest < 1 || WEEK_S - rest < 1;
+}

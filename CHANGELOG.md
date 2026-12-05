@@ -2,6 +2,20 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – M6 (Branch `claude/m6-abschluss`)
+
+### Neu
+
+- US-405 (Could): vereinfachter Lieferabruf in Anlehnung an VDA 4905 (Satzarten 511, 512, 513/514, 519 als Textdatei mit Trennzeichen; **kein** normgerechter Leser). Einleser `src/io/vda4905.ts`, Dialog `src/ui/CallOffDialog.tsx` mit Bezugsdatum (Montag der Simulationswoche 1), Hinweisen und Musterdatei, Übernahme als rückgängig machbarer Schritt, in Missionen gesperrt. Neues optionales Schemafeld `inbound.callOffSchedule` (`schemaVersion` bleibt 1, bestehende Szenarien bleiben gültig). Wirkung je Sachnummer: Der Abruf ersetzt die Anlieferung der abgerufenen Sachnummern bis zu ihrem letzten Abruftermin, übrige Sachnummern bleiben unverändert; eine Menge 0 verlängert die Wirkung; die Musterdatei ist wirkungsneutral (JJMMTT). Kennzeichnung in den Kennzahlen (`panel.callOffRun`) und im CSV-Export (Metadatenfeld `call_off`) (ADR-0019, A-80).
+- Prüflauf 23 (`sim-validator`): bestanden nach Korrektur V-30; offene Hinweise H-40 und H-41 (`docs/validierung.md`).
+- Live-Demo-Link in `README.md` und `README.en.md`.
+- H-39: Die Oberfläche zeigt die Little-Abweichung der Puffer (Verbauort, Supermarkt) nur über volle Kalenderwochen; sonst „nicht bewertet“, Schwelle 5 % (A-79).
+
+### Geändert
+
+- Simulation (`src/sim/model/intralogistics.ts`): Ladung je Ankunft aus dem Abruf; beim Abruf nach Verbrauch werden nur Sachnummern der Fensterladungen des Lagers nachbestellt (`consumptionParts`, V-30). Ohne Abruf bleibt das Verhalten bitgleich (42 von 42 Läufen).
+- Die Zurückstellung von US-405 aus M4 ist aufgehoben.
+
 ## [Unreleased] – CI-Stabilität (Branch `claude/ci-stabilitaet`)
 
 ### Behoben

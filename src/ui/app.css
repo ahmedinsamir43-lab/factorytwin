@@ -707,6 +707,20 @@ table.small td {
   color: var(--text-muted);
 }
 
+.kpi.info dd {
+  color: var(--text-muted);
+}
+.kpi .badge.unrated {
+  font-size: 0.75em;
+  font-weight: normal;
+  vertical-align: middle;
+}
+.kpi-group-title {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .kpi.warn {
   outline: 2px solid var(--error);
   outline-offset: 2px;
@@ -1667,6 +1681,7 @@ button.primary[aria-disabled='true'] {
   vertical-align: top;
 }
 
+.import-dialog th.num,
 .import-dialog td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -1681,6 +1696,65 @@ button.primary[aria-disabled='true'] {
   display: flex;
   justify-content: flex-end;
   margin-top: 0.6rem;
+}
+
+/* Lieferabruf (US-405, UI-Review H1–H4) */
+.import-dialog tr.muted {
+  color: var(--text-muted);
+}
+
+.calloff-steps {
+  font-weight: 600;
+  margin: 0.4rem 0;
+}
+
+.calloff-method summary {
+  cursor: pointer;
+}
+
+.calloff-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.3rem 0.6rem;
+  margin: 0.6rem 0;
+  background: var(--badge);
+  border-radius: 4px;
+}
+
+.calloff-active p {
+  margin: 0;
+}
+
+.calloff-warnings {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+}
+
+.calloff-warnings summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.calloff-actions {
+  position: sticky;
+  bottom: -1rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0 0.2rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.calloff-actions [role='status'] {
+  margin: 0 auto 0 0;
+}
+
+.menu-badge {
+  margin-left: 0.35rem;
 }
 
 /* Planungsparameter: Benennung, Abweichung zur Ausgangslage (UI-Review US-402 H3, M3, N7) */

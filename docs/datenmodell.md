@@ -45,7 +45,11 @@ interface Scenario {
   supply: SupplyPolicy[]; // Steuerungsprinzip je (Sachnummer, Verbauort)
   fleet: Vehicle[];
   tuggerRoutes: TuggerRoute[];
-  inbound?: { windows: InboundWindow[]; callOff?: 'fixed' | 'consumption' }; // Standard fixed (A-31)
+  inbound?: {
+    windows: InboundWindow[];
+    callOff?: 'fixed' | 'consumption'; // Standard fixed (A-31)
+    callOffSchedule?: CallOffSchedule; // Lieferabruf (US-405, A-80); wirkt je Sachnummer
+  };
   calendar?: ShiftModel; // ohne Kalender: Dauerbetrieb
   personnel?: { roles: PersonnelRole[]; staffing: Staffing[] }; // ohne Personal: unbegrenzt besetzt
   disruptions?: Disruption[]; // geplante Störereignisse (US-209)
@@ -403,6 +407,22 @@ interface InboundWindow {
 // inbound.callOff = 'fixed': Ladung wie in `load`; 'consumption': je Sachnummer die seit dem letzten Abruf
 // ausgelagerten Ladungsträger, aufgerundet auf volle LE; `load.units` ist dann nur Planwert (A-31).
 
+// Lieferabruf (US-405, ADR-0019, A-80): Anliefermengen je Zeitfensterwiederholung, erzeugt aus einem
+// vereinfachten Lieferabruf in Anlehnung an VDA 4905. Für jede abgerufene Sachnummer ersetzt er deren
+// Anlieferung bis zu ihrem letzten Abruftermin; übrige Sachnummern nach `callOff` unverändert. Eine
+// Wiederholung fährt nicht an, wenn ihre Ladung erst durch den Abruf leer wird.
+interface CallOffSchedule {
+  source: string; // Abrufnummer, Lieferant, Abrufdatum (nur Information)
+  referenceMonday: string; // ISO-Datum des Montags der Simulationswoche 1
+  lines: Array<{
+    windowId: string;
+    occurrence: number; // 1 = erste Anlieferung, wie bei supplierDelay
+    partNo: string;
+    units: number; // LE, ≥ 0
+    containersPerUnit: number;
+  }>; // je (windowId, occurrence, partNo) höchstens eine Zeile
+}
+
 // Geplante Störereignisse (US-209, A-52)
 type Disruption =
   | { kind: 'supplierDelay'; inboundWindowId: string; occurrence: number; extraDelayS: number } // occurrence: 1 = erste Anlieferung
@@ -671,9 +691,9 @@ Beispiel: „Steigere die Ausbringung um 5 % ohne zweiten Routenzug“ entsprich
 
 ## 5 Importformate (M4)
 
-Teilestamm und Stückliste sind mit US-404 umgesetzt (A-76, ADR-0018); der Lieferabruf (US-405) ist zurückgestellt und hier nur als Entwurf beschrieben. CSV nach RFC 4180 mit „;“, „,“ oder Tabulator (aus der Kopfzeile erkannt), UTF-8 oder Windows-1252; JSON als Feld von Objekten mit den Feldnamen des Szenarios (`partNo`, `description`, `containerTypeId`, `qtyPerContainer`, `variantSpecific` bzw. `productVariantId`, `stationId`, `partNo`, `qtyPerUnit`). Spaltenüberschriften werden über Synonyme zugeordnet, die Kopfzeilen unten sind die Standardnamen.
+Teilestamm und Stückliste sind mit US-404 umgesetzt (A-76, ADR-0018); der vereinfachte Lieferabruf ist mit US-405 umgesetzt (A-80, ADR-0019). CSV nach RFC 4180 mit „;“, „,“ oder Tabulator (aus der Kopfzeile erkannt), UTF-8 oder Windows-1252; JSON als Feld von Objekten mit den Feldnamen des Szenarios (`partNo`, `description`, `containerTypeId`, `qtyPerContainer`, `variantSpecific` bzw. `productVariantId`, `stationId`, `partNo`, `qtyPerUnit`). Spaltenüberschriften werden über Synonyme zugeordnet, die Kopfzeilen unten sind die Standardnamen.
 
 - **Teilestamm (CSV):** `Sachnummer;Bezeichnung;Ladungsträger;Füllmenge;variantenabhängig`
 - **Stückliste/Bedarfe (CSV):** `Variante;Station;Sachnummer;Menge_je_Einheit`
-- **Vereinfachter Lieferabruf (zurückgestellt, US-405):** ein JSON- oder Festlängenformat, _angelehnt an_ die Struktur des VDA-4905-Lieferabrufs (Kopf: Lieferant, Werk, Abrufnummer; Positionen: Sachnummer, Abrufmengen je Termin). Es ist **keine** normkonforme Implementierung. VDA 4905 gilt als durch EDIFACT-basierte Empfehlungen (VDA 4984 / Global DELFOR) abgelöst `[Quelle prüfen]`. Die Bedarfe werden aus den Abrufmengen und Terminen in Anlieferzeitfenster überführt.
+- **Vereinfachter Lieferabruf (US-405, ADR-0019):** Textdatei mit Trennzeichen, _angelehnt an_ die Satzarten des VDA-4905-Lieferabrufs (511 Vorsatz: Abrufnummer, Lieferant, Abrufdatum; 512 Sachnummer mit optionaler Abladestelle bzw. Lagerort; 513/514 bis zu fünf Paare aus Termin und Menge in Stück; 519 Nachsatz). Es ist **keine** normkonforme Implementierung. VDA 4905 gilt als durch EDIFACT-basierte Empfehlungen (VDA 4984 / Global DELFOR) abgelöst. Die Abrufmengen werden nach A-80 auf Zeitfensterwiederholungen abgebildet und als `inbound.callOffSchedule` gespeichert.
 - Alle Importe werden mit Zod validiert. Der Fehlerbericht nennt Zeile, Feld und Ursache als Fehlercode (`RowErrorCode`), den die Oberfläche übersetzt.

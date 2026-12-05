@@ -12,6 +12,7 @@ import { useUiStore, type MainView, type ThemePref } from '../store/ui-store';
 import { CanvasView } from './CanvasView';
 import { downloadText } from './download';
 import { GuidedTour } from './GuidedTour';
+import { CallOffDialog } from './CallOffDialog';
 import { ImportDialog } from './ImportDialog';
 import { markTourSeen, tourSeen } from './tour';
 import { Inspector } from './Inspector';
@@ -60,6 +61,7 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadError, setLoadError] = useState<string>();
   const [importOpen, setImportOpen] = useState(false);
+  const [callOffOpen, setCallOffOpen] = useState(false);
   // Geführte Einführung (US-406): beim ersten Besuch automatisch, sonst über den Kopf
   const [tourStep, setTourStep] = useState<number | undefined>(() => (tourSeen() ? undefined : 0));
   const tourButton = useRef<HTMLButtonElement>(null);
@@ -217,6 +219,24 @@ export function App() {
             <ImportDialog
               onClose={() => {
                 setImportOpen(false);
+              }}
+            />
+          )}
+          <button
+            onClick={() => {
+              setCallOffOpen(true);
+            }}
+            disabled={!scenario}
+          >
+            {t('menu.callOff')}
+            {scenario?.inbound?.callOffSchedule && (
+              <span className="badge menu-badge">{t('menu.callOffActive')}</span>
+            )}
+          </button>
+          {callOffOpen && (
+            <CallOffDialog
+              onClose={() => {
+                setCallOffOpen(false);
               }}
             />
           )}

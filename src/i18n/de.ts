@@ -71,9 +71,18 @@ export const de = {
     'Mittlerer Zeitanteil „arbeitet“ über alle Stationen an der verfügbaren Zeit im Auswertungszeitraum (ohne Pausen, schichtfreie Zeit und fehlende Besetzung; Störungen zählen als verfügbar).',
   'kpi.wipMean': 'Umlaufbestand (WIP)',
   'kpi.wipMean.def': 'Zeitgewichteter Mittelwert der Einheiten in der Linie.',
-  'kpi.littleDeviation': 'Little-Prüfung',
+  'kpi.littleDeviation': 'Little-Prüfung Linie',
+  'kpi.littleDeviation.short': 'Linie',
   'kpi.littleDeviation.def':
-    'Relative Abweichung (L − λ·W) / L; nahe 0 bedeutet konsistente Kennzahlen.',
+    'Prüft L = λ·W für die Linie: Umlaufbestand = Ausbringung × Durchlaufzeit; relative Abweichung (L − λ·W) / L, nahe 0 bedeutet konsistente Kennzahlen.',
+  'kpi.lineSide.littleDeviation': 'Little-Prüfung Verbauort',
+  'kpi.lineSide.littleDeviation.short': 'Verbauort',
+  'kpi.lineSide.littleDeviation.def':
+    'Prüft L = λ·W für den Stückbestand aller begrenzten Plätze an Linienregalen und GLT-Bereitstellflächen: L mittlerer Bestand, λ Entnahmen je Zeiteinheit, W mittlere Liegezeit eines Stücks. Nur über ganze Wochen aussagekräftig.',
+  'kpi.supermarket.littleDeviation': 'Little-Prüfung Supermarkt',
+  'kpi.supermarket.littleDeviation.short': 'Supermarkt',
+  'kpi.supermarket.littleDeviation.def':
+    'Prüft L = λ·W für den Stückbestand aller begrenzten Supermarktplätze: L mittlerer Bestand, λ Entnahmen je Zeiteinheit, W mittlere Liegezeit eines Stücks. Nur über ganze Wochen aussagekräftig.',
   'kpi.stopShare': 'Bandstillstand',
   'kpi.stopShare.def':
     'Anteil der Betriebszeit der Linie (ohne Pausen und schichtfreie Zeit), in der sie wegen Störung, Personalmangel, Fehlteil oder Taktüberschreitung stand; ein bei Laufende andauernder Stillstand zählt mit.',
@@ -162,7 +171,12 @@ export const de = {
   'run.stopBanner.overrun': 'Band steht – Taktüberschreitung an {station}',
   'run.stopBanner.failure': 'Band steht – Störung an {station}',
   'panel.period': 'Auswertung: {from} bis {to} ({h} h)',
+  'panel.callOffRun': 'Mit Lieferabruf {source} (wirksam bis {until}).',
   'panel.validation': 'Validierung',
+  'panel.littleGroup': 'Little-Prüfung (L = λ·W)',
+  'panel.unrated': 'nicht bewertet',
+  'panel.bufferLittleNote':
+    'Verbauort und Supermarkt: nur zur Information. Solange der Auswertungszeitraum nicht aus ganzen Wochen besteht (7 Tage oder ein Vielfaches), prägen Anfangs- und Endbestand die Abweichung. Sie weist dann nicht auf einen Fehler hin und wird nicht bewertet.',
   'panel.objects': 'Objekte im Layout',
   'panel.way': 'Verkehrsweg',
   'panel.width': 'Breite (m)',
@@ -756,6 +770,72 @@ export const de = {
   'lever.staff.more': 'Eine Person mehr: {role}',
   'lever.staff.less': 'Eine Person weniger: {role}',
   'lever.staff.specific': 'weitere Regeln für einzelne Schichten',
+  // Lieferabruf (US-405)
+  'menu.callOff': 'Lieferabruf einlesen …',
+  'menu.callOffActive': 'aktiv',
+  'callOff.title': 'Lieferabruf einlesen (vereinfacht)',
+  'callOff.steps': '1. Datei wählen · 2. Bezugsdatum prüfen · 3. Vorschau prüfen und übernehmen',
+  'callOff.method': 'Vorgehen und Vereinfachungen',
+  'callOff.intro':
+    'Liest einen Lieferabruf mit den Satzarten 511 (Vorsatz), 512 (Sachnummer), 513/514 (Termin und Menge in Stück) und 519 (Nachsatz) und verteilt die Abrufmengen auf die Anlieferzeitfenster des Szenarios. Tagesmengen werden gleichmäßig auf die Zeitfenster des Tages innerhalb der Schichten verteilt, Termine mit Uhrzeit dem letzten Zeitfenster zu oder vor dem Termin zugeordnet; eine Menge 0 bedeutet „an diesem Termin nicht liefern“; Stück werden je Sachnummer fortlaufend auf volle Ladeeinheiten aufgerundet.',
+  'callOff.simplified':
+    'Vereinfachtes Format in Anlehnung an VDA 4905, kein normgerechter Lieferabruf: Fortschrittszahlen, Rückstände, Freigaben (Satzart 515), Packmittel- und Textsätze sowie die Unterscheidung von Fix- und Vorschauhorizont werden nicht ausgewertet. Termine gelten als Ankunftstermine ohne Transportzeit; die Uhrzeit ist eine Erweiterung in Anlehnung an den Feinabruf (VDA 4915).',
+  'callOff.noWindows':
+    'Das Szenario hat keine Anlieferzeitfenster; ein Lieferabruf lässt sich nicht abbilden.',
+  'callOff.active': 'Aktiver Lieferabruf: {source}, {n} Lieferpositionen.',
+  'callOff.remove': 'Lieferabruf entfernen',
+  'callOff.removeLabel': 'Lieferabruf entfernen',
+  'callOff.removed': 'Lieferabruf entfernt.',
+  'callOff.monday': 'Bezugsdatum: Montag der Simulationswoche 1',
+  'callOff.mondayHint':
+    'Kalenderdatum, auf das Woche 1 des Schichtkalenders fällt; vorbelegt mit dem Montag der Woche des frühesten Termins. Simulationsbeginn damit: {start}.',
+  'callOff.mondayInvalid': 'Das Bezugsdatum muss ein Montag sein.',
+  'callOff.parseFailed': '{name}: {n} Fehler, nichts übernommen.',
+  'callOff.summary':
+    '{file} – Abruf {no} von Lieferant {supplier}: Sachnummern {ok} von {parts} abbildbar, {lt} LE; Abruf wirksam bis {until}.',
+  'callOff.loaded': 'Geladen: {name}',
+  'callOff.runShort':
+    'Der Simulationslauf endet {end} und erfasst nur {k} von {n} Lieferpositionen des Abrufs; spätere Termine wirken nicht auf die Kennzahlen.',
+  'callOff.templateFile': 'lieferabruf-vorlage.csv',
+  'callOff.impact':
+    'Wirkung: Der Abruf ersetzt die Anlieferung der abgerufenen Sachnummern bis zu ihrem letzten Abruftermin; alle übrigen Sachnummern werden unverändert angeliefert. Eine Zeitfensterwiederholung, deren Ladung erst durch den Abruf leer wird, fährt nicht an.',
+  'callOff.tableCaption': 'Anliefermengen je Sachnummer',
+  'callOff.col.part': 'Sachnummer',
+  'callOff.col.pcs': 'Stück',
+  'callOff.col.units': 'LE',
+  'callOff.col.deliveries': 'Lieferpositionen',
+  'callOff.col.dropped': 'verworfen (Stück)',
+  'callOff.warnings': 'Hinweise ({n})',
+  'callOff.warnGroup.unknownPart': 'Sachnummer unbekannt ({n})',
+  'callOff.warnGroup.noWindow': 'Kein zuständiges Zeitfenster ({n})',
+  'callOff.warnGroup.beforeStart': 'Rückstand vor Simulationsbeginn ({n})',
+  'callOff.warnGroup.shifted': 'Auf früheres Zeitfenster verschoben ({n})',
+  'callOff.moreWarnings': '… und {n} weitere Hinweise',
+  'callOff.unloadingPoint': 'Abladestelle bzw. Lagerort',
+  'callOff.warn.unknownPart': '{part}: Sachnummer nicht im Teilestamm; {qty} Stück verworfen.',
+  'callOff.warn.noWindow':
+    '{part}: kein Zeitfenster liefert diese Sachnummer{ref}; {qty} Stück verworfen.',
+  'callOff.warn.beforeStart':
+    '{part}, {ref}: Termin vor Simulationsbeginn (realer Rückstand, sofort zu liefern); {qty} Stück im Modell verworfen.',
+  'callOff.warn.shifted':
+    '{part}, {ref}: kein Zeitfenster innerhalb der Schichten an diesem Tag; {qty} Stück mit dem letzten Zeitfenster davor angeliefert.',
+  'callOff.apply': 'Lieferabruf übernehmen',
+  'callOff.undo': 'Rückgängig',
+  'callOff.undoLabel': 'Lieferabruf einlesen',
+  'callOff.done': 'Übernommen: {n} Lieferpositionen.',
+  'callOff.undone': 'Letzter Schritt rückgängig gemacht.',
+  'callOff.err.empty': 'Datei ist leer.',
+  'callOff.err.header': 'Satz {detail} vor dem Vorsatz 511 oder Vorsatz doppelt.',
+  'callOff.err.recordType': 'Unbekannte Satzart „{detail}“ (erwartet 511, 512, 513, 514, 519).',
+  'callOff.err.orphanPositions': 'Satz {detail} ohne vorangehenden Sachnummernsatz 512.',
+  'callOff.err.pairs':
+    'Abrufpositionen: 1 bis 5 Paare aus Termin und Menge erwartet ({detail} Felder).',
+  'callOff.err.date': 'Ungültiger Termin „{detail}“ (JJJJ-MM-TT, JJMMTT oder JJJJ-MM-TT HH:MM).',
+  'callOff.err.qty': 'Ungültige Menge „{detail}“ (ganze Stückzahl ≥ 0).',
+  'callOff.err.partNo': 'Sachnummernsatz 512 ohne Sachnummer.',
+  'callOff.err.duplicatePart': 'Sachnummer {detail} mehrfach; je Sachnummer ein Satz 512.',
+  'callOff.err.afterEnd': 'Satz {detail} nach dem Nachsatz 519.',
+  'callOff.err.missingEnd': 'Nachsatz 519 fehlt.',
   // Stammdatenimport (US-404)
   'menu.import': 'Stammdaten importieren …',
   'import.title': 'Teilestamm und Stückliste importieren',

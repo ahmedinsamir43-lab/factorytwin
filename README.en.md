@@ -1,12 +1,12 @@
 # FactoryTwin
 
-[Deutsche Version](README.md)
+[Deutsche Version](README.md) · **[Live demo in the browser](https://ahmedinsamir43-lab.github.io/factorytwin/)** (GitHub Pages, no installation required)
 
 ## Summary
 
 FactoryTwin is a browser-based application for layout planning and discrete-event material flow simulation of an automotive pre-assembly area (demo: cockpit pre-assembly from an OEM perspective). A hall layout is edited on a 1 m grid, the supply of the assembly line by kanban and tugger train runs reproducibly in accelerated time, and key figures such as output, lead time and line stoppage caused by missing parts are shown live. The project is a **digital model** (no coupling to real data, see section “Classification”); all scenario data is synthetic.
 
-**Status:** Milestones M1 to M5 implemented: simulation core and editor (M1), material handling equipment, warehouse, failures, shifts and staffing (M2), analysis with replications and variant comparison (M3), missions and master data import (M4), documentation, demo and smoke test (M5). The pull requests per milestone await approval by the author.
+**Status:** Milestones M1 to M6 implemented: simulation core and editor (M1), material handling equipment, warehouse, failures, shifts and staffing (M2), analysis with replications and variant comparison (M3), missions and master data import (M4), documentation, demo and smoke test (M5), final work with the simplified delivery call-off (M6). M1 to M5 have been approved and merged into `main`, M6 is open as a pull request for approval; every state on `main` is published automatically as the live demo.
 
 ## Demonstration
 
@@ -83,13 +83,18 @@ The analysis is on the “Analysis” tab (next to “Layout”). All analyses r
 - **Missions** (US-402, US-403): four tasks on the demo scenario (missing parts, logistics costs, stock at the point of use, tugger train outage) with targets, restrictions (vehicles, staff, shift plan, fixed objects), investment budget and score with breakdown (A-72, A-74, A-75, A-78). A mission counts as fulfilled only when the lower bound of the paired confidence interval reaches the target (A-73). Planning levers in the editor: number of cards per kanban loop, tugger train cycle, vehicles and base staffing (A-71). Restrictions block violating changes in the editor ([ADR-0017](docs/adr/0017-missionsmodell.md), German).
 - **Master data import** (US-404): part master and bill of materials from CSV or JSON with column mapping, error report per row and adoption as an undoable step; before adoption the dialog shows the effect (new, changed, unchanged, removed); an unclosed quotation mark in the CSV is reported with its row; blocked in missions (A-76, [ADR-0018](docs/adr/0018-stammdatenimport.md), German).
 - **Guided introduction** (US-406): five steps along the demonstration, non-modal and skippable (A-77).
-- **Deferred:** simplified delivery call-off (US-405, Could); rationale in [docs/projektplan.md](docs/projektplan.md) (German). The mission values are tied to the demo scenario; changes to the demo require recalibration (tests in `src/game/missions.test.ts`).
+- The mission values are tied to the demo scenario; changes to the demo require recalibration (tests in `src/game/missions.test.ts`).
 
 ### Implemented in M5 (US-501 to US-505)
 
 - Bilingual README, final validation report with date and commit hash, demo GIF along the script, English user interface with consistent terminology, Playwright smoke test (load demo, run to end, output > 0) in CI.
 
-Not implemented are the Could stories below the cut line and US-405 (delivery call-off). Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
+### Implemented in M6 (final work, US-405)
+
+- **Simplified delivery call-off** (US-405, Could): reads a delimited text file _modelled on_ the record types of the VDA 4905 delivery call-off (511, 512, 513/514, 519); this is **not a standard-compliant VDA 4905 reader**. The call-off quantities are mapped onto the existing delivery time windows (no supplier model) and take effect per part number up to its last call-off date; a quantity of 0 extends the effect. The dialog shows notes on the mapping and offers an effect-neutral sample file; an active call-off is flagged in the KPIs and in the CSV export (metadata field `call_off`); adoption is undoable and blocked in missions (A-80, [ADR-0019](docs/adr/0019-lieferabruf-vda4905-vereinfacht.md), German).
+- **Little's law check for buffers** (H-39): the user interface rates the Little deviation of the point of use and the supermarket only over full calendar weeks and otherwise shows “not rated”; threshold 5 % (A-79).
+
+Not implemented are the Could stories below the cut line. Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
 
 ## Technical background
 
@@ -201,7 +206,8 @@ FactoryTwin is a **digital model**: all input data is entered manually (scenario
 - Analysis (M3): confidence intervals apply to each KPI individually, without correction for multiple comparisons; “no difference demonstrated” is not proof of equivalence (A-62, A-63). The warm-up period is not determined automatically; the Welch card is a visual check (A-69). Variant A is lost when the page is reloaded (A-63). Heatmap, traffic flow, from-to matrix and Sankey diagram evaluate a single run, not the mean over replications (A-65, A-66). The from-to matrix uses the shortest path, not the distance actually driven, and adds KLT and GLT without weighting (A-66).
 - Isometric view: display only, with flat heights per object kind (A-68); overlapping footprints can be hidden incorrectly, and vehicles are not hidden by boxes. The frame rate was measured only in a headless browser with software rendering; a measurement on target hardware is outstanding (ADR-0016).
 - The demo scenario settles more slowly from the full initial stock of the supermarket bins than the line; the 3.5 h warm-up is just before the read-off end (≈ 4 h, A-69). Recalibration was dispensed with because the missions are calibrated to the KPIs of the demo scenario (A-75).
-- `littleDeviation` per area (line side, supermarket) is dominated by the boundary term of order W/T in a short evaluation window (demo, 24 h: supermarket −2.1 %, W ≈ 6.5–8 h) and is meaningful only over full calendar weeks (H-39, A-79). Further open notes on the analysis: see section “Validation”.
+- `littleDeviation` per area (line side, supermarket) is dominated by the boundary term of order W/T in a short evaluation window (demo, 24 h: supermarket −2.1 %, W ≈ 6.5–8 h) and is meaningful only over full calendar weeks (H-39, A-79); the user interface therefore rates only full calendar weeks.
+- Delivery call-off (US-405): simplified format without fixed field lengths, without cumulative quantities, backlogs and releases; effect per part number, not per supplier or unloading point; call-off quantities outside a shift lapse (H-40) (A-80, ADR-0019). Further open notes on the analysis: see section “Validation”.
 - All default parameters without a source have the status **assumption** (“Annahme”); references marked `[Quelle prüfen]` (source to be verified) still have to be checked against the original ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, start, tests

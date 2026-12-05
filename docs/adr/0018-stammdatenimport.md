@@ -29,4 +29,4 @@ US-404 verlangt den Import von Teilestamm und Bedarfen (Stückliste je Station) 
 - Neue Fehlerarten brauchen einen Code und je einen Text in beiden Sprachen.
 - Die Kodierungserkennung beruht auf der Gültigkeit als UTF-8; andere Kodierungen als UTF-8 und Windows-1252 werden nicht unterstützt.
 - Mengen sind ganze Zahlen; Regelkreise, Varianten und Layout sind kein Importgegenstand, Kanban-Kartenzahlen werden nicht neu berechnet (Grenzen in A-76).
-- Der vereinfachte Lieferabruf (US-405, `docs/datenmodell.md`, Abschn. 5) ist zurückgestellt und nicht Teil dieser Entscheidung.
+- Der vereinfachte Lieferabruf (US-405, `docs/datenmodell.md`, Abschn. 5) ist nicht Teil dieser Entscheidung; er wurde in M6 umgesetzt (ADR-0019).

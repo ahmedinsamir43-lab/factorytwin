@@ -11,7 +11,7 @@ Status: M0. Einträge mit `[prüfen]` werden vor M5 bibliografisch am Original v
 - ArbZG – Arbeitszeitgesetz, § 4 Ruhepausen.
 - DIN EN ISO 3691-4: _Flurförderzeuge – Sicherheitstechnische Anforderungen und Verifizierung – Teil 4: Fahrerlose Flurförderzeuge und ihre Systeme_. [prüfen: Ausgabe]
 - VDA 4500: _Kleinladungsträger (KLT)-System_. [prüfen]
-- VDA 4905: _Datenfernübertragung von Lieferabrufen_; abgelöst durch EDIFACT-basierte Empfehlungen (u. a. VDA 4984 / Global DELFOR). [prüfen]
+- VDA 4905: _Datenfernübertragung von Lieferabrufen_; abgelöst durch EDIFACT-basierte Empfehlungen (u. a. VDA 4984 / Global DELFOR).
 - UN/EDIFACT: Nachrichtentyp DELFOR (Delivery Schedule).
 - WCAG 2.1 (2018): _Web Content Accessibility Guidelines_. W3C Recommendation.
 

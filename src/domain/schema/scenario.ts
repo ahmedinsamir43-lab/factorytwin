@@ -404,6 +404,28 @@ export const inboundWindowSchema = z.object({
     .min(1),
 });
 
+/**
+ * Aus einem Lieferabruf erzeugte Anliefermengen je Zeitfensterwiederholung (US-405, ADR-0019).
+ * Vereinfachte Abbildung eines Lieferabrufs in Anlehnung an VDA 4905; kein Ersatz für eine
+ * normgerechte Verarbeitung.
+ */
+export const callOffScheduleSchema = z.object({
+  /** Herkunft, z. B. Abrufnummer und Lieferant; nur zur Information. */
+  source: z.string(),
+  /** Kalenderdatum (ISO 8601) des Montags der Kalenderwoche 1, auf die die Termine bezogen sind. */
+  referenceMonday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum JJJJ-MM-TT'),
+  lines: z.array(
+    z.object({
+      windowId: id,
+      /** Wiederholung des Zeitfensters (1 = erste Anlieferung), wie bei `supplierDelay`. */
+      occurrence: posInt,
+      partNo: z.string().min(1),
+      units: nonNegInt,
+      containersPerUnit: posInt,
+    }),
+  ),
+});
+
 export const tuggerRouteSchema = z.object({
   id,
   vehicleId: id,
@@ -465,6 +487,12 @@ const scenarioObject = z.object({
        * ist dann nur Planwert. Standard fixed (A-31).
        */
       callOff: z.enum(['fixed', 'consumption']).optional(),
+      /**
+       * Lieferabruf (US-405, A-80): Für jede abgerufene Sachnummer ersetzt er bis zu ihrem letzten
+       * Abruftermin die Anlieferung nach `callOff` (feste Ladung oder Abruf nach Verbrauch); alle
+       * übrigen Sachnummern bleiben unverändert.
+       */
+      callOffSchedule: callOffScheduleSchema.optional(),
     })
     .optional(),
   calendar: calendarSchema.optional(),
@@ -495,6 +523,7 @@ export type Disruption = z.infer<typeof disruptionSchema>;
 export type JisPolicy = z.infer<typeof jisPolicySchema>;
 export type ReorderPointPolicy = z.infer<typeof reorderPointPolicySchema>;
 export type InboundWindow = z.infer<typeof inboundWindowSchema>;
+export type CallOffSchedule = z.infer<typeof callOffScheduleSchema>;
 export type VehicleType = z.infer<typeof vehicleTypeSchema>;
 
 function duplicates(values: readonly string[]): string[] {
@@ -776,6 +805,39 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
         'Anlieferung erfordert mindestens einen Stapler oder ein FTS in der Flotte',
       );
   });
+  const sched = s.inbound?.callOffSchedule;
+  if (sched) {
+    const windows = new Map((s.inbound?.windows ?? []).map((w) => [w.id, w]));
+    const seen = new Set<string>();
+    sched.lines.forEach((l, i) => {
+      const w = windows.get(l.windowId);
+      if (!w) {
+        issue(
+          ['inbound', 'callOffSchedule', 'lines', i, 'windowId'],
+          `unbekanntes Zeitfenster ${l.windowId}`,
+        );
+        return;
+      }
+      const st = objects.get(w.storageId);
+      if (!parts.has(l.partNo))
+        issue(
+          ['inbound', 'callOffSchedule', 'lines', i, 'partNo'],
+          `unbekannte Sachnummer ${l.partNo}`,
+        );
+      else if (st?.type === 'storage' && !st.slots.some((sl) => sl.partNo === l.partNo))
+        issue(
+          ['inbound', 'callOffSchedule', 'lines', i, 'partNo'],
+          `Lager ${w.storageId} führt ${l.partNo} nicht`,
+        );
+      const k = `${l.windowId}|${String(l.occurrence)}|${l.partNo}`;
+      if (seen.has(k))
+        issue(
+          ['inbound', 'callOffSchedule', 'lines', i],
+          `Abrufzeile mehrfach: ${l.windowId}, Wiederholung ${String(l.occurrence)}, ${l.partNo}`,
+        );
+      seen.add(k);
+    });
+  }
   s.fleet.forEach((v, i) => {
     if (!vehicleTypes.has(v.typeId))
       issue(['fleet', i, 'typeId'], `unbekannter Fahrzeugtyp ${v.typeId}`);

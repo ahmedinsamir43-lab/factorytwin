@@ -129,12 +129,12 @@ Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little fü
 
 ## 5a M6 – Abschlussarbeiten
 
-| Punkt                                                     | Prio  | Stand     |
-| --------------------------------------------------------- | ----- | --------- |
-| Live-Demo-Link in README (DE/EN), Projektplan nachgeführt | –     | erledigt  |
-| H-39: Little-Abweichung der Puffer in der Oberfläche      | –     | in Arbeit |
-| US-405 Vereinfachter Lieferabruf (VDA 4905)               | Could | in Arbeit |
-| `docs-writer` und Pull Request                            | –     | offen     |
+| Punkt                                                     | Prio  | Stand                                                                             |
+| --------------------------------------------------------- | ----- | --------------------------------------------------------------------------------- |
+| Live-Demo-Link in README (DE/EN), Projektplan nachgeführt | –     | erledigt                                                                          |
+| H-39: Little-Abweichung der Puffer in der Oberfläche      | –     | erledigt (`358013b`, `f0f8856`); UI-Review H1/H2/M1–M6 behoben, Nachprüfung läuft |
+| US-405 Vereinfachter Lieferabruf (VDA 4905)               | Could | umgesetzt (`11e0675`, `b36c054`, ADR-0019, A-80); Reviews laufen                  |
+| `docs-writer` und Pull Request                            | –     | offen                                                                             |
 
 ## 6 Entscheidungen und Mitwirkung des Auftraggebers
 

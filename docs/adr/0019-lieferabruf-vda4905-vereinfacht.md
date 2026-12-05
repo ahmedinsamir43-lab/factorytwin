@@ -24,6 +24,5 @@ US-405 (Could) verlangt, einen vereinfachten Lieferabruf einzulesen und daraus A
 
 ## Folgen
 
-- Die Satzstruktur ist am Original der VDA-Empfehlung 4905 zu prüfen **[Quelle prüfen]**.
 - Ohne Lieferantenmodell gelten Termine als Ankunftstermine; Transportzeiten, Fortschrittszahlen, Rückstände und Freigaben (Satzart 515) werden nicht abgebildet. Termine vor dem Simulationsbeginn entsprächen in der Praxis einem sofort zu liefernden Rückstand; das Modell verwirft sie mit Hinweis.
-- Die Uhrzeit im Termin ist eine Erweiterung in Anlehnung an den Feinabruf nach VDA 4915 **[Quelle prüfen]**; der Lieferabruf selbst kennt nur Tages-, Wochen- und Monatstermine.
+- Die Uhrzeit im Termin ist eine Erweiterung in Anlehnung an den Feinabruf nach VDA 4915; der Lieferabruf selbst kennt nur Tages-, Wochen- und Monatstermine.

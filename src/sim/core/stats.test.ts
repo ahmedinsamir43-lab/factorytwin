@@ -18,8 +18,10 @@ describe('Tally', () => {
           expect(Math.abs(t.variance - variance)).toBeLessThanOrEqual(
             1e-9 * Math.max(1, variance) + 1e-6,
           );
-          expect(t.min).toBe(Math.min(...xs));
-          expect(t.max).toBe(Math.max(...xs));
+          // ±0 sind als Kennzahl gleichwertig; Math.min(0, -0) liefert -0, der Tally je nach
+          // Reihenfolge +0. Die Addition von 0 normiert -0 auf +0, alle übrigen Werte bleiben bitgleich.
+          expect(t.min + 0).toBe(Math.min(...xs) + 0);
+          expect(t.max + 0).toBe(Math.max(...xs) + 0);
           expect(t.count).toBe(xs.length);
         },
       ),

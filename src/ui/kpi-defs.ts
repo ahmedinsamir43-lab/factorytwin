@@ -125,4 +125,22 @@ export const KPI_DEFS: readonly KpiDef[] = [
 /** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */
 export const VALIDATION_DEFS: readonly KpiDef[] = [
   { key: 'littleDeviation', unit: '%', format: 'pct', digits: 2, warnAbsAbove: 0.05 },
+  // Pufferbestände (V-9, A-79): ohne Warnschwelle, weil die Abweichung im kurzen Fenster vom
+  // Randterm (R_E − R_A)/T bestimmt wird und erst über volle Kalenderwochen gegen 0 geht (H-39).
+  { key: 'lineSide.littleDeviation', unit: '%', format: 'pct', digits: 2, optional: true },
+  { key: 'supermarket.littleDeviation', unit: '%', format: 'pct', digits: 2, optional: true },
 ];
+
+/** Länge einer Kalenderwoche in s; Bezug der Pufferprüfung (Schichtkalender wochenperiodisch). */
+export const WEEK_S = 7 * 86_400;
+
+/**
+ * Prüft, ob ein Auswertungsfenster aus vollen Kalenderwochen besteht (Toleranz 1 s). Nur dann
+ * beginnen und enden die Pufferbestände in derselben Wochenphase, und der Randterm der
+ * Little-Prüfung verschwindet asymptotisch (H-39).
+ */
+export function isFullWeeks(windowS: number): boolean {
+  if (!(windowS >= WEEK_S - 1)) return false;
+  const rest = windowS % WEEK_S;
+  return rest < 1 || WEEK_S - rest < 1;
+}

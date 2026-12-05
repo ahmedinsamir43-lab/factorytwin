@@ -76,6 +76,12 @@ export const en: Record<MessageKey, string> = {
   'kpi.littleDeviation': "Little's law check",
   'kpi.littleDeviation.def':
     'Relative deviation (L − λ·W) / L; close to 0 means consistent key figures.',
+  'kpi.lineSide.littleDeviation': "Little's law check, point of use",
+  'kpi.lineSide.littleDeviation.def':
+    'Relative deviation (L − λ·W) / L for the piece stock of all rack slots at the line: L time-weighted stock, λ departure rate, W mean sojourn time of departed pieces (FIFO). In a short window the stock at the start and end determines the deviation (boundary term); it only tends to 0 over full calendar weeks.',
+  'kpi.supermarket.littleDeviation': "Little's law check, supermarket",
+  'kpi.supermarket.littleDeviation.def':
+    'Relative deviation (L − λ·W) / L for the piece stock in the supermarket, calculated as for the point of use. In a short window it is determined by the boundary term (demo, 24 h: about −2 %) without any calculation error; meaningful over full calendar weeks.',
   'kpi.stopShare': 'Line stoppage',
   'kpi.stopShare.def':
     'Share of the line’s operating time (excluding breaks and non-shift time) in which it stood due to breakdown, staff shortage, missing part or takt overrun; a stoppage ongoing at the end of the run is included.',
@@ -165,6 +171,8 @@ export const en: Record<MessageKey, string> = {
   'run.stopBanner.failure': 'Line stopped – breakdown at {station}',
   'panel.period': 'Evaluation: {from} to {to} ({h} h)',
   'panel.validation': 'Validation',
+  'panel.bufferLittleNote':
+    'The Little checks for point of use and supermarket are only meaningful for an evaluation window of full calendar weeks; in a shorter window the stock at the start and end determines the deviation.',
   'panel.objects': 'Objects in layout',
   'panel.way': 'Traffic way',
   'panel.width': 'Width (m)',

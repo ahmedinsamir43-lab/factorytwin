@@ -4,7 +4,7 @@ import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { CsvExport } from './CsvExport';
 import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
-import { KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
+import { isFullWeeks, KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
 function KpiTile({ def, value }: { def: KpiDef; value: number | undefined }) {
@@ -100,10 +100,14 @@ export function KpiPanel() {
           </dl>
           <h3 className="small">{t('panel.validation')}</h3>
           <dl className="kpis">
-            {VALIDATION_DEFS.map((d) => (
+            {VALIDATION_DEFS.filter((d) => !d.optional || Number.isFinite(kpis[d.key])).map((d) => (
               <KpiTile key={d.key} def={d} value={kpis[d.key]} />
             ))}
           </dl>
+          {!isFullWeeks(time - warmUp) &&
+            VALIDATION_DEFS.some((d) => d.optional && Number.isFinite(kpis[d.key])) && (
+              <p className="muted small">{t('panel.bufferLittleNote')}</p>
+            )}
         </>
       )}
       {result && runScenario ? (

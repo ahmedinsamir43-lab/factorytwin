@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest';
+import demoJson from '../../scenarios/demo-cockpit.json';
+import { scenarioSchema } from '../domain/schema/scenario';
+import {
+  applyCallOff,
+  callOffTemplate,
+  dayNumber,
+  defaultReferenceMonday,
+  mapCallOff,
+  parseCallOff,
+  type CallOff,
+} from './vda4905';
+
+const demo = scenarioSchema.parse(demoJson);
+// Demo: Kalender Mo 06:00 = t 0, Schichten Mo–Fr rund um die Uhr; 24 Shuttle-Fenster je Stunde ab 06:30
+const MONDAY = '2026-12-07';
+
+function parsed(text: string): CallOff {
+  const r = parseCallOff(text);
+  if (!r.ok) throw new Error(JSON.stringify(r.errors));
+  return r.callOff;
+}
+
+describe('parseCallOff', () => {
+  it('liest Vorsatz, Sachnummer, Abrufpositionen mit Fortsetzung und Nachsatz', () => {
+    const c = parsed(
+      [
+        '511;LAB-7;LIEF-4711;261204',
+        '512;81-3001;DOCK-1',
+        '513;2026-12-07;60;2026-12-08 14:00;30',
+        '514;261209;12',
+        '512;81-4001-L',
+        '513;2026-12-07;24',
+        '519',
+      ].join('\r\n'),
+    );
+    expect(c).toMatchObject({ callOffNo: 'LAB-7', supplier: 'LIEF-4711', issueDate: '2026-12-04' });
+    expect(c.items.map((i) => i.partNo)).toEqual(['81-3001', '81-4001-L']);
+    expect(c.items[0]?.unloadingPoint).toBe('DOCK-1');
+    expect(c.items[1]?.unloadingPoint).toBeUndefined();
+    expect(c.items[0]?.dates).toEqual([
+      { date: '2026-12-07', qty: 60, line: 3 },
+      { date: '2026-12-08', timeS: 14 * 3600, qty: 30, line: 3 },
+      { date: '2026-12-09', qty: 12, line: 4 },
+    ]);
+  });
+
+  it('erkennt Tabulator und Komma als Trennzeichen und ignoriert BOM und Leerzeilen', () => {
+    const tab = parsed('﻿511\tA\tB\t2026-12-07\n\n512\t81-3001\n513\t2026-12-07\t6\n519\n');
+    expect(tab.items[0]?.dates[0]?.qty).toBe(6);
+    const comma = parsed('511,A,B,2026-12-07\n512,81-3001\n513,2026-12-07,6\n519');
+    expect(comma.items[0]?.dates[0]?.qty).toBe(6);
+  });
+
+  it('meldet Fehler mit Zeile und Ursache', () => {
+    const codes = (text: string) => {
+      const r = parseCallOff(text);
+      return r.ok ? [] : r.errors.map((e) => `${String(e.line)}:${e.code}`);
+    };
+    expect(codes('')).toEqual(['1:empty']);
+    expect(codes('512;X\n519')).toEqual(['1:header', '2:header']);
+    expect(codes('511;A;B;2026-02-30\n519')).toEqual(['1:date']);
+    expect(codes('511;A;B;2026-12-07\n513;2026-12-07;5\n519')).toEqual(['2:orphanPositions']);
+    expect(codes('511;A;B;2026-12-07\n512;P\n513;2026-12-07\n519')).toEqual(['3:pairs']);
+    expect(codes(`511;A;B;2026-12-07\n512;P\n513${';2026-12-07;1'.repeat(6)}\n519`)).toEqual([
+      '3:pairs',
+    ]);
+    expect(codes('511;A;B;2026-12-07\n512;P\n513;2026-12-07;-5;2026-12-07 25:00;1\n519')).toEqual([
+      '3:qty',
+      '3:date',
+    ]);
+    expect(codes('511;A;B;2026-12-07\n512;P\n512;P\n519')).toEqual(['3:duplicatePart']);
+    expect(codes('511;A;B;2026-12-07\n512;P\n599;x\n519\n512;Q')).toEqual([
+      '3:recordType',
+      '5:afterEnd',
+    ]);
+    expect(codes('511;A;B;2026-12-07\n512;P')).toEqual(['2:missingEnd']);
+  });
+
+  it('Musterdatei ist lesbar', () => {
+    expect(parseCallOff(callOffTemplate()).ok).toBe(true);
+  });
+});
+
+describe('defaultReferenceMonday', () => {
+  it('liefert den Montag der Woche des frühesten Termins', () => {
+    expect(dayNumber('1970-01-01')).toBe(0);
+    const c = parsed('511;A;B;2026-12-01\n512;P\n513;2026-12-10;1;2026-12-09;1\n519');
+    expect(defaultReferenceMonday(c)).toBe(MONDAY); // Mi 09.12. → Mo 07.12.
+    const sunday = parsed('511;A;B;2026-12-01\n512;P\n513;2026-12-13;1\n519');
+    expect(defaultReferenceMonday(sunday)).toBe(MONDAY);
+  });
+});
+
+describe('mapCallOff (A-80)', () => {
+  const units = (m: ReturnType<typeof mapCallOff>, partNo: string) =>
+    m.schedule.lines.filter((l) => l.partNo === partNo);
+
+  it('verteilt eine Tagesmenge gleichmäßig auf die Fenster des Tages und rundet kumuliert auf LE', () => {
+    // 81-3001: 6 Stück/LT, 1 LT/LE; Montag 06:00–24:00 = 18 Fenster (06:30 … 23:30)
+    const m = mapCallOff(
+      demo,
+      parsed(`511;A;B;${MONDAY}\n512;81-3001\n513;${MONDAY};200\n519`),
+      MONDAY,
+    );
+    const lines = units(m, '81-3001');
+    expect(lines).toHaveLength(18);
+    expect(lines.reduce((a, l) => a + l.units, 0)).toBe(Math.ceil(200 / 6));
+    // kumulierte Rundung: nach jedem Fenster ist ceil(Σ Stück / 6) geliefert
+    let pcs = 0;
+    let lt = 0;
+    for (const [i, l] of lines.entries()) {
+      pcs += Math.floor(200 / 18) + (i < 200 % 18 ? 1 : 0);
+      lt += l.units;
+      expect(lt).toBe(Math.ceil(pcs / 6));
+    }
+    expect(m.parts).toEqual([
+      { partNo: '81-3001', pcs: 200, units: 34, deliveries: 18, dropped: 0 },
+    ]);
+    expect(m.warnings.filter((w) => w.code !== 'partNotInCallOff')).toEqual([]);
+  });
+
+  it('ordnet einen Termin mit Uhrzeit der spätesten Wiederholung davor zu', () => {
+    const m = mapCallOff(
+      demo,
+      parsed(`511;A;B;${MONDAY}\n512;81-3001\n513;2026-12-08 14:00;12\n519`),
+      MONDAY,
+    );
+    // Di 13:30 = t 24 h + 7,5 h; Fenster mit Start 13:30 ist LKW-07 (06:30 + 7 h), Wiederholung 2
+    expect(units(m, '81-3001')).toEqual([
+      { windowId: 'LKW-07', occurrence: 2, partNo: '81-3001', units: 2, containersPerUnit: 1 },
+    ]);
+  });
+
+  it('verschiebt Wochenendmengen auf das letzte Fenster davor und verwirft Termine vor Beginn', () => {
+    const m = mapCallOff(
+      demo,
+      parsed(`511;A;B;${MONDAY}\n512;81-3001\n513;2026-12-13;6;${MONDAY} 06:00;6\n519`),
+      MONDAY,
+    );
+    // So: keine Schicht → letztes Fenster der Nachtschicht Fr/Sa (Sa 05:30)
+    expect(m.warnings).toContainEqual({
+      code: 'shifted',
+      partNo: '81-3001',
+      ref: '2026-12-13',
+      qty: 6,
+    });
+    expect(m.warnings).toContainEqual({
+      code: 'beforeStart',
+      partNo: '81-3001',
+      ref: MONDAY,
+      qty: 6,
+    });
+    expect(m.parts[0]).toMatchObject({ pcs: 6, units: 1, dropped: 6 });
+  });
+
+  it('warnt bei unbekannter Sachnummer, fehlendem Zeitfenster und nicht abgerufenen Teilen', () => {
+    const m = mapCallOff(
+      demo,
+      parsed(
+        `511;A;B;${MONDAY}\n512;XX-1\n513;${MONDAY};5\n512;81-3001;DOCK-9\n513;${MONDAY};5\n512;81-4001-L\n513;${MONDAY};12\n519`,
+      ),
+      MONDAY,
+    );
+    expect(m.warnings).toContainEqual({ code: 'unknownPart', partNo: 'XX-1', ref: '', qty: 5 });
+    expect(m.warnings).toContainEqual({
+      code: 'noWindow',
+      partNo: '81-3001',
+      ref: 'DOCK-9',
+      qty: 5,
+    });
+    expect(m.warnings.some((w) => w.code === 'partNotInCallOff' && w.partNo === '81-1001-L')).toBe(
+      true,
+    );
+    expect(m.warnings.some((w) => w.code === 'partNotInCallOff' && w.partNo === '81-4001-L')).toBe(
+      false,
+    );
+  });
+
+  it('Ergebnis besteht die Szenarioprüfung; Abruf nach Verbrauch ist damit unvereinbar', () => {
+    const m = mapCallOff(demo, parsed(callOffTemplate('81-3001', MONDAY)), MONDAY);
+    const applied = applyCallOff(demo, m.schedule);
+    expect(applied.inbound?.callOff).toBe('fixed');
+    const ok = scenarioSchema.safeParse(applied);
+    expect(ok.success ? [] : ok.error.issues.map((i) => i.message)).toEqual([]);
+    const contradicting = {
+      ...applied,
+      inbound: {
+        ...applied.inbound,
+        windows: applied.inbound?.windows ?? [],
+        callOff: 'consumption' as const,
+      },
+    };
+    const bad = scenarioSchema.safeParse(contradicting);
+    expect(bad.success ? '' : bad.error.issues.map((i) => i.message).join()).toMatch(
+      /Lieferabruf erfordert callOff/,
+    );
+  });
+});

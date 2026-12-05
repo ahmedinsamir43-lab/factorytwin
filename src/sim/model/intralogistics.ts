@@ -83,6 +83,12 @@ interface PolicyRt {
   onOrder: number;
 }
 
+interface TruckLoad {
+  readonly partNo: string;
+  readonly units: number;
+  readonly containersPerUnit: number;
+}
+
 interface Truck {
   readonly id: number;
   readonly window: number;
@@ -90,11 +96,7 @@ interface Truck {
   docked: number | undefined;
   unitsLeft: number;
   /** Ladung dieses LKW (beim Abruf nach Verbrauch zum Ankunftszeitpunkt bestimmt). */
-  readonly load: readonly {
-    readonly partNo: string;
-    readonly units: number;
-    readonly containersPerUnit: number;
-  }[];
+  readonly load: readonly TruckLoad[];
   /** Torzuschlag dieses LKW (beim Andocken gezogen). */
   overheadS: number;
   /** Rückverladung (US-210): noch freizugebende und laufende Leergutaufträge. */
@@ -219,6 +221,14 @@ export class Intralogistics {
   private readonly trucks = new Map<number, Truck>();
   private readonly linePriority: boolean;
   private readonly callOffConsumption: boolean;
+  /**
+   * Lieferabruf je Zeitfenster-Index (US-405): Ladung je Wiederholung (1-basiert) bis zum
+   * Horizont, d. h. der letzten im Abruf belegten Wiederholung; danach gilt wieder `load`.
+   */
+  private readonly callOffSchedule = new Map<
+    number,
+    { readonly horizon: number; readonly byOccurrence: Map<number, TruckLoad[]> }
+  >();
   /** Teillieferungen mit Rückstandsauftrag (V-11). */
   private backorders = 0;
   /** Wareneingangspersonal als Pool (US-211); ohne Besetzungsregel je Tor eine Kraft. */
@@ -338,6 +348,23 @@ export class Intralogistics {
     });
     this.linePriority = (s.control?.forkliftDispatch ?? 'linePriority') === 'linePriority';
     this.callOffConsumption = s.inbound?.callOff === 'consumption';
+    const sched = s.inbound?.callOffSchedule;
+    if (sched && !this.callOffConsumption) {
+      const index = new Map((s.inbound?.windows ?? []).map((w, i) => [w.id, i]));
+      for (const l of sched.lines) {
+        const wi = index.get(l.windowId);
+        if (wi === undefined) continue;
+        const prev = this.callOffSchedule.get(wi);
+        const e = {
+          horizon: Math.max(prev?.horizon ?? 0, l.occurrence),
+          byOccurrence: prev?.byOccurrence ?? new Map<number, TruckLoad[]>(),
+        };
+        this.callOffSchedule.set(wi, e);
+        const list = e.byOccurrence.get(l.occurrence) ?? [];
+        list.push({ partNo: l.partNo, units: l.units, containersPerUnit: l.containersPerUnit });
+        e.byOccurrence.set(l.occurrence, list);
+      }
+    }
     for (const f of this.forklifts) {
       host.traffic.register({ id: f.id, lengthM: f.type.lengthM });
       host.registerResume(f.id, () => {
@@ -404,6 +431,13 @@ export class Intralogistics {
           if (w.storageId !== o.id) continue;
           for (const l of w.load)
             if (!perLE.has(l.partNo)) perLE.set(l.partNo, l.containersPerUnit);
+        }
+        for (const l of s.inbound?.callOff === 'consumption'
+          ? []
+          : (s.inbound?.callOffSchedule?.lines ?? [])) {
+          const w = s.inbound?.windows.find((x) => x.id === l.windowId);
+          if (w?.storageId === o.id && !perLE.has(l.partNo))
+            perLE.set(l.partNo, l.containersPerUnit);
         }
         const st: StorageRt = {
           capacityLE: o.capacityLT,
@@ -535,6 +569,8 @@ export class Intralogistics {
   onTruckArrival(wi: number): void {
     const w = this.host.scenario.inbound?.windows[wi];
     if (!w) return;
+    // Wiederholung dieser Ankunft (1-basiert), bevor die nächste geplant wird
+    const occurrence = this.windowCount[wi] ?? 0;
     this.scheduleTruck(wi);
     // Außerhalb der Schichten fährt der Shuttle nicht; der Verbrauch wird mit dem nächsten Abruf
     // geliefert (A-44).
@@ -542,8 +578,16 @@ export class Intralogistics {
       this.trucksSkipped++;
       return;
     }
+    const sched = this.callOffSchedule.get(wi);
+    const scheduled = sched !== undefined && occurrence <= sched.horizon;
+    const load = this.callOffConsumption
+      ? this.callOff(w)
+      : scheduled
+        ? (sched.byOccurrence.get(occurrence) ?? []).filter((l) => l.units > 0)
+        : w.load;
+    // Wiederholung ohne Abrufmenge: Der Lieferant fährt nicht an (US-405).
+    if (scheduled && load.length === 0) return;
     this.trucksArrived++;
-    const load = this.callOffConsumption ? this.callOff(w) : w.load;
     const units = load.reduce((a, l) => a + l.units, 0);
     const truck: Truck = {
       id: this.nextTruckId++,

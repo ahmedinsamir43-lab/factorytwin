@@ -134,4 +134,23 @@ describe('Simulator', () => {
     expect(sim.eventCount).toBe(1_000_000);
     expect(ms).toBeLessThan(5000);
   });
+
+  it('Vorrückbeobachter: vor jedem Uhrsprung mit altem Zeitstand, nie bei gleicher Zeit', () => {
+    const sim = new Simulator<Ev>({ describe: describeEv });
+    const calls: [number, number][] = [];
+    sim.setHandler(() => undefined);
+    sim.setAdvanceListener((to) => calls.push([sim.now, to]));
+    sim.scheduleAt(0, { type: 'a', id: '1' });
+    sim.scheduleAt(5, { type: 'a', id: '2' });
+    sim.scheduleAt(5, { type: 'a', id: '3' });
+    sim.scheduleAt(9, { type: 'a', id: '4' });
+    sim.run(7);
+    expect(calls).toEqual([
+      [0, 5],
+      [5, 7],
+    ]);
+    sim.run(Number.POSITIVE_INFINITY);
+    expect(calls[calls.length - 1]).toEqual([7, 9]);
+    expect(sim.now).toBe(9);
+  });
 });

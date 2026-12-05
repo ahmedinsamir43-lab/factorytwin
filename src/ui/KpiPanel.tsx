@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { MessageKey } from '../i18n';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
+import { CsvExport } from './CsvExport';
+import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
 import { KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
@@ -57,6 +59,7 @@ export function KpiPanel() {
   const t = useT();
   const fmt = useNumberFormat();
   const result = useRunStore((s) => s.result);
+  const runScenario = useRunStore((s) => s.scenario);
   const snapshot = useRunStore((s) => s.snapshot);
   const warmUp = useRunStore((s) => s.warmUpS);
   const scenario = useScenarioStore((s) => s.scenario);
@@ -64,12 +67,6 @@ export function KpiPanel() {
   const inWarmUp = snapshot !== undefined && time < warmUp;
   const kpis = inWarmUp ? undefined : (result?.kpis ?? snapshot?.kpis);
   const when = useFormatWhen();
-  const stationUtil = result
-    ? Object.values(result.stationStates).map((st) => {
-        const total = Object.values(st).reduce((a, b) => a + b, 0);
-        return total > 0 ? (st.working ?? 0) / total : 0;
-      })
-    : [];
   const partName = (partNo: string) =>
     scenario?.parts.find((p) => p.partNo === partNo)?.description ?? '';
   const partStation = (partNo: string) =>
@@ -100,15 +97,6 @@ export function KpiPanel() {
             {KPI_DEFS.filter((d) => !d.optional || kpis[d.key] !== undefined).map((d) => (
               <KpiTile key={d.key} def={d} value={kpis[d.key]} />
             ))}
-            {stationUtil.length > 0 && (
-              <div className="kpi">
-                <dt>{t('panel.stationUtil')}</dt>
-                <dd>
-                  {fmt((stationUtil.reduce((a, b) => a + b, 0) / stationUtil.length) * 100, 1)}{' '}
-                  <span className="unit">%</span>
-                </dd>
-              </div>
-            )}
           </dl>
           <h3 className="small">{t('panel.validation')}</h3>
           <dl className="kpis">
@@ -117,6 +105,32 @@ export function KpiPanel() {
             ))}
           </dl>
         </>
+      )}
+      {result && runScenario ? (
+        <CsvExport
+          scenario={runScenario}
+          actions={[
+            {
+              id: 'single',
+              label: t('csv.single'),
+              fileName: (ctx) =>
+                kpiCsvFileName(
+                  runScenario,
+                  'single_run',
+                  runScenario.experiment.seed,
+                  1,
+                  ctx.modelHash,
+                ),
+              build: (ctx) =>
+                singleRunCsv(ctx, runScenario.experiment, {
+                  eventLogHash: result.eventLogHash,
+                  kpis: result.kpis,
+                }),
+            },
+          ]}
+        />
+      ) : (
+        snapshot && <p className="muted small">{t('csv.afterRun')}</p>
       )}
       {result && Object.keys(result.missingPartEvents).length > 0 && (
         <table className="small">

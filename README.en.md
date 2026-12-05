@@ -6,15 +6,21 @@
 
 FactoryTwin is a browser-based application for layout planning and discrete-event material flow simulation of an automotive pre-assembly area (demo: cockpit pre-assembly from an OEM perspective). A hall layout is edited on a 1 m grid, the supply of the assembly line by kanban and tugger train runs reproducibly in accelerated time, and key figures such as output, lead time and line stoppage caused by missing parts are shown live. The project is a **digital model** (no coupling to real data, see section “Classification”); all scenario data is synthetic.
 
-**Status:** Milestone M1 (MVP) completed; M2 (material handling equipment, warehouse, goods receipt, failures, shifts, staffing, JIS, AGV) implemented, pull request open. What follows only in M3 to M5 is marked in the section “Scope”.
+**Status:** Milestones M1 to M5 implemented: simulation core and editor (M1), material handling equipment, warehouse, failures, shifts and staffing (M2), analysis with replications and variant comparison (M3), missions and master data import (M4), documentation, demo and smoke test (M5). The pull requests per milestone await approval by the author.
 
 ## Demonstration
 
-![Simulation run at 1000x speed: tugger train on the loop, station states, stoppage banner and KPIs](docs/img/simulation.png)
+![Demonstration in 29 s: run at 1000x speed with a missing-part stoppage at ST-040, traffic analysis (passages, spaghetti diagram), analysis of the run and start of the mission “Eliminate missing parts at the airbag”](docs/img/demo.gif)
 
-More views: [layout editor](docs/img/editor.png), [results at end of run](docs/img/ergebnis.png). The screenshots show the German user interface.
+More views: [simulation run](docs/img/simulation.png), [layout editor](docs/img/editor.png), [results at end of run](docs/img/ergebnis.png). The screenshots and the GIF show the German user interface; the English interface is available via the language switch. The GIF can be reproduced with `RECORD_DEMO=1 npx playwright test demo-recording` (`e2e/demo-recording.spec.ts`).
 
-> GIF of the 5-minute demonstration: follows in milestone M5 (US-503).
+**Five-minute demonstration** (script in [docs/backlog.md](docs/backlog.md), German); the “Introduction” button guides through the same steps:
+
+1. Load the demo “Cockpit pre-assembly (OEM)”; explain goods receipt, warehouse, supermarket, the line with seven takt stations and the tugger train loop.
+2. Start the simulation at accelerated speed; at ST-040 the line regularly stops because of the airbag LL (81-5001-L).
+3. Start the mission “Eliminate missing parts at the airbag”; increase the number of cards of the kanban loop in the planning parameters and check it (10 replications, paired comparison with the baseline).
+4. “Analysis” tab: replication experiment and A/B variant comparison with confidence intervals.
+5. After the run: traffic analysis (passages, spaghetti diagram), from-to matrix and Little's law check; validation report and classification as a digital model.
 
 ## Problem statement and objectives
 
@@ -55,15 +61,35 @@ Objectives:
 - **Rule check:** width check based on ASR A1.8 and reachability per vehicle kind (A-46).
 - **Demo scenario v1** (`scenarios/demo-cockpit.json`) with all M2 sub-models; reference scenario v0 (`scenarios/reference/`) for regression.
 
-### Planned (not yet implemented)
+### Implemented in M3 (US-301 to US-310)
 
-| Milestone | Content                                                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M3        | Dashboard, replications in a worker pool, A/B comparison with common random numbers, heatmap, from-to matrix, CSV export, isometric view (US-309) |
-| M4        | Missions with budget and restrictions; optional data import                                                                                       |
-| M5        | Final demo scenario, GIF, complete the English interface, smoke test                                                                              |
+The analysis is on the “Analysis” tab (next to “Layout”). All analyses run in the browser; they do not affect the simulation core (event log and KPIs stay bit-identical, checked in validation runs 13 to 20a).
 
-Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
+- **KPI dashboard** (US-301, ECharts): stock curves, stacked state shares per resource, stoppage Pareto chart and coverage per part number at the line rack; each with legend, unit and time reference (A-59 to A-61).
+- **Replication experiment** (US-302): several replications with discarded warm-up in a worker pool, progress display, mean and 95 % confidence interval (Student t) per KPI; the number of replications and the warm-up are adjustable (A-62).
+- **Variant comparison** (US-303): variant A is held fixed, variant B is the current state. Both run with common random numbers (CRN); for each KPI the difference B − A is shown with a paired confidence interval and marked “significant” or “no difference demonstrated”, supplemented by stock KPIs (A-63, A-64).
+- **Traffic analysis** (US-304): heatmap of passages or waiting time per way section and hour, and traffic flow by vehicle kind (spaghetti diagram as an aggregation per vehicle kind), can be shown and hidden (A-65).
+- **From-to matrix** (US-305): transport relations in load carriers (LT), transport units (TE) and trips with transport effort (LT·m or TE·m), consistent with the location counters (A-66).
+- **Sankey diagram** (US-308): quantity flows between area types including empties, derived from the same matrix (A-70).
+- **Welch card** (US-307): graphical check of the warm-up period from moving averages over several replications for output, work in process and the stocks of the kanban loops (A-69).
+- **CSV export** (US-306): single run, experiment summary and values per replication; delimiter and decimal separator selectable; metadata with scenario hash, seed and replications (A-67).
+- **Isometric view** (US-309): switch between plan view and isometric view above the canvas; objects as boxes with type-dependent height (A-68), vehicles and states as in the plan view. Editing is only possible in the plan view ([ADR-0016](docs/adr/0016-isometrische-ansicht.md), German).
+- **Colour scheme** (US-310): system, light or dark in the header, choice stored in the browser; canvas and charts switch without reloading; contrasts checked against WCAG 2.1 AA ([ADR-0015](docs/adr/0015-farbschema-hell-dunkel.md), German).
+
+**Usage (short):** start the simulation on the “Layout” tab, then evaluate the run on the “Analysis” tab. For the replication experiment, set the number of replications (at least 5 recommended) and the warm-up period and start the experiment; intervals, the Welch card and the summary CSV refer to this experiment. For the variant comparison, hold the starting variant, change the scenario and start the comparison. Confidence intervals apply to each KPI individually (no correction for multiple comparisons).
+
+### Implemented in M4 (US-402, US-403, US-404, US-406)
+
+- **Missions** (US-402, US-403): four tasks on the demo scenario (missing parts, logistics costs, stock at the point of use, tugger train outage) with targets, restrictions (vehicles, staff, shift plan, fixed objects), investment budget and score with breakdown (A-72, A-74, A-75, A-78). A mission counts as fulfilled only when the lower bound of the paired confidence interval reaches the target (A-73). Planning levers in the editor: number of cards per kanban loop, tugger train cycle, vehicles and base staffing (A-71). Restrictions block violating changes in the editor ([ADR-0017](docs/adr/0017-missionsmodell.md), German).
+- **Master data import** (US-404): part master and bill of materials from CSV or JSON with column mapping, error report per row and adoption as an undoable step; before adoption the dialog shows the effect (new, changed, unchanged, removed); an unclosed quotation mark in the CSV is reported with its row; blocked in missions (A-76, [ADR-0018](docs/adr/0018-stammdatenimport.md), German).
+- **Guided introduction** (US-406): five steps along the demonstration, non-modal and skippable (A-77).
+- **Deferred:** simplified delivery call-off (US-405, Could); rationale in [docs/projektplan.md](docs/projektplan.md) (German). The mission values are tied to the demo scenario; changes to the demo require recalibration (tests in `src/game/missions.test.ts`).
+
+### Implemented in M5 (US-501 to US-505)
+
+- Bilingual README, final validation report with date and commit hash, demo GIF along the script, English user interface with consistent terminology, Playwright smoke test (load demo, run to end, output > 0) in CI.
+
+Not implemented are the Could stories below the cut line and US-405 (delivery call-off). Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
 
 ## Technical background
 
@@ -81,6 +107,8 @@ Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
 - _Operating time_: calendar time without breaks and off-shift time; takt, schedule, failure clocks and utilisation refer to it (ADR-0014).
 
 **Kanban sizing.** The number of cards in the demo scenario follows K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) with demand D, replenishment lead time T_WBZ, fill quantity C and a variance-based safety stock SB; the term +1 is the partly consumed container. Derivation and rationale: [ADR-0010](docs/adr/0010-kanban-dimensionierung.md) (German).
+
+**Replications and comparison.** Stochastic KPIs are estimated over independent replications with a discarded warm-up period and reported with a 95 % confidence interval based on Student's t. In the variant comparison, replication r of both variants uses the same random number streams (common random numbers, CRN); the paired interval of the difference is therefore narrower for small changes. The warm-up period can be checked graphically by the Welch procedure (Law 2015, section 9.5.1).
 
 **KPIs** (definitions in the user interface): output (units/h), lead time, WIP, line stoppage by cause, missing-part events, utilisation and tour time of the tugger train, load factor, distance; since M2 additionally utilisation of forklifts and AGV (separately), goods receipt (waiting time, dwell time at the dock), warehouse fill level, empties stock, JIS sequence errors, waiting times and deadlocks on the ways, stoppage share, staff utilisation, output per staff hour and staff costs. Lead time counts from release into the line (A-54). The Little's law check compares the measured inventory with the product of arrival rate and lead time. The evaluation period is half-open: [end of warm-up, end of run).
 
@@ -112,15 +140,15 @@ flowchart TB
 | `src/sim`          | Simulation core (clock, event queue, random numbers, statistics), factory model, routing, replications |
 | `src/domain`       | Data contract (Zod), layout geometry, way graph, rule check                                            |
 | `src/store`        | Application state, scenario history, worker client, persistence                                        |
-| `src/render`       | PixiJS scene and interpolation of vehicle movement                                                     |
-| `src/ui`           | React components (editor, run controls, KPIs)                                                          |
+| `src/render`       | PixiJS scene, projection (plan/isometric), colour palette, interpolation of vehicle movement           |
+| `src/ui`           | React components (editor, run controls, KPIs, dashboard, analysis cards with ECharts)                  |
 | `src/i18n`         | German and English texts                                                                               |
-| `src/io`           | Load and save scenarios                                                                                |
+| `src/io`           | Load and save scenarios, CSV export, scenario hash                                                     |
 | `tests/validation` | Validation tests against analytical reference cases                                                    |
 
 Dependency rule: `src/sim` imports neither React nor PixiJS nor DOM APIs (enforced by ESLint). The core can therefore be tested without a browser ([ADR-0001](docs/adr/0001-simulationskern-im-web-worker.md)).
 
-**Technologies:** TypeScript (strict), Vite, React, PixiJS, Zustand with Immer, Zod, Vitest and fast-check. A purely client-side application, no backend.
+**Technologies:** TypeScript (strict), Vite, React, PixiJS, ECharts (charts), Zustand with Immer, Zod, Vitest and fast-check. A purely client-side application, no backend.
 
 Further documents (all in German):
 
@@ -132,12 +160,12 @@ Further documents (all in German):
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetic data set with planning calculation and results v0    |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Default parameters and assumptions with source and status      |
 | [docs/validierung.md](docs/validierung.md)       | Validation report                                              |
-| [docs/adr/](docs/adr/)                           | Architecture decisions (ADR-0001 to ADR-0014)                  |
+| [docs/adr/](docs/adr/)                           | Architecture decisions (ADR-0001 to ADR-0018)                  |
 | [docs/quellen.md](docs/quellen.md)               | Literature, standards, guidelines                              |
 
 ## Validation
 
-The simulation core and the factory model are checked against analytical reference cases: M/M/1, Little's law, D/D/1, deterministic flow line, tugger train tour time, kanban card formula, conservation laws per part number, reproducibility and causality. Stochastic cases pass if the analytical value lies within the 95 % confidence interval of at least 10 replications. M2 added reference cases for forklift and AGV travel times, dock processes, reorder-point triggering, segment reservation, deadlock resolution, failures, shift calendar, staff costs, JIS sequence fidelity and conservation of empty load carriers (runs 6 to 9). Each of these runs found findings (V-10 to V-23); V-10 to V-22 are fixed and confirmed, V-23 is fixed and is to be confirmed in run 10. V-9 remains open (counters for card and load carrier states and buffer KPIs are not output publicly, so Little's law for buffers and supermarket remains unchecked).
+The simulation core and the factory model are checked against analytical reference cases: M/M/1, Little's law, D/D/1, deterministic flow line, tugger train tour time, kanban card formula, conservation laws per part number, reproducibility and causality. Stochastic cases pass if the analytical value lies within the 95 % confidence interval of at least 10 replications. M2 added reference cases for forklift and AGV travel times, dock processes, reorder-point triggering, segment reservation, deadlock resolution, failures, shift calendar, staff costs, JIS sequence fidelity and conservation of empty load carriers (runs 6 to 12). M3 added runs 13 to 20a: non-interference and exactness of the time series, stoppage Pareto chart, replication experiment in the worker pool, paired interval under common random numbers, traffic analysis, transport journal of the from-to matrix, station utilisation, and Welch series and stock sums. Run 21 (final check after M4, code `a93bc82`) repeated all reference cases, since the core under `src/sim/` remained unchanged in M4, and additionally checked the replacement of the disruption events by the mission and the CRN pairing of the mission comparison (`tests/validation/mission-disruptions-crn.test.ts`). Each run with changes to the core found findings (V-10 to V-29); all are fixed and confirmed in follow-up runs, and run 21 found no new findings. Run 22 (M6, code `4e8cf49`) fixed V-9: line side and supermarket now output piece-exact flow KPIs (`stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError`); Little's law lies within the 95 % confidence interval for both areas if the evaluation window covers full calendar weeks, and the identity ∫N dt = Σ sojourn times holds to 10⁻¹³. The status after run 22 is “passed”, no findings of class V are open. Notes without effect on correctness remain open, including H-28, H-29, H-31 to H-37 and H-39 (list in `docs/validierung.md`).
 
 Results, findings and commit references: [docs/validierung.md](docs/validierung.md) (German). The simulation results of the demo scenario are in [docs/demo-szenario.md](docs/demo-szenario.md), section 10.
 
@@ -170,7 +198,10 @@ FactoryTwin is a **digital model**: all input data is entered manually (scenario
 - Vehicles stop at access points beside the way; oncoming traffic on narrow ways and following within one edge are simplified, so waiting times tend to be underestimated (A-34). No deadlocks occur in the demo layout; the resolution is validated on synthetic layouts (ADR-0013).
 - Persons are not simulated; relief workers, multi-skilling and walking routes of pickers are missing (A-12, A-45).
 - Synchronous line without relief workers and without working into the following station (A-03).
-- Known open finding V-9 (see section “Validation”).
+- Analysis (M3): confidence intervals apply to each KPI individually, without correction for multiple comparisons; “no difference demonstrated” is not proof of equivalence (A-62, A-63). The warm-up period is not determined automatically; the Welch card is a visual check (A-69). Variant A is lost when the page is reloaded (A-63). Heatmap, traffic flow, from-to matrix and Sankey diagram evaluate a single run, not the mean over replications (A-65, A-66). The from-to matrix uses the shortest path, not the distance actually driven, and adds KLT and GLT without weighting (A-66).
+- Isometric view: display only, with flat heights per object kind (A-68); overlapping footprints can be hidden incorrectly, and vehicles are not hidden by boxes. The frame rate was measured only in a headless browser with software rendering; a measurement on target hardware is outstanding (ADR-0016).
+- The demo scenario settles more slowly from the full initial stock of the supermarket bins than the line; the 3.5 h warm-up is just before the read-off end (≈ 4 h, A-69). Recalibration was dispensed with because the missions are calibrated to the KPIs of the demo scenario (A-75).
+- `littleDeviation` per area (line side, supermarket) is dominated by the boundary term of order W/T in a short evaluation window (demo, 24 h: supermarket −2.1 %, W ≈ 6.5–8 h) and is meaningful only over full calendar weeks (H-39, A-79). Further open notes on the analysis: see section “Validation”.
 - All default parameters without a source have the status **assumption** (“Annahme”); references marked `[Quelle prüfen]` (source to be verified) still have to be checked against the original ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, start, tests
@@ -190,6 +221,12 @@ npm run check
 ```
 
 `npm run check` runs the format check, lint, type check and tests with coverage. The tests comprise unit, property and validation tests (`tests/validation/`). `npm run build` creates the production build.
+
+```bash
+npm run test:e2e
+```
+
+The smoke test (`e2e/smoke.spec.ts`) builds the application, starts `vite preview` and checks in the browser: load demo, run to end, output greater than zero. It requires a Chromium browser for Playwright (`npx playwright install chromium`).
 
 Note: install new dependencies with npm ≥ 11 (`npx npm@11 install …`). With npm 10.9, resolving the peer dependencies of Vitest 5 fails with an internal error; `npm ci` is not affected.
 

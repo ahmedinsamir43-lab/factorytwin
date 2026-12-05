@@ -1,4 +1,5 @@
-import { buildWayGraph, type WayGraph } from '../../domain/layout/way-graph';
+import { buildWayGraph, type VehicleKind, type WayGraph } from '../../domain/layout/way-graph';
+import { slotPlanning, type SlotPlanning } from '../../domain/planning/slot-planning';
 import type { AssemblyLine, Scenario, VehicleType } from '../../domain/schema/scenario';
 import type { Dist } from '../../domain/schema/dist';
 import { sample } from '../core/distributions';
@@ -26,6 +27,7 @@ import { JisSupply, type JisPosition } from './jis';
 import { ShiftController, type Staffing } from './shifts';
 import { describeEvent, type ModelEvent, type Motion, type VehicleState } from './events';
 import { Intralogistics, type ForkliftSnapshot } from './intralogistics';
+import { SeriesRecorder, seriesInterval, type TimeSeriesResult } from './series';
 import {
   availablePcs,
   consume,
@@ -125,7 +127,8 @@ interface LineRt {
   readonly leadTime: Tally;
   finished: number;
   readonly stops: Record<StopCause, { count: number; seconds: number }>;
-  readonly stopsByStation: Map<string, number>;
+  /** Stillstand je Station und Ursache, Schlüssel `Station/Ursache`. */
+  readonly stopsByStation: Map<string, { count: number; seconds: number }>;
 }
 
 interface Card {
@@ -197,6 +200,24 @@ interface TuggerRt {
   frozenEnd: { x: number; y: number } | undefined;
 }
 
+/**
+ * Transportbeziehung im Auswertungszeitraum (US-305): bewegte Ladungsträger von Objekt zu Objekt je
+ * Ladungsart und Fahrzeugart. Die Entfernung ist der kürzeste freigegebene Fahrweg zwischen den
+ * Andienpunkten (A-66).
+ */
+export interface TransportRecord {
+  readonly from: string;
+  readonly to: string;
+  readonly load: 'full' | 'empty';
+  readonly vehicleKind: string;
+  /** Bewegte Ladungsträger (LT). */
+  readonly lt: number;
+  /** Anzahl der Fahrten bzw. Lastspiele mit dieser Beziehung. */
+  readonly trips: number;
+  /** Kürzester Fahrweg zwischen den Andienpunkten in m; NaN, wenn keiner existiert. */
+  readonly distanceM: number;
+}
+
 export interface RunResult {
   readonly eventCount: number;
   readonly eventLogHash: string;
@@ -205,11 +226,37 @@ export interface RunResult {
   readonly tuggerStates: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly missingPartEvents: Readonly<Record<string, number>>;
   readonly stockMean: Readonly<Record<string, number>>;
+  /** Exaktes Minimum des Bestands je Regalplatz in Stück über den Auswertungszeitraum (K2). */
+  readonly stockMin: Readonly<Record<string, number>>;
+  /**
+   * Exakte Leerzeit je Regalplatz in s über den Auswertungszeitraum (Kalenderzeit, K2): Bestand
+   * kleiner als der größte Bedarf je Einheit an diesem Platz (V-26).
+   */
+  readonly stockEmptyS: Readonly<Record<string, number>>;
   readonly edgePasses: Readonly<Record<string, number>>;
+  /**
+   * Durchfahrten im Auswertungszeitraum je Fahrzeugart (tugger, forklift, agv) und Kante; Summe über
+   * die Arten ergibt `edgePasses` (US-304).
+   */
+  readonly edgePassesByKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** Von-Nach-Beziehungen im Auswertungszeitraum (US-305). */
+  readonly transports: readonly TransportRecord[];
   /** Abgeschlossene Wartezeit vor belegten Kanten im Auswertungszeitraum, s je Kante (US-204). */
   readonly edgeWaitS: Readonly<Record<string, number>>;
   readonly deadlocks: readonly DeadlockRecord[];
   readonly conservation: readonly ConservationRecord[];
+  /** Bandstillstand je verursachender Station und Ursache im Auswertungszeitraum (US-301). */
+  readonly stopsByStation: readonly StopRecord[];
+  /** Bestandsverläufe über den ganzen Lauf einschließlich Einschwingphase (US-301). */
+  readonly series: TimeSeriesResult;
+}
+
+export interface StopRecord {
+  readonly line: string;
+  readonly station: string;
+  readonly cause: StopCause;
+  readonly count: number;
+  readonly seconds: number;
 }
 
 export interface ConservationRecord {
@@ -288,6 +335,11 @@ export class FactoryModel {
   private readonly lines: LineRt[] = [];
   private readonly tuggers: TuggerRt[] = [];
   private readonly slots = new Map<string, SlotState>();
+  /** Regalplätze an Linienregalen: Bestand je Sachnummer in LT-Äquivalenten (`slot:`, US-301, K2). */
+  private readonly lineRackSlots: string[] = [];
+  /** Versorgungsbereich je begrenztem Bereitstellplatz für die Bestandskennzahlen (A-64). */
+  private readonly slotArea = new Map<string, 'line' | 'supermarket'>();
+  private readonly planning: ReadonlyMap<string, SlotPlanning>;
   private readonly slotKeys = new Map<SlotState, string>();
   private readonly slotStation = new Map<string, { line: number; station: number }>();
   private readonly kanbanBySlot = new Map<
@@ -315,12 +367,46 @@ export class FactoryModel {
   private readonly pickersBusy: TimeWeighted;
   private readonly shifts: ShiftController;
   private readonly stockStats = new Map<string, TimeWeighted>();
+  /**
+   * Stückgenaue FIFO-Flussbuchung je Platz für Little an Verbauort und Supermarkt (V-9): Zugänge
+   * als (Zeitpunkt, Stück), Abgänge entnehmen von vorn. Grundlage sind die kumulierten Zähler
+   * `receivedPcs` und `consumedPcs`, unabhängig von der Bestandsstatistik.
+   */
+  private readonly flows = new Map<
+    string,
+    { q: [number, number][]; head: number; received: number; consumed: number }
+  >();
+  private readonly flowAcc = {
+    line: { departedPcs: 0, sojournPcsS: 0, windowPcsS: 0 },
+    supermarket: { departedPcs: 0, sojournPcsS: 0, windowPcsS: 0 },
+  };
+  /**
+   * Indikator „Platz nicht lieferfähig“ (0/1) je Regalplatz: Bestand kleiner als der größte Bedarf
+   * je Einheit, denn `consume` entnimmt nicht teilweise (V-26). Integral = exakte Leerzeit (K2).
+   */
+  private readonly emptyStats = new Map<string, TimeWeighted>();
+  /** Größter Bedarf je Einheit an einem Platz (Stück); ohne Bedarf 1. */
+  private readonly slotMaxNeed = new Map<string, number>();
   private readonly missingEvents = new Map<string, number>();
   private readonly pendingMissing: string[] = [];
   private readonly routes: Map<string, RouteTable> = new Map();
+  /** Transportjournal je Beziehung `von|nach|Ladung|Fahrzeugart|AP von|AP nach` (US-305). */
+  private readonly transportLog = new Map<
+    string,
+    {
+      fromAp: string;
+      toAp: string;
+      load: 'full' | 'empty';
+      vehicleKind: string;
+      lt: number;
+      trips: number;
+    }
+  >();
   private nextUnitId = 0;
   private warmUpDone: boolean;
   private ended = false;
+  /** Bestandsverläufe für das Dashboard (US-301). */
+  private readonly series: SeriesRecorder;
   private readonly evalStart: number;
   readonly endTime: number;
 
@@ -328,6 +414,7 @@ export class FactoryModel {
     private readonly scenario: Scenario,
     private readonly streams: RngStreams,
   ) {
+    this.planning = slotPlanning(scenario);
     this.sim = new Simulator<ModelEvent>({ describe: describeEvent });
     this.sim.setHandler((ev) => {
       this.handle(ev.payload);
@@ -349,6 +436,10 @@ export class FactoryModel {
     this.evalStart = scenario.experiment.warmUpS;
     this.endTime = scenario.experiment.warmUpS + scenario.experiment.runLengthS;
     this.warmUpDone = this.evalStart === 0;
+    this.series = new SeriesRecorder(seriesInterval(this.endTime), () => this.seriesValues());
+    this.sim.setAdvanceListener((to) => {
+      this.series.advanceTo(to);
+    });
     this.buildSlots();
     for (const p of scenario.supply) {
       if (p.kind !== 'jis') continue;
@@ -363,6 +454,8 @@ export class FactoryModel {
       for (const pn of p.partNos) this.jisByPart.set(pn, j);
     }
     scenario.lines.forEach((l, i) => this.lines.push(this.buildLine(l, i)));
+    // Leerindikator mit dem nun bekannten Bedarf je Einheit neu setzen (Zeitpunkt 0, V-26)
+    for (const [key, slot] of this.slots) this.recordStock(key, slot);
     scenario.tuggerRoutes.forEach((r, i) => this.tuggers.push(this.buildTugger(r.id, i)));
     this.tuggers.forEach((t, i) => {
       this.traffic.register({ id: t.vehicleId, lengthM: t.type.lengthM });
@@ -412,6 +505,9 @@ export class FactoryModel {
         return 1;
       },
       slot: (key) => this.slots.get(key),
+      recordTransport: (fromAp, toAp, load, vehicleKind, lt) => {
+        this.recordTransport(fromAp, toAp, load, vehicleKind, lt);
+      },
       stockChanged: (key) => {
         this.stockChanged(key);
       },
@@ -510,7 +606,24 @@ export class FactoryModel {
         );
         this.slots.set(key, slot);
         this.slotKeys.set(slot, key);
+        if (o.type === 'lineRack' && !slot.unlimited) this.lineRackSlots.push(key);
+        if (!slot.unlimited && (o.type === 'lineRack' || o.type === 'stagingArea'))
+          this.slotArea.set(key, 'line');
+        if (!slot.unlimited && o.type === 'supermarket') this.slotArea.set(key, 'supermarket');
         this.stockStats.set(key, this.stats.register(new TimeWeighted(0, onHandPcs(slot))));
+        if (this.slotArea.has(key)) {
+          const pcs = onHandPcs(slot);
+          this.flows.set(key, {
+            q: pcs > 0 ? [[0, pcs]] : [],
+            head: 0,
+            received: slot.receivedPcs,
+            consumed: slot.consumedPcs,
+          });
+        }
+        this.emptyStats.set(
+          key,
+          this.stats.register(new TimeWeighted(0, onHandPcs(slot) <= 0 ? 1 : 0)),
+        );
       }
     }
     for (const p of s.supply) {
@@ -573,6 +686,8 @@ export class FactoryModel {
             throw new Error(`Station ${st.id}: kein Bereitstellplatz für ${partNo}`);
           this.slotStation.set(slotKeyOf(objId, partNo), { line: li, station: si });
           reqs.push({ slot, qty });
+          const key = slotKeyOf(objId, partNo);
+          this.slotMaxNeed.set(key, Math.max(this.slotMaxNeed.get(key) ?? 1, qty));
         }
         needs.set(v.id, reqs);
       }
@@ -857,6 +972,11 @@ export class FactoryModel {
   private onWarmUpEnd(): void {
     const now = this.sim.now;
     this.stats.resetAll(now);
+    for (const acc of Object.values(this.flowAcc)) {
+      acc.departedPcs = 0;
+      acc.sojournPcsS = 0;
+      acc.windowPcsS = 0;
+    }
     for (const l of this.lines) {
       l.finished = 0;
       l.stops.missingPart = { count: 0, seconds: 0 };
@@ -871,8 +991,10 @@ export class FactoryModel {
         st.missingCount = 1;
         for (const partNo of st.missingParts) this.pendingMissing.push(partNo);
       }
-      // Ein laufender Stillstand wird ab dem Ende der Einschwingphase gezählt.
-      if (l.stoppedSince !== undefined) l.stoppedSince = now;
+      // Ein laufender Stillstand wird ab dem Ende der Einschwingphase gezählt. Liegt es in einer
+      // Pause, verschiebt onResume den Beginn um die ganze Pause; Bezug ist dann der Pausenbeginn,
+      // damit der Stillstand ab Pausenende zählt (V-27).
+      if (l.stoppedSince !== undefined) l.stoppedSince = l.ctl.held ? l.pausedAt : now;
     }
     for (const t of this.tuggers) {
       t.distanceLoadedM = 0;
@@ -881,6 +1003,7 @@ export class FactoryModel {
       t.lateDepartures = 0;
       t.edgePasses.clear();
     }
+    this.transportLog.clear();
     this.logistics.resetForWarmUp();
     this.traffic.resetStats();
     this.shifts.onWarmUpEnd();
@@ -1099,10 +1222,88 @@ export class FactoryModel {
     st.bd.setOperating(true);
   }
 
+  /** Bestandsstatistik und Leerzeit eines Platzes nach einer Bestandsänderung fortschreiben. */
+  private recordStock(key: string, slot: SlotState): void {
+    this.recordFlow(key, slot);
+    const pcs = onHandPcs(slot);
+    this.stockStats.get(key)?.update(this.sim.now, pcs);
+    this.emptyStats.get(key)?.update(this.sim.now, pcs < (this.slotMaxNeed.get(key) ?? 1) ? 1 : 0);
+  }
+
+  /** FIFO-Flussbuchung seit der letzten Bestandsänderung fortschreiben (V-9). */
+  private recordFlow(key: string, slot: SlotState): void {
+    const f = this.flows.get(key);
+    const area = this.slotArea.get(key);
+    if (!f || !area) return;
+    const now = this.sim.now;
+    const t0 = this.warmUpDone ? this.evalStart : 0;
+    const inPcs = slot.receivedPcs - f.received;
+    if (inPcs > 0) f.q.push([now, inPcs]);
+    f.received = slot.receivedPcs;
+    let out = slot.consumedPcs - f.consumed;
+    f.consumed = slot.consumedPcs;
+    const acc = this.flowAcc[area];
+    while (out > 0 && f.head < f.q.length) {
+      const e = f.q[f.head];
+      if (!e) break;
+      const take = Math.min(out, e[1]);
+      if (this.warmUpDone) {
+        acc.departedPcs += take;
+        acc.sojournPcsS += take * (now - e[0]);
+        acc.windowPcsS += take * (now - Math.max(e[0], t0));
+      }
+      e[1] -= take;
+      out -= take;
+      if (e[1] === 0) f.head++;
+    }
+    if (f.head > 64 && f.head * 2 > f.q.length) {
+      f.q.splice(0, f.head);
+      f.head = 0;
+    }
+  }
+
+  /**
+   * Little je Versorgungsbereich (V-9): L = mittlerer Bestand in Stück, λ = Abgänge je s,
+   * W = mittlere Verweildauer der abgegangenen Stücke (FIFO). `littleDeviation` ist die relative
+   * Abweichung (L − λW)/L mit Randeffekten des Auswertungsfensters; `flowIdentityError` prüft
+   * exakt ∫N dt = Σ Verweildauer im Fenster (abgegangene und am Ende vorhandene Stücke).
+   */
+  private flowKpis(now: number): Record<string, number> {
+    const out: Record<string, number> = {};
+    const duration = this.evalDuration();
+    const t0 = this.warmUpDone ? this.evalStart : 0;
+    for (const area of ['line', 'supermarket'] as const) {
+      let integral = 0;
+      let residual = 0;
+      for (const [key, a] of this.slotArea) {
+        if (a !== area) continue;
+        integral += this.stockStats.get(key)?.integral(now) ?? 0;
+        const f = this.flows.get(key);
+        if (!f) continue;
+        for (let i = f.head; i < f.q.length; i++) {
+          const e = f.q[i];
+          if (e) residual += e[1] * (now - Math.max(e[0], t0));
+        }
+      }
+      const acc = this.flowAcc[area];
+      const p = area === 'line' ? 'lineSide' : 'supermarket';
+      const L = duration > 0 ? integral / duration : Number.NaN;
+      const lambda = duration > 0 ? acc.departedPcs / duration : Number.NaN;
+      const W = acc.departedPcs > 0 ? acc.sojournPcsS / acc.departedPcs : Number.NaN;
+      out[`${p}.stockPcsMean`] = L;
+      out[`${p}.departedPcsPerH`] = lambda * 3600;
+      out[`${p}.sojournMeanMin`] = W / 60;
+      out[`${p}.littleDeviation`] = L > 0 && Number.isFinite(W) ? (L - lambda * W) / L : Number.NaN;
+      out[`${p}.flowIdentityError`] =
+        integral > 0 ? (integral - acc.windowPcsS - residual) / integral : Number.NaN;
+    }
+    return out;
+  }
+
   private withdraw(slot: SlotState, qty: number): void {
     const key = this.keyOfSlot(slot);
     const events = consume(slot, qty);
-    this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
+    this.recordStock(key, slot);
     for (const e of events) this.onContainerEvent(key, e);
     this.logistics.checkReorder(key);
   }
@@ -1114,7 +1315,7 @@ export class FactoryModel {
   private stockChanged(key: string): void {
     const slot = this.slots.get(key);
     if (!slot) return;
-    this.stockStats.get(key)?.update(this.sim.now, onHandPcs(slot));
+    this.recordStock(key, slot);
     this.onReplenished(key);
     if (slot.fullLT > 0) {
       if (this.tuggers.some((t) => t.blockedCards.size > 0)) this.startPicking();
@@ -1194,9 +1395,14 @@ export class FactoryModel {
   /**
    * Ursache eines Bandstillstands über alle zum Taktende nicht fertigen Stationen: Störung vor
    * Personalmangel vor Fehlteil vor Taktüberschreitung (Befund K1). Dieselbe Regel gilt für die
-   * Verbuchung und die Anzeige; die Merkmale bleiben bis zum Weitertakten erhalten.
+   * Verbuchung und die Anzeige; die Merkmale bleiben bis zum Weitertakten erhalten. Bei einer
+   * Taktüberschreitung gilt die zuletzt fertig gewordene Station (`finishing`) als Verursacher:
+   * Sie war bis unmittelbar vor dem Weitertakten die angezeigte (Befund V-25).
    */
-  private stopCauseOf(line: LineRt): { cause: StopCause; station: StationRt } | undefined {
+  private stopCauseOf(
+    line: LineRt,
+    finishing?: StationRt,
+  ): { cause: StopCause; station: StationRt } | undefined {
     const late = line.lateStations;
     const first = (f: (st: StationRt) => boolean) => late.find(f);
     const failed = first((st) => st.failedInCycle);
@@ -1205,7 +1411,9 @@ export class FactoryModel {
     if (unstaffed) return { cause: 'staffing', station: unstaffed };
     const missing = first((st) => st.missingInCycle);
     if (missing) return { cause: 'missingPart', station: missing };
-    const working = first((st) => st.state !== 'done') ?? late[late.length - 1];
+    const working =
+      first((st) => st.state !== 'done') ??
+      (finishing && late.includes(finishing) ? finishing : late[late.length - 1]);
     return working ? { cause: 'overrun', station: working } : undefined;
   }
 
@@ -1214,13 +1422,17 @@ export class FactoryModel {
     if (!line || this.sim.now < line.due || !this.lineReady(line)) return;
     if (line.stoppedSince !== undefined) {
       const duration = this.sim.now - line.stoppedSince;
-      const found = this.stopCauseOf(line);
+      const found = this.stopCauseOf(line, lastStation);
       const cause: StopCause = found?.cause ?? 'overrun';
       const station = found?.station ?? lastStation;
       if (duration > 0) {
         line.stops[cause].count++;
         line.stops[cause].seconds += duration;
-        line.stopsByStation.set(station.id, (line.stopsByStation.get(station.id) ?? 0) + duration);
+        const sk = `${station.id}/${cause}`;
+        const rec = line.stopsByStation.get(sk) ?? { count: 0, seconds: 0 };
+        rec.count++;
+        rec.seconds += duration;
+        line.stopsByStation.set(sk, rec);
       }
       line.lateStations = [];
       line.stoppedSince = undefined;
@@ -1439,8 +1651,10 @@ export class FactoryModel {
           const slot = this.slots.get(c.slotKey);
           if (!slot) continue;
           receiveFull(slot, 1);
-          this.stockStats.get(c.slotKey)?.update(this.sim.now, onHandPcs(slot));
+          this.recordStock(c.slotKey, slot);
         }
+        if (deliver.length > 0)
+          this.recordTransport(t.startAp, step.ap, 'full', t.type.kind, deliver.length);
         let empties = 0;
         for (const [key, slot] of this.slots) {
           if (this.kanbanBySlot.get(key)?.stopAp !== step.ap) continue;
@@ -1448,6 +1662,8 @@ export class FactoryModel {
           empties += takeEmpties(slot, free);
         }
         t.onBoardEmpty += empties;
+        // Leergut wird bei Aufnahme gebucht; Ziel ist der Bahnhof der Route (A-66)
+        if (empties > 0) this.recordTransport(step.ap, t.startAp, 'empty', t.type.kind, empties);
         const box = t.mailbox.get(step.ap) ?? [];
         t.collected.push(...box.splice(0, box.length));
         duration =
@@ -1712,7 +1928,10 @@ export class FactoryModel {
   /** Simuliert bis `until` (Standard: Ende des Auswertungszeitraums), höchstens `maxEvents` Ereignisse. */
   advance(until = this.endTime, maxEvents = Number.POSITIVE_INFINITY) {
     if (this.ended) return 'stopped' as const;
-    return this.sim.run(Math.min(until, this.endTime), maxEvents);
+    const outcome = this.sim.run(Math.min(until, this.endTime), maxEvents);
+    // Nur das Laufende hält den Simulator an (endOfRun); dann die Zeitreihen abschließen
+    if (outcome === 'stopped') this.series.finish(this.sim.now);
+    return outcome;
   }
 
   run(): RunResult {
@@ -1726,6 +1945,39 @@ export class FactoryModel {
 
   private evalDuration(): number {
     return Math.max(0, this.sim.now - (this.warmUpDone ? this.evalStart : 0));
+  }
+
+  /**
+   * Materialbestand je Versorgungsbereich (A-64, Logistik-Review US-303): mittlerer Bestand in
+   * LT-Äquivalenten am Verbauort (Linienregal, GLT-Bereitstellung) und im Supermarkt, kleinste
+   * Reichweite am Verbauort (Mindestbestand ÷ Planverbrauch, A-61) und Summe der Leerzeiten.
+   */
+  private stockKpis(now: number): Record<string, number> {
+    let lineLt = 0;
+    let supermarketLt = 0;
+    let emptyS = 0;
+    let minReach = Number.POSITIVE_INFINITY;
+    for (const [key, area] of this.slotArea) {
+      const slot = this.slots.get(key);
+      const tw = this.stockStats.get(key);
+      if (!slot || !tw) continue;
+      const lt = tw.mean(now) / slot.qtyPerContainer;
+      if (area === 'supermarket') {
+        supermarketLt += lt;
+        continue;
+      }
+      lineLt += lt;
+      emptyS += this.emptyStats.get(key)?.integral(now) ?? 0;
+      const plan = this.planning.get(key);
+      if (plan && plan.planPcsPerMin > 0)
+        minReach = Math.min(minReach, tw.min / plan.planPcsPerMin);
+    }
+    return {
+      'stock.lineSideLtMean': lineLt,
+      'stock.supermarketLtMean': supermarketLt,
+      'stock.minReachMin': Number.isFinite(minReach) ? minReach : Number.NaN,
+      'stock.lineSideEmptyMin': emptyS / 60,
+    };
   }
 
   kpis(): Record<string, number> {
@@ -1768,7 +2020,23 @@ export class FactoryModel {
       out[`${p}stopsFailure`] = l.stops.failure.count;
       out[`${p}stopsStaffing`] = l.stops.staffing.count;
     });
+    // Stationsauslastung: Anteil „arbeitet“ an der verfügbaren Zeit (Betriebszeit nach ADR-0014,
+    // A-11: ohne Pause, schichtfreie Zeit und unbesetzte Arbeit; Störung zählt als verfügbar),
+    // ungewichtetes Mittel aller Stationen aller Linien (UI-Review US-306 H3, Prüflauf 19 V-28)
+    const shares: number[] = [];
+    for (const l of this.lines)
+      for (const st of l.stations) {
+        const d = st.timer.durations(now);
+        let total = 0;
+        for (const [state, v] of d)
+          if (state !== 'break' && state !== 'offShift' && state !== 'unstaffed') total += v;
+        shares.push(total > 0 ? (d.get('working') ?? 0) / total : 0);
+      }
+    if (shares.length > 0)
+      out['stationUtilization'] = shares.reduce((a, b) => a + b, 0) / shares.length;
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
+    Object.assign(out, this.stockKpis(now));
+    Object.assign(out, this.flowKpis(now));
     out['supermarket.shortageEvents'] = this.smShortages;
     out['disruptions.applied'] = this.disruptionsApplied;
     Object.assign(out, this.logistics.kpis(now, hours));
@@ -1802,6 +2070,81 @@ export class FactoryModel {
     return out;
   }
 
+  /** Momentanwerte der Zeitreihen (US-301), siehe `TimeSeriesResult.values`. */
+  private *seriesValues(): Generator<readonly [string, number]> {
+    for (const l of this.lines) {
+      yield [`wip:${l.spec.id}`, l.wip.current];
+      // kumulierte Ausbringung ab Kalenderbeginn, nicht zurückgesetzt (Welch-Verfahren, US-307)
+      yield [`done:${l.spec.id}`, l.finishedTotal];
+    }
+    const byObject = new Map<string, number>();
+    for (const [key, s] of this.slots) {
+      if (s.unlimited) continue;
+      const obj = key.slice(0, key.indexOf('/'));
+      byObject.set(obj, (byObject.get(obj) ?? 0) + s.fullLT);
+    }
+    for (const [obj, n] of byObject) yield [`slots:${obj}`, n];
+    for (const key of this.lineRackSlots) {
+      const s = this.slots.get(key);
+      // Behälteräquivalente einschließlich Anbruch: 0 heißt kein Teil am Verbauort
+      if (s) yield [`slot:${key}`, onHandPcs(s) / s.qtyPerContainer];
+    }
+    yield* this.logistics.levels();
+  }
+
+  /** Bucht eine abgeschlossene Bewegung von Ladungsträgern ins Transportjournal (US-305). */
+  private recordTransport(
+    fromAp: string,
+    toAp: string,
+    load: 'full' | 'empty',
+    vehicleKind: string,
+    lt: number,
+  ): void {
+    if (!(lt > 0)) return;
+    const key = `${fromAp}|${toAp}|${load}|${vehicleKind}`;
+    const e = this.transportLog.get(key);
+    if (e) {
+      e.lt += lt;
+      e.trips += 1;
+    } else this.transportLog.set(key, { fromAp, toAp, load, vehicleKind, lt, trips: 1 });
+  }
+
+  /** Von-Nach-Beziehungen je Objektpaar mit kürzestem Fahrweg zwischen den Andienpunkten. */
+  private transportRecords(): TransportRecord[] {
+    const objOf = (ap: string) => this.graph.accessPoints.get(ap)?.objectId ?? ap;
+    const merged = new Map<string, { rec: Omit<TransportRecord, 'distanceM'>; ltm: number }>();
+    for (const e of this.transportLog.values()) {
+      let table = this.routes.get(e.vehicleKind);
+      if (!table) {
+        table = new RouteTable(this.graph, e.vehicleKind as VehicleKind);
+        this.routes.set(e.vehicleKind, table);
+      }
+      const d = e.fromAp === e.toAp ? 0 : table.distance(e.fromAp, e.toAp);
+      const from = objOf(e.fromAp);
+      const to = objOf(e.toAp);
+      const key = `${from}|${to}|${e.load}|${e.vehicleKind}`;
+      const m = merged.get(key);
+      const ltm = Number.isFinite(d) ? e.lt * d : Number.NaN;
+      if (m) {
+        m.rec = { ...m.rec, lt: m.rec.lt + e.lt, trips: m.rec.trips + e.trips };
+        m.ltm += ltm;
+      } else
+        merged.set(key, {
+          rec: { from, to, load: e.load, vehicleKind: e.vehicleKind, lt: e.lt, trips: e.trips },
+          ltm,
+        });
+    }
+    // Mehrere Andienpunkte je Objektpaar: mittlere Entfernung gewichtet mit den LT
+    return [...merged.values()]
+      .map(({ rec, ltm }) => ({ ...rec, distanceM: rec.lt > 0 ? ltm / rec.lt : 0 }))
+      .sort((a, b) =>
+        `${a.from}|${a.to}|${a.load}|${a.vehicleKind}` <
+        `${b.from}|${b.to}|${b.load}|${b.vehicleKind}`
+          ? -1
+          : 1,
+      );
+  }
+
   results(): RunResult {
     const now = this.sim.now;
     const states = (timer: StateTimer<string>) => Object.fromEntries(timer.durations(now));
@@ -1810,18 +2153,30 @@ export class FactoryModel {
       for (const st of l.stations) stationStates[st.id] = states(st.timer);
     const tuggerStates: Record<string, Record<string, number>> = {};
     const edgePasses: Record<string, number> = {};
+    const edgePassesByKind: Record<string, Record<string, number>> = {};
+    const addPass = (kind: string, e: number, n: number) => {
+      const k = String(e);
+      edgePasses[k] = (edgePasses[k] ?? 0) + n;
+      const m = (edgePassesByKind[kind] ??= {});
+      m[k] = (m[k] ?? 0) + n;
+    };
     for (const t of this.tuggers) {
       tuggerStates[t.vehicleId] = states(t.timer);
-      for (const [e, n] of t.edgePasses) edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
+      for (const [e, n] of t.edgePasses) addPass('tugger', e, n);
     }
     Object.assign(tuggerStates, this.logistics.states(now));
-    for (const [e, n] of this.logistics.edgePasses) {
-      edgePasses[String(e)] = (edgePasses[String(e)] ?? 0) + n;
-    }
+    for (const [kind, m] of this.logistics.edgePassesByKind)
+      for (const [e, n] of m) addPass(kind, e, n);
     const edgeWaitS: Record<string, number> = {};
     for (const [e, w] of this.traffic.edgeWaits()) edgeWaitS[String(e)] = w.sumS;
     const stockMean: Record<string, number> = {};
-    for (const [key, tw] of this.stockStats) stockMean[key] = tw.mean(now);
+    const stockMin: Record<string, number> = {};
+    for (const [key, tw] of this.stockStats) {
+      stockMean[key] = tw.mean(now);
+      stockMin[key] = tw.min;
+    }
+    const stockEmptyS: Record<string, number> = {};
+    for (const [key, tw] of this.emptyStats) stockEmptyS[key] = tw.integral(now);
     const conservation: ConservationRecord[] = [...this.slots].map(([slotKey, s]) => ({
       slotKey,
       initialPcs: s.initialPcs,
@@ -1829,6 +2184,12 @@ export class FactoryModel {
       consumedPcs: s.consumedPcs,
       onHandPcs: onHandPcs(s),
     }));
+    const stopsByStation: StopRecord[] = [];
+    for (const l of this.lines)
+      for (const [key, rec] of l.stopsByStation) {
+        const [station = '', cause = 'overrun'] = key.split('/');
+        stopsByStation.push({ line: l.spec.id, station, cause: cause as StopCause, ...rec });
+      }
     return {
       eventCount: this.sim.eventCount,
       eventLogHash: this.sim.logHash,
@@ -1837,10 +2198,16 @@ export class FactoryModel {
       tuggerStates,
       missingPartEvents: Object.fromEntries(this.missingEvents),
       stockMean,
+      stockMin,
+      stockEmptyS,
       edgePasses,
+      edgePassesByKind,
+      transports: this.transportRecords(),
       edgeWaitS,
       deadlocks: [...this.traffic.deadlocks],
       conservation,
+      stopsByStation,
+      series: this.series.result(),
     };
   }
 

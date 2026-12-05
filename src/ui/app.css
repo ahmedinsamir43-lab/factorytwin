@@ -1,3 +1,10 @@
+/*
+ * Farbtokens (US-310). Hell ist der Ausgangswert; `data-theme` am Wurzelelement wählt das Schema
+ * (System, Hell, Dunkel). Ohne JavaScript greift die Medienabfrage. Außerhalb dieses Blocks stehen
+ * keine Farbwerte, nur Verweise auf Tokens. Die Zustandsfarben entsprechen `src/render/palette.ts`
+ * und gelten in beiden Schemata, weil Vorder- und Hintergrund gemeinsam festgelegt sind.
+ * Kontraste werden in `src/ui/theme-contrast.test.ts` geprüft (WCAG 2.1 AA).
+ */
 :root {
   --bg: #f4f6f8;
   --surface: #ffffff;
@@ -9,6 +16,47 @@
   --ok: #2e7d32;
   --error: #b3261e;
   --badge: #fff4d6;
+  --shadow: rgb(0 0 0 / 25%);
+  --backdrop: rgb(0 0 0 / 45%);
+  --hatch: rgb(84 110 122 / 35%);
+  --hatch-strong: rgb(84 110 122 / 55%);
+  --banner-pause-bg: #eceff1;
+  --banner-pause-text: #1c2430;
+  --banner-pause-border: #546e7a;
+  --banner-deadlock-bg: #ffffff;
+  --banner-deadlock-text: #b3261e;
+  --banner-info-bg: #e3f2fd;
+  --banner-info-text: #0d3c61;
+  --banner-info-border: #1565c0;
+  --swatch-neutral-bg: #ffffff;
+  --swatch-neutral-text: #1c2430;
+  --swatch-neutral-border: #90a4ae;
+  /* Kategoriale Diagrammfarben in fester Reihenfolge (validierte Referenzpalette, US-301) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  /* Reichweitenstufen (US-301): Helligkeit geordnet, „leer“ ≥ 3 : 1 gegen knapp und ausreichend */
+  --reach-ok: #dde5ee;
+  --reach-low: #9cc0ea;
+  --reach-critical: #e08e00;
+  --reach-empty: #8e1b15;
+  /* Zustandsfarben, schemaunabhängig (Hintergrund / Text) */
+  --state-missing-bg: #b3261e;
+  --state-missing-text: #ffffff;
+  --state-staffing-bg: #e65100;
+  --state-staffing-text: #000000;
+  /* Schrift auf schattierten Zellen (Von-Nach-Matrix), Wahl nach höherem Kontrast */
+  --on-fill-dark: #000000;
+  --on-fill-light: #ffffff;
+  --state-failure-bg: #6a1b9a;
+  --state-failure-text: #ffffff;
+  --state-warn-bg: #f9a825;
+  --state-warn-text: #1c2430;
   color-scheme: light;
   font-family:
     system-ui,
@@ -20,7 +68,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #0e1217;
     --surface: #1b2129;
     --text: #e6eaf0;
@@ -31,8 +79,76 @@
     --ok: #7bd389;
     --error: #ff8a80;
     --badge: #3a3220;
+    --shadow: rgb(0 0 0 / 60%);
+    --backdrop: rgb(0 0 0 / 45%);
+    --hatch: rgb(144 164 174 / 35%);
+    --hatch-strong: rgb(144 164 174 / 55%);
+    --banner-pause-bg: #263039;
+    --banner-pause-text: #e6eaf0;
+    --banner-pause-border: #90a4ae;
+    --banner-deadlock-bg: #1b2129;
+    --banner-deadlock-text: #ff8a80;
+    --banner-info-bg: #132a40;
+    --banner-info-text: #d6e8ff;
+    --banner-info-border: #6ea8ff;
+    --swatch-neutral-bg: #1b2129;
+    --swatch-neutral-text: #e6eaf0;
+    --swatch-neutral-border: #90a4ae;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --reach-ok: #2b3644;
+    --reach-low: #2f5a8c;
+    --reach-critical: #d08a10;
+    --reach-empty: #ff9b91;
     color-scheme: dark;
   }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0e1217;
+  --surface: #1b2129;
+  --text: #e6eaf0;
+  --text-muted: #a9b3c1;
+  --accent: #6ea8ff;
+  --accent-text: #0e1217;
+  --border: #2c3542;
+  --ok: #7bd389;
+  --error: #ff8a80;
+  --badge: #3a3220;
+  --shadow: rgb(0 0 0 / 60%);
+  --backdrop: rgb(0 0 0 / 45%);
+  --hatch: rgb(144 164 174 / 35%);
+  --hatch-strong: rgb(144 164 174 / 55%);
+  --banner-pause-bg: #263039;
+  --banner-pause-text: #e6eaf0;
+  --banner-pause-border: #90a4ae;
+  --banner-deadlock-bg: #1b2129;
+  --banner-deadlock-text: #ff8a80;
+  --banner-info-bg: #132a40;
+  --banner-info-text: #d6e8ff;
+  --banner-info-border: #6ea8ff;
+  --swatch-neutral-bg: #1b2129;
+  --swatch-neutral-text: #e6eaf0;
+  --swatch-neutral-border: #90a4ae;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --reach-ok: #2b3644;
+  --reach-low: #2f5a8c;
+  --reach-critical: #d08a10;
+  --reach-empty: #ff9b91;
+  color-scheme: dark;
 }
 
 * {
@@ -54,6 +170,8 @@ body {
 .app {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* Spalte nicht auf die Mindestbreite des Inhalts wachsen lassen (UI-Review A-M3) */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'header' 'toolbar' 'workspace' 'footer';
   height: 100%;
 }
@@ -275,7 +393,8 @@ button.link {
   display: inline-block;
   width: 1.2rem;
   text-align: center;
-  color: #fff;
+  /* Rahmen ≥ 3 : 1 zur Fläche in beiden Schemata, auch bei schwachen Zustandsfarben (M-310-5) */
+  border: 1px solid var(--swatch-neutral-border);
   border-radius: 3px;
   margin-right: 0.3rem;
 }
@@ -300,13 +419,16 @@ button.link {
 
 .speed {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   margin-left: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .speed input {
-  width: 160px;
+  width: min(160px, 40vw);
 }
 
 .clock {
@@ -360,14 +482,22 @@ table.small td {
 }
 
 @media (max-width: 900px) {
+  /* Seite scrollt als Ganzes, damit die Seitenleiste unter der Zeichenfläche erreichbar ist (UI-Review US-306 H2) */
+  .app {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto auto auto auto;
+  }
+
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 55vh auto;
   }
 
   .sidebar {
     border-left: none;
     border-top: 1px solid var(--border);
+    overflow-y: visible;
   }
 
   .clock {
@@ -387,7 +517,8 @@ table.small td {
   border-radius: 4px;
 }
 
-.locale {
+.locale,
+.theme {
   display: flex;
   gap: 0.4rem;
   align-items: center;
@@ -409,12 +540,12 @@ table.small td {
   border-radius: 6px;
   font-weight: 600;
   max-width: 90%;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+  box-shadow: 0 2px 6px var(--shadow);
 }
 
 .stop-banner.missingPart {
-  background: #b3261e;
-  color: #ffffff;
+  background: var(--state-missing-bg);
+  color: var(--state-missing-text);
 }
 
 .banners {
@@ -436,26 +567,26 @@ table.small td {
 }
 
 .stop-banner.staffing {
-  background: #e65100;
-  color: #000000;
+  background: var(--state-staffing-bg);
+  color: var(--state-staffing-text);
 }
 
 .stop-banner.pause {
-  background: #eceff1;
-  color: #1c2430;
-  border: 1px solid #546e7a;
+  background: var(--banner-pause-bg);
+  color: var(--banner-pause-text);
+  border: 1px solid var(--banner-pause-border);
 }
 
 .stop-banner.deadlock {
-  background: #ffffff;
-  color: #b3261e;
-  border: 2px dashed #b3261e;
+  background: var(--banner-deadlock-bg);
+  color: var(--banner-deadlock-text);
+  border: 2px dashed var(--banner-deadlock-text);
 }
 
 .stop-banner.info {
-  background: #e3f2fd;
-  color: #0d3c61;
-  border: 1px solid #1565c0;
+  background: var(--banner-info-bg);
+  color: var(--banner-info-text);
+  border: 1px solid var(--banner-info-border);
   font-weight: 500;
 }
 
@@ -488,7 +619,7 @@ table.small td {
   left: 0;
   top: 0;
   height: 0.8rem;
-  background: repeating-linear-gradient(-45deg, rgb(84 110 122 / 35%) 0 4px, transparent 4px 8px);
+  background: repeating-linear-gradient(-45deg, var(--hatch) 0 4px, transparent 4px 8px);
   pointer-events: none;
 }
 
@@ -544,7 +675,7 @@ table.small td {
   width: 1.2rem;
   height: 0.6rem;
   vertical-align: middle;
-  background: repeating-linear-gradient(-45deg, rgb(84 110 122 / 55%) 0 4px, transparent 4px 8px);
+  background: repeating-linear-gradient(-45deg, var(--hatch-strong) 0 4px, transparent 4px 8px);
   border: 1px solid var(--text-muted);
 }
 
@@ -563,7 +694,7 @@ table.small td {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+  box-shadow: 0 4px 12px var(--shadow);
 }
 
 .disruption-list li.selected {
@@ -599,13 +730,13 @@ table.small td {
 }
 
 .stop-banner.failure {
-  background: #6a1b9a;
-  color: #ffffff;
+  background: var(--state-failure-bg);
+  color: var(--state-failure-text);
 }
 
 .stop-banner.overrun {
-  background: #f9a825;
-  color: #1c2430;
+  background: var(--state-warn-bg);
+  color: var(--state-warn-text);
 }
 
 button.info {
@@ -654,4 +785,994 @@ button.preset {
 
 h3.small {
   margin: 0.6rem 0 0.3rem;
+}
+
+.sw.neutral {
+  background: var(--swatch-neutral-bg);
+  color: var(--swatch-neutral-text);
+}
+
+.view-settings {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--border);
+}
+
+/* Ansichtsumschalter Layout/Auswertung über der Arbeitsfläche (US-301) */
+.view-tabs {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 30;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.view-tabs [role='tab'] {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 0.3rem 0.8rem;
+  border-radius: 4px;
+}
+
+.view-tabs [role='tab'][aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.dash-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  /* Bezugsgröße für die Höhe der Von-Nach-Matrix (UI-Nachprüfung H1) */
+  container-type: size;
+  overflow: auto;
+  background: var(--bg);
+  padding: 0.75rem 1rem 1.5rem;
+}
+
+.dashboard {
+  display: grid;
+  /* minmax(0, 1fr): Diagramme schrumpfen beim Verkleinern mit (UI-Review US-301, H2) */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 72rem;
+}
+
+.dashboard h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+/* Kopf läuft beim Scrollen mit; rechts Platz für die Ansichtsreiter (US-301) */
+.dash-head {
+  position: sticky;
+  top: -0.75rem;
+  z-index: 3;
+  margin: -0.75rem -1rem 0;
+  padding: 0.75rem 13rem 0.5rem 1rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.dash-head p {
+  margin: 0.2rem 0 0;
+}
+
+.dash-card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.dash-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.dash-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.echart {
+  width: 100%;
+}
+
+.dash-table {
+  border-collapse: collapse;
+  margin-top: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 0.2rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.dash-table th[scope='row'],
+.dash-table th[scope='col']:first-child {
+  text-align: left;
+}
+
+.dash-table th.text,
+.dash-table td.text {
+  text-align: left;
+}
+
+/* Regalplatz und Sachnummer nicht trennen; breite Tabellen scrollen in der Karte */
+.dash-table th[scope='row'] {
+  white-space: nowrap;
+}
+
+.dash-card details {
+  overflow-x: auto;
+}
+
+.dash-overlay:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dash-table caption {
+  text-align: left;
+  caption-side: top;
+}
+
+/* Replikationsversuch (US-302) */
+.exp-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: flex-start;
+  margin: 0.5rem 0;
+}
+
+.exp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 10rem;
+}
+
+.exp-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.exp-input input {
+  font: inherit;
+  width: 6rem;
+  color: var(--text);
+  background: var(--surface);
+  /* Feldgrenze ≥ 3 : 1 gegen die Karte (WCAG 1.4.11, M8) */
+  border: 1px solid var(--text-muted);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+}
+
+.exp-input input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.exp-input input[readonly] {
+  background: var(--bg);
+  cursor: not-allowed;
+}
+
+.exp-hint-warn {
+  max-width: 22rem;
+}
+
+.exp-hint-warn::before {
+  content: '⚠ ';
+}
+
+.exp-method summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+button.primary[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.exp-runlength {
+  align-self: center;
+  margin: 0;
+}
+
+.exp-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-self: center;
+}
+
+.exp-result.stale .exp-table-wrap {
+  /* veraltet: Rahmen statt Deckkraft, damit der Textkontrast erhalten bleibt (UI-Review M7) */
+  outline: 2px dashed var(--state-staffing-bg);
+  outline-offset: 2px;
+}
+
+.exp-table td {
+  white-space: nowrap;
+}
+
+.exp-positive {
+  display: block;
+  font-size: 0.8rem;
+}
+
+/* Teilgrößen („davon …“) eingerückt (M6) */
+.exp-table tr.sub th[scope='row'] {
+  padding-left: 1.6rem;
+  font-weight: normal;
+}
+
+/* erste Spalte bleibt beim waagrechten Scrollen sichtbar (N3) */
+.exp-table th[scope='row'] {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  /* schmale Ansicht: Zeilenkopf umbrechen, damit die Bewertung sichtbar bleibt */
+  white-space: normal;
+  max-width: 12rem;
+}
+
+.exp-table-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.exp-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.exp-progress progress {
+  width: min(20rem, 100%);
+  accent-color: var(--accent);
+}
+
+.warn-note {
+  border-left: 4px solid var(--state-staffing-bg);
+  padding-left: 0.5rem;
+  font-weight: 600;
+}
+
+.exp-table-wrap {
+  overflow-x: auto;
+}
+
+/* Variantenvergleich (US-303) */
+.cmp-changes {
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 1.2rem;
+}
+
+.cmp-actions {
+  flex-wrap: wrap;
+  margin: 0.4rem 0;
+}
+
+.cmp-verdict {
+  white-space: nowrap;
+}
+
+.cmp-verdict.better,
+.cmp-verdict.worse {
+  font-weight: 600;
+}
+
+.cmp-verdict.better {
+  color: var(--ok);
+}
+
+.cmp-verdict.worse {
+  color: var(--error);
+}
+
+.cmp-verdict.none {
+  color: var(--text-muted);
+}
+
+.cmp-dir {
+  display: block;
+  font-size: 0.8em;
+  font-weight: normal;
+}
+
+.cmp-summary {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}
+
+.cmp-summary li {
+  white-space: normal;
+}
+
+.traffic-panel {
+  /* oben unter den Ansichtsreitern verankert: Auswahl springt beim Umschalten nicht (UI-Review M-3) */
+  position: absolute;
+  right: 0.5rem;
+  top: 3rem;
+  z-index: 20;
+  max-width: min(20rem, calc(100% - 1rem));
+  max-height: calc(100% - 4.5rem);
+  overflow: auto;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px var(--shadow);
+  font-size: 0.85rem;
+}
+
+.traffic-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.traffic-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.traffic-panel fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.traffic-panel legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+
+.traffic-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.traffic-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 24px;
+}
+
+.traffic-legend {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+}
+
+.traffic-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.traffic-swatch {
+  display: inline-block;
+  width: 2rem;
+  border-radius: 2px;
+}
+
+.traffic-swatch {
+  outline: 1px solid var(--text);
+}
+
+.traffic-swatch.neutral {
+  background: var(--text-muted);
+}
+
+.traffic-note p {
+  margin: 0.25rem 0 0;
+}
+
+/* schmale Ansicht: Panel über die volle Breite, eingeklappt startend */
+@media (max-width: 900px) {
+  .traffic-panel {
+    left: 0.5rem;
+    right: 0.5rem;
+    max-width: none;
+    max-height: 45%;
+  }
+}
+
+.traffic-top ol {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.flow-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+
+.flow-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.flow-table thead th {
+  white-space: nowrap;
+  min-width: 3rem;
+  vertical-align: bottom;
+}
+
+/* Kopfspalte und Kopfzeile bleiben beim Scrollen sichtbar (UI-Review B-H1) */
+.flow-wrap {
+  overflow: auto;
+  max-height: 70vh;
+  /* Höhe am sichtbaren Teil der Auswertung unterhalb des festen Kopfes ausrichten */
+  max-height: max(12rem, calc(100cqh - 6rem));
+  /* eigene Stapelebene: feste Kopfzellen liegen nie über dem Kopf der Auswertung */
+  isolation: isolate;
+}
+
+.flow-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.flow-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.flow-table th[scope='row'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  min-width: 7rem;
+  max-width: 10rem;
+  white-space: normal;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.flow-table td {
+  padding-left: 0.45rem;
+  padding-right: 0.45rem;
+}
+
+.flow-table thead th:first-child {
+  left: 0;
+  z-index: 2;
+}
+
+.flow-table tfoot th,
+.flow-table tfoot td {
+  border-top: 2px solid var(--border);
+}
+
+.flow-table .flow-sum-col {
+  border-left: 2px solid var(--border);
+}
+
+.flow-table caption {
+  text-align: left;
+  caption-side: top;
+  padding-bottom: 0.3rem;
+}
+
+.flow-legend {
+  font-size: 0.8rem;
+}
+
+.flow-swatch {
+  display: inline-block;
+  width: 1.25rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  outline: 1px solid var(--text);
+}
+
+.flow-swatch-empty {
+  line-height: 0.9rem;
+  text-align: center;
+}
+
+.flow-cell.flow-dark {
+  color: var(--on-fill-dark);
+}
+
+.flow-cell.flow-light {
+  color: var(--on-fill-light);
+}
+
+.flow-empty {
+  color: var(--text-muted);
+}
+
+.flow-total {
+  font-weight: 600;
+}
+
+/* CSV-Export der Kennzahlen (US-306) */
+.csv-export {
+  margin-top: 0.75rem;
+}
+
+.csv-export summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+}
+
+.csv-check {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.csv-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 12rem);
+  justify-content: start;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.csv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.csv-actions button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Welch-Diagramm im Replikationsversuch (US-307) */
+.welch {
+  margin-top: 0.75rem;
+}
+
+.welch-controls {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 20rem);
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+
+/* Urteil der Welch-Karte: Symbol und Text, Farbe nur zusätzlich (UI-Review US-307 H3) */
+.welch-ok > span[aria-hidden='true'] {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* Sankey-Diagramm (US-308): Legendenfelder in den Farben der Ströme */
+.sankey-swatch {
+  display: inline-block;
+  width: 1.25rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  opacity: 0.8;
+}
+
+.dash-table .text-cell {
+  text-align: left;
+}
+
+.sankey-full {
+  background: var(--series-1);
+}
+
+.sankey-empty {
+  background: var(--series-2);
+}
+
+.sankey-mixed {
+  background: var(--text-muted);
+}
+
+/* Missionen und Planungsparameter (US-402) */
+.mission h2 {
+  font-size: 1rem;
+}
+
+.mission-h {
+  font-size: 0.9rem;
+  margin: 0.6rem 0 0.2rem;
+}
+
+.mission-list ul,
+.mission-goals,
+.mission-constraints,
+.mission-invest {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0;
+}
+
+.mission-list li {
+  border-top: 1px solid var(--border);
+  padding: 0.4rem 0;
+}
+
+.mission-list p {
+  margin: 0.2rem 0;
+}
+
+.mission-start {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.mission-goals li,
+.mission-constraints li {
+  padding: 0.15rem 0;
+}
+
+.mission-mark {
+  font-weight: 700;
+}
+
+.is-ok > .mission-mark {
+  color: var(--ok);
+}
+
+.is-bad > .mission-mark {
+  color: var(--error);
+}
+
+.mission-value {
+  display: block;
+  padding-left: 1.1rem;
+}
+
+.mission-meter {
+  width: 100%;
+  height: 0.8rem;
+}
+
+.mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.mission-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.mission-actions progress {
+  flex: 1;
+}
+
+.mission-result {
+  border-top: 1px solid var(--border);
+  padding-top: 0.3rem;
+}
+
+.mission-verdict {
+  font-weight: 600;
+  margin: 0.3rem 0;
+}
+
+.mission-abort {
+  margin-top: 0.4rem;
+}
+
+.lever > summary {
+  cursor: pointer;
+}
+
+.lever > summary h2 {
+  display: inline;
+}
+
+.lever-group {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.5rem 0;
+  padding: 0.3rem 0.5rem 0.5rem;
+}
+
+.lever-group legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.lever-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.2rem 0;
+}
+
+.lever-field input,
+.lever-table input {
+  width: 4.5rem;
+}
+
+.lever-table-wrap {
+  /* keine zweite Scrollebene (UI-Review US-402 H3) */
+  overflow-x: auto;
+}
+
+.lever-table {
+  width: 100%;
+}
+
+.lever-stepper {
+  display: grid;
+  grid-template-columns: 1fr 2.75rem 2.5rem 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.2rem 0;
+}
+
+.lever-stepper button {
+  min-height: 2.75rem;
+}
+
+.lever-stepper output {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mission-rejected {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.5rem;
+  box-shadow: 0 2px 4px var(--shadow);
+}
+
+/* Stammdatenimport (US-404) */
+.import-dialog {
+  width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.import-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.import-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.import-head button {
+  min-width: 2rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.import-dialog h3 {
+  font-size: 0.95rem;
+  margin: 0.8rem 0 0.3rem;
+}
+
+.import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+  margin: 0.6rem 0;
+}
+
+.import-row label,
+.import-mapping label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.import-mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.6rem 0;
+}
+
+.import-mapping select[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.import-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.6rem 0;
+  font-size: 0.9rem;
+}
+
+.import-dialog table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.import-dialog caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.2rem;
+}
+
+.import-dialog th,
+.import-dialog td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.import-dialog td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-dialog .table-scroll {
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.6rem;
+}
+
+/* Planungsparameter: Benennung, Abweichung zur Ausgangslage (UI-Review US-402 H3, M3, N7) */
+.lever-desc {
+  display: block;
+  font-weight: normal;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.lever-table tr.is-changed th,
+.lever-table tr.is-changed td {
+  background: var(--badge);
+}
+
+.lever-table input {
+  min-height: 2rem;
+}
+
+.mission-result.is-stale .mission-verdict {
+  opacity: 0.6;
+}
+
+.mission-abort {
+  margin-top: 0.6rem;
+}
+
+/* Geführte Einführung (US-406) */
+.tour-card {
+  position: fixed;
+  left: 1rem;
+  bottom: 4.5rem;
+  z-index: 40;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: calc(100vh - 8rem);
+  overflow-y: auto;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.tour-card h2 {
+  font-size: 1.05rem;
+  margin: 0.2rem 0 0.4rem;
+}
+
+.tour-progress {
+  margin: 0;
+}
+
+.tour-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.tour-steps {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.tour-target {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-target {
+    transition: outline-color 0.2s;
+  }
+}
+
+/* Schmale Ansicht: Karte über die volle Breite, flach, damit die Bühne sichtbar bleibt (UI-Review US-406 N3) */
+@media (max-width: 900px) {
+  .tour-card {
+    left: 0.5rem;
+    right: 0.5rem;
+    width: auto;
+    max-height: 35vh;
+    padding: 0.6rem 0.8rem;
+  }
+}
+
+/* Navigation der Einführung bleibt bei begrenzter Kartenhöhe sichtbar (Nachprüfung N7) */
+.tour-nav {
+  position: sticky;
+  bottom: -0.8rem;
+  padding-bottom: 0.2rem;
+  background: var(--surface);
 }

@@ -2,6 +2,75 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – Nachtrag nach M5 (Branch `claude/m6-feinschliff`)
+
+### Neu
+
+- Flusskennzahlen je Bereich `lineSide.*` und `supermarket.*`: `stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError` aus stückgenauer FIFO-Buchung (A-79). Little's Law für Verbauort und Supermarkt damit prüfbar; Prüflauf 22 bestanden. Hinweis H-39: `littleDeviation` ist im 24-h-Fenster vom Randterm bestimmt (Supermarkt −2,1 %), aussagekräftig erst über volle Kalenderwochen.
+- Importdialog zeigt vor der Übernahme die Wirkung (neu, geändert, unverändert, entfallend).
+
+### Geändert
+
+- Missionsaufträge füllen Zielwerte, Budget und Störzeitpunkt aus den Missionsdaten; die Meldung bei Lieferverzug nennt den geplanten Zeitpunkt; die Einführungskarte passt sich schmalen Ansichten an.
+
+### Behoben
+
+- V-9 (Pufferkennzahlen für Little's Law), im Test H-38 (Auswertungsfenster zwei volle Kalenderwochen statt 8 Tagen).
+- Ein nicht geschlossenes Anführungszeichen in der CSV wird mit Zeilenangabe gemeldet.
+
+## [Unreleased] – M5
+
+### Neu
+
+- US-501: zweisprachiges README (DE/EN) mit Einordnung als digitales Modell; Platzhalter für den Autorenabschnitt bis zur Freigabe durch den Autor.
+- US-502: Validierungsbericht mit Prüflauf 21 (bestanden, Code `a93bc82`, Datum und Commit-Hash); neuer Test
+  `tests/validation/mission-disruptions-crn.test.ts` für die Störereignisse der Mission und die CRN-Paarung (V-9 offen, Hinweis H-37).
+- US-503: Demo-GIF `docs/img/demo.gif` (29 s) entlang des Fünf-Minuten-Drehbuchs, reproduzierbar über `e2e/demo-recording.spec.ts`.
+- US-504: englische Oberfläche vollständig mit einheitlicher Fachterminologie.
+- US-505: Playwright-Smoke-Test (`e2e/smoke.spec.ts`, `playwright.config.ts`, `npm run test:e2e`) als CI-Schritt: Demo laden, Lauf bis Laufende, Ausbringung > 0.
+
+### Geändert
+
+- Demo-Szenario unverändert, keine Neukalibrierung der Einschwingphase, weil die Missionen an seine Kennzahlen kalibriert sind (A-75).
+
+## [Unreleased] – M4
+
+### Neu
+
+- US-402: Missionen auf dem Demo-Szenario (Fehlteile, Logistikkosten, Bestand am Verbauort, Routenzugausfall) mit Zielen,
+  Restriktionen, Investitionsbudget und Score; Zielnachweis über das gepaarte Konfidenzintervall mit CRN (A-71 bis A-75, A-78, ADR-0017).
+- US-403: Mission „Robust bei Routenzugausfall“ mit terminiertem Störereignis (RZ-1, Mo 17:30, 60 min); die Störereignisse der Mission ersetzen die geplanten Störereignisse des Szenarios (A-78).
+- US-404: Import von Teilestamm und Stückliste aus CSV oder JSON mit Spaltenzuordnung, Fehlerbericht je Zeile und
+  rückgängig machbarer Übernahme; in Missionen gesperrt (A-76, ADR-0018).
+- US-406: geführte Einführung in fünf Schritten, nicht modal und überspringbar (A-77).
+
+### Geändert
+
+- Der Simulationskern unter `src/sim/` bleibt in M4 unverändert.
+- US-405 (vereinfachter Lieferabruf, Could) zurückgestellt; Begründung in `docs/projektplan.md`.
+
+## [Unreleased] – M3
+
+### Neu
+
+- US-310: Farbschema System, Hell und Dunkel für Oberfläche, Zeichenfläche und Diagramme (ADR-0015).
+- US-301: Kennzahlen-Dashboard mit Bestandsverläufen, Zustandsanteilen je Station, Stillstands-Pareto und Reichweite
+  je Sachnummer (A-59 bis A-61).
+- US-302: Replikationsversuch im Worker-Pool mit Einschwingphase und t-Konfidenzintervall je Kennzahl (A-62).
+- US-303: Variantenvergleich A/B mit gemeinsamen Zufallszahlen und gepaartem Konfidenzintervall; Bestandskennzahlen
+  je Versorgungsbereich (A-63, A-64).
+- US-304: Verkehrs-Heatmap, Verkehrsfluss nach Fahrzeugart und Wartezeiten je Wegabschnitt (A-65).
+- US-305: Von-Nach-Matrix in LT, TE, Fahrten und Transportaufwand (A-66).
+- US-306: CSV-Export für Einzellauf, Versuchszusammenfassung und Replikationen; Stationsauslastung als Kennzahl
+  (A-67, ADR-0014).
+- US-309: Isometrische Ansicht als reiner Ansichtsmodus (ADR-0016, A-68).
+- US-307: Welch-Diagramm zur Einschwingphase mit Beständen der Kanban-Kreise, Lesehilfe und Urteil (A-69).
+- US-308: Sankey-Diagramm der Mengenströme nach Bereichstyp einschließlich Leergut (A-70).
+
+### Behoben
+
+- V-25 bis V-29 aus den Prüfläufen 13 bis 20a (`docs/validierung.md`).
+
 ## [Unreleased] – M2
 
 ### Neu

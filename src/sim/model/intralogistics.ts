@@ -56,6 +56,14 @@ export interface LogisticsHost {
   /** Leergestell am Verbauort aufnehmen; liefert die Anzahl (0 oder 1). */
   jisTakeEmpty(supply: number): number;
   slot(key: string): SlotState | undefined;
+  /** Abgeschlossene Bewegung von Ladungsträgern ins Transportjournal buchen (US-305). */
+  recordTransport(
+    fromAp: string,
+    toAp: string,
+    load: 'full' | 'empty',
+    vehicleKind: string,
+    lt: number,
+  ): void;
   /** Nach jeder Bestandsänderung eines Platzes (Statistik, wartende Stationen, Kommissionierung). */
   stockChanged(key: string): void;
 }
@@ -255,6 +263,8 @@ export class Intralogistics {
   private trucksArrived = 0;
   private emptiesDelivered = 0;
   readonly edgePasses = new Map<number, number>();
+  /** Durchfahrten je Fahrzeugart und Kante für das Spaghetti-Diagramm (US-304). */
+  readonly edgePassesByKind = new Map<string, Map<number, number>>();
 
   constructor(private readonly host: LogisticsHost) {
     const s = host.scenario;
@@ -924,6 +934,12 @@ export class Intralogistics {
         if (loaded) f.distanceLoadedM += e.lengthM;
         else f.distanceEmptyM += e.lengthM;
         this.edgePasses.set(step.edge, (this.edgePasses.get(step.edge) ?? 0) + 1);
+        let byKind = this.edgePassesByKind.get(f.type.kind);
+        if (!byKind) {
+          byKind = new Map();
+          this.edgePassesByKind.set(f.type.kind, byKind);
+        }
+        byKind.set(step.edge, (byKind.get(step.edge) ?? 0) + 1);
         f.motion = {
           x0: a.pos.x,
           y0: a.pos.y,
@@ -994,6 +1010,13 @@ export class Intralogistics {
           );
           duration = this.dur(f, truckDock?.emptiesLoadTime ?? f.type.unloadTimePerLtS);
           f.loadedOnto = { truck: order.truck, emptiesId: order.emptiesId };
+          this.host.recordTransport(
+            order.fromAp,
+            order.toAp,
+            'empty',
+            f.type.kind,
+            f.carryingEmpty,
+          );
           this.setState(f, 'handling');
           break;
         }
@@ -1011,6 +1034,7 @@ export class Intralogistics {
         duration = this.dur(f, f.type.unloadTimePerLtS) + this.dur(f, order.targetHandling);
         const slot = this.host.slot(order.targetKey);
         if (slot) receiveFull(slot, f.carrying);
+        this.host.recordTransport(order.fromAp, order.toAp, 'full', f.type.kind, f.carrying);
         if (order.policy) order.policy.onOrder = Math.max(0, order.policy.onOrder - f.carrying);
         f.carrying = 0;
         this.ordersDone++;
@@ -1088,6 +1112,14 @@ export class Intralogistics {
       case 'dropEmpty': {
         if (order.emptiesAp) f.atAp = order.emptiesAp;
         duration = this.dur(f, f.type.unloadTimePerLtS);
+        if (order.emptiesAp)
+          this.host.recordTransport(
+            order.toAp,
+            order.emptiesAp,
+            'empty',
+            f.type.kind,
+            f.carryingEmpty,
+          );
         this.emptiesDelivered += f.carryingEmpty;
         const emp = order.emptiesId ? this.empties.get(order.emptiesId) : undefined;
         if (emp) {
@@ -1250,6 +1282,12 @@ export class Intralogistics {
     return this.receiversBusy.integral(now);
   }
 
+  /** Momentanbestände für die Zeitreihen (US-301): Lager in LE, Leergutplätze in LT. */
+  *levels(): Generator<readonly [string, number]> {
+    for (const [id, st] of this.storages) yield [`storage:${id}`, st.fill.current];
+    for (const [id, e] of this.empties) yield [`empties:${id}`, e.stock];
+  }
+
   resetForWarmUp(): void {
     this.ordersDone = 0;
     this.backorders = 0;
@@ -1261,6 +1299,7 @@ export class Intralogistics {
     this.emptiesLoaded = 0;
     this.emptiesToArea = 0;
     this.edgePasses.clear();
+    this.edgePassesByKind.clear();
     for (const f of this.forklifts) {
       f.distanceLoadedM = 0;
       f.distanceEmptyM = 0;

@@ -4,10 +4,12 @@ import type { CallOffSchedule, Scenario } from '../domain/schema/scenario';
 /**
  * Vereinfachter Lieferabruf in Anlehnung an VDA 4905 (US-405, ADR-0019).
  *
- * Das Format übernimmt nur die Satzstruktur der Empfehlung (Vorsatz 511, Sachnummer 512,
- * Abrufpositionen 513/514, Nachsatz 519) als Textdatei mit Trennzeichen statt fester Feldlängen.
- * Es ist **kein** normgerechter VDA-4905-Leser: Fortschrittszahlen, Packmittel- und Textsätze,
- * Lieferantenrückstand und Abrufhorizonte (fix, Vorschau) werden nicht ausgewertet.
+ * Satzarten und ihre Reihenfolge sind der Empfehlung entlehnt (Vorsatz 511, Sachnummer 512,
+ * Abrufpositionen 513/514, Nachsatz 519), die Feldbelegung ist eigen; Textdatei mit Trennzeichen
+ * statt fester Satzlänge. Es ist **kein** normgerechter VDA-4905-Leser: Fortschrittszahlen,
+ * Daten der letzten Lieferung, Freigaben (515), Packmittel- und Textsätze (517, 518), Satzzähler im
+ * Nachsatz, Rückstand und Sonderdaten werden nicht ausgewertet; Uhrzeiten sind eine Erweiterung in
+ * Anlehnung an den Feinabruf (A-80, ADR-0019).
  *
  *   511;Abrufnummer;Lieferantennummer;Abrufdatum
  *   512;Sachnummer;Abladestelle (optional: Tor- oder Lager-ID)
@@ -210,13 +212,12 @@ export function defaultReferenceMonday(callOff: CallOff): string {
   return isoOf(first - weekday);
 }
 
-export type CallOffWarningCode =
-  'unknownPart' | 'noWindow' | 'beforeStart' | 'shifted' | 'partNotInCallOff';
+export type CallOffWarningCode = 'unknownPart' | 'noWindow' | 'beforeStart' | 'shifted';
 
 export interface CallOffWarning {
   readonly code: CallOffWarningCode;
   readonly partNo: string;
-  /** Termin (ISO-Datum) oder Zeitfenster-ID bei `partNotInCallOff` */
+  /** Termin (ISO-Datum) oder Abladestelle bei `noWindow` */
   readonly ref: string;
   readonly qty?: number;
 }
@@ -371,17 +372,6 @@ export function mapCallOff(
     });
   }
 
-  // Sachnummern, die ein betroffenes Zeitfenster bisher liefert, die der Abruf aber nicht enthält,
-  // werden im Abrufhorizont nicht mehr angeliefert.
-  const called = new Set(callOff.items.map((it) => it.partNo));
-  const affected = new Set(lines.map((l) => l.windowId));
-  for (const w of windows) {
-    if (!affected.has(w.id)) continue;
-    for (const l of w.load)
-      if (!called.has(l.partNo) && l.units > 0)
-        warnings.push({ code: 'partNotInCallOff', partNo: l.partNo, ref: w.id });
-  }
-
   const horizonEndS = Math.max(
     0,
     ...lines.map((l) => {
@@ -401,25 +391,53 @@ export function mapCallOff(
   };
 }
 
-/** Abruf übernehmen: Abruf nach Verbrauch abschalten, Abrufmengen hinterlegen. */
+/**
+ * Abruf übernehmen: Abrufmengen hinterlegen. Die Anlieferart (`callOff`) bleibt; für die
+ * abgerufenen Sachnummern ersetzt der Abruf sie bis zu ihrem letzten Abruftermin (A-80).
+ */
 export function applyCallOff(scenario: Scenario, schedule: CallOffSchedule): Scenario {
   return {
     ...scenario,
     inbound: {
       windows: scenario.inbound?.windows ?? [],
       ...scenario.inbound,
-      callOff: 'fixed',
       callOffSchedule: schedule,
     },
   };
 }
 
-/** Musterdatei für den Dialog (synthetische Werte). */
-export function callOffTemplate(partNo = '81-3001', date = '2026-12-07'): string {
+/** Lieferabruf entfernen (eigener Bearbeitungsschritt im Dialog). */
+export function removeCallOff(scenario: Scenario): Scenario {
+  if (!scenario.inbound) return scenario;
+  const inbound = { ...scenario.inbound };
+  delete inbound.callOffSchedule;
+  return { ...scenario, inbound };
+}
+
+/**
+ * Musterdatei aus dem Szenario (synthetisch): die Sachnummer mit der größten geplanten Tagesmenge
+ * der Zeitfenster, je Werktag der Woche ab `monday` die geplante Tagesmenge in Stück. Übernommen
+ * entspricht sie im Mittel der bisherigen Planladung, sodass erst Änderungen eine Wirkung zeigen.
+ */
+export function callOffTemplate(scenario: Scenario | undefined, monday: string): string {
+  const qty = new Map(scenario?.parts.map((p) => [p.partNo, p.qtyPerContainer]) ?? []);
+  const perDay = new Map<string, { pcs: number; dock: string }>();
+  for (const w of scenario?.inbound?.windows ?? []) {
+    for (const l of w.load) {
+      const pcs = (l.units * l.containersPerUnit * (qty.get(l.partNo) ?? 1) * DAY) / w.periodS;
+      const e = perDay.get(l.partNo);
+      perDay.set(l.partNo, { pcs: (e?.pcs ?? 0) + pcs, dock: e?.dock ?? w.dockId });
+    }
+  }
+  const [partNo, best] = [...perDay].sort(
+    (a, b) => b[1].pcs - a[1].pcs || a[0].localeCompare(b[0]),
+  )[0] ?? ['81-3001', { pcs: 1152, dock: 'DOCK-1' }];
+  const start = dayNumber(monday) ?? 0;
+  const days = [0, 1, 2, 3, 4].map((d) => `${isoOf(start + d)};${String(Math.round(best.pcs))}`);
   return [
-    `511;LAB-0001;LIEF-4711;${date}`,
-    `512;${partNo};DOCK-1`,
-    `513;${date};480;${date} 14:00;120`,
+    `511;LAB-0001;LIEF-4711;${isoOf(start - 3)}`,
+    `512;${partNo};${best.dock}`,
+    `513;${days.join(';')}`,
     '519',
     '',
   ].join('\n');

@@ -767,44 +767,55 @@ export const en: Record<MessageKey, string> = {
   'lever.staff.more': 'One more: {role}',
   'lever.staff.less': 'One fewer: {role}',
   'lever.staff.specific': 'further rules for individual shifts',
-  // Master-data import (US-404)
-  'menu.callOff': 'Read delivery call-off …',
-  'callOff.title': 'Read delivery call-off (simplified)',
+  // Delivery call-off (US-405)
+  'menu.callOff': 'Import delivery call-off …',
+  'menu.callOffActive': 'active',
+  'callOff.title': 'Import delivery call-off (simplified)',
+  'callOff.steps': '1. Choose file · 2. Check reference date · 3. Check preview and apply',
+  'callOff.method': 'Method and simplifications',
   'callOff.intro':
     'Reads a delivery call-off with record types 511 (header), 512 (part number), 513/514 (date and quantity in pieces) and 519 (trailer) and distributes the call-off quantities over the inbound time windows of the scenario. Daily quantities are spread evenly over the time windows of that day within shifts; dates with a time are assigned to the last time window before; pieces are rounded up cumulatively to full load units per part number.',
   'callOff.simplified':
-    'Simplified format based on VDA 4905, not a standard-compliant call-off: cumulative quantities, backlogs, packaging and text records and the distinction between firm and forecast horizon are not evaluated.',
+    'Simplified format based on VDA 4905, not a standard-compliant call-off: cumulative quantities, backlogs, releases (record type 515), packaging and text records and the distinction between firm and forecast horizon are not evaluated. Dates are arrival dates without transport time; the time of day is an extension based on the JIT call-off (VDA 4915).',
   'callOff.noWindows': 'The scenario has no inbound time windows; a call-off cannot be mapped.',
-  'callOff.monday': 'Monday of calendar week 1',
+  'callOff.active': 'Active delivery call-off: {source}, {n} deliveries.',
+  'callOff.remove': 'Remove delivery call-off',
+  'callOff.removeLabel': 'Remove delivery call-off',
+  'callOff.removed': 'Delivery call-off removed.',
+  'callOff.monday': 'Reference date: Monday of simulation week 1',
   'callOff.mondayHint':
-    'Calendar date on which week 1 of the shift calendar falls; preset to the Monday of the week of the earliest date.',
+    'Calendar date on which week 1 of the shift calendar falls; preset to the Monday of the week of the earliest date. Simulation start: {start}.',
+  'callOff.mondayInvalid': 'The reference date must be a Monday.',
   'callOff.parseFailed': '{name}: {n} errors, nothing applied.',
   'callOff.summary':
-    'Call-off {no} from supplier {supplier}: {parts} part numbers, {lt} LU; call-off horizon until {until}.',
+    '{file} – call-off {no} from supplier {supplier}: {parts} part numbers, {lt} load units; call-off effective until {until}.',
+  'callOff.impact':
+    'Effect: the call-off replaces the supply of the called-off part numbers until their last call-off date; all other part numbers are delivered unchanged. A time-window repetition with nothing left to load does not arrive.',
   'callOff.tableCaption': 'Delivery quantities per part number',
   'callOff.col.part': 'Part number',
   'callOff.col.pcs': 'Pieces',
-  'callOff.col.units': 'LU',
+  'callOff.col.units': 'Load units',
   'callOff.col.deliveries': 'Deliveries',
   'callOff.col.dropped': 'discarded (pieces)',
   'callOff.warnings': 'Notes ({n})',
-  'callOff.unloadingPoint': 'unloading point',
+  'callOff.warnGroup.unknownPart': 'Unknown part number ({n})',
+  'callOff.warnGroup.noWindow': 'No responsible time window ({n})',
+  'callOff.warnGroup.beforeStart': 'Backlog before simulation start ({n})',
+  'callOff.warnGroup.shifted': 'Moved to an earlier time window ({n})',
+  'callOff.moreWarnings': '… and {n} more notes',
+  'callOff.unloadingPoint': 'unloading point or storage location',
   'callOff.warn.unknownPart': '{part}: part number not in part master; {qty} pieces discarded.',
   'callOff.warn.noWindow':
     '{part}: no time window delivers this part number{ref}; {qty} pieces discarded.',
   'callOff.warn.beforeStart':
-    '{part}, {ref}: date before simulation start; {qty} pieces discarded.',
+    '{part}, {ref}: date before simulation start (real backlog, due immediately); {qty} pieces discarded in the model.',
   'callOff.warn.shifted':
     '{part}, {ref}: no time window within shifts on this day; {qty} pieces delivered with the last time window before.',
-  'callOff.warn.partNotInCallOff':
-    '{part}: so far delivered by time window {ref}, but not contained in the call-off and not delivered within the call-off horizon.',
-  'callOff.impactConsumption':
-    'Applying switches off consumption-based call-off. Time windows without call-off quantity do not arrive within the call-off horizon; afterwards the fixed load of the time windows applies.',
-  'callOff.impactFixed':
-    'Time windows without call-off quantity do not arrive within the call-off horizon; afterwards the fixed load of the time windows applies again.',
   'callOff.apply': 'Apply call-off',
-  'callOff.undoLabel': 'Read delivery call-off',
-  'callOff.done': 'Applied: {n} deliveries. Undo with Ctrl+Z.',
+  'callOff.undo': 'Undo',
+  'callOff.undoLabel': 'Import delivery call-off',
+  'callOff.done': 'Applied: {n} deliveries.',
+  'callOff.undone': 'Applying undone.',
   'callOff.err.empty': 'File is empty.',
   'callOff.err.header': 'Record {detail} before header 511 or duplicate header.',
   'callOff.err.recordType': 'Unknown record type “{detail}” (expected 511, 512, 513, 514, 519).',
@@ -817,6 +828,7 @@ export const en: Record<MessageKey, string> = {
   'callOff.err.duplicatePart': 'Part number {detail} repeated; one record 512 per part number.',
   'callOff.err.afterEnd': 'Record {detail} after trailer 519.',
   'callOff.err.missingEnd': 'Trailer 519 missing.',
+  // Master-data import (US-404)
   'menu.import': 'Import master data …',
   'import.title': 'Import parts master and bill of materials',
   'import.intro':

@@ -8,6 +8,7 @@ import {
   defaultReferenceMonday,
   mapCallOff,
   parseCallOff,
+  removeCallOff,
   type CallOff,
 } from './vda4905';
 
@@ -77,8 +78,34 @@ describe('parseCallOff', () => {
     expect(codes('511;A;B;2026-12-07\n512;P')).toEqual(['2:missingEnd']);
   });
 
-  it('Musterdatei ist lesbar', () => {
-    expect(parseCallOff(callOffTemplate()).ok).toBe(true);
+  it('Musterdatei aus dem Szenario: größte Planmenge, Werktage ab dem Bezugsmontag', () => {
+    const r = parseCallOff(callOffTemplate(demo, MONDAY));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const item = r.callOff.items[0];
+    expect(r.callOff.items).toHaveLength(1);
+    expect(item?.unloadingPoint).toBe('DOCK-1');
+    expect(item?.dates.map((d) => d.date)).toEqual([
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+      '2026-12-10',
+      '2026-12-11',
+    ]);
+    // geplante Tagesmenge aus den 24 Zeitfenstern
+    const part = demo.parts.find((p) => p.partNo === item?.partNo);
+    const planned = (demo.inbound?.windows ?? []).reduce(
+      (a, w) =>
+        a +
+        w.load
+          .filter((l) => l.partNo === item?.partNo)
+          .reduce((b, l) => b + l.units * l.containersPerUnit * (part?.qtyPerContainer ?? 1), 0),
+      0,
+    );
+    expect(item?.dates[0]?.qty).toBe(planned);
+    expect(planned).toBeGreaterThan(1000);
+    // ohne Szenario: Ersatzwerte
+    expect(parseCallOff(callOffTemplate(undefined, MONDAY)).ok).toBe(true);
   });
 });
 
@@ -117,7 +144,7 @@ describe('mapCallOff (A-80)', () => {
     expect(m.parts).toEqual([
       { partNo: '81-3001', pcs: 200, units: 34, deliveries: 18, dropped: 0 },
     ]);
-    expect(m.warnings.filter((w) => w.code !== 'partNotInCallOff')).toEqual([]);
+    expect(m.warnings).toEqual([]);
   });
 
   it('ordnet einen Termin mit Uhrzeit der spätesten Wiederholung davor zu', () => {
@@ -169,31 +196,15 @@ describe('mapCallOff (A-80)', () => {
       ref: 'DOCK-9',
       qty: 5,
     });
-    expect(m.warnings.some((w) => w.code === 'partNotInCallOff' && w.partNo === '81-1001-L')).toBe(
-      true,
-    );
-    expect(m.warnings.some((w) => w.code === 'partNotInCallOff' && w.partNo === '81-4001-L')).toBe(
-      false,
-    );
+    expect(m.warnings).toHaveLength(2);
   });
 
-  it('Ergebnis besteht die Szenarioprüfung; Abruf nach Verbrauch ist damit unvereinbar', () => {
-    const m = mapCallOff(demo, parsed(callOffTemplate('81-3001', MONDAY)), MONDAY);
+  it('Ergebnis besteht die Szenarioprüfung; Anlieferart bleibt, Entfernen stellt her', () => {
+    const m = mapCallOff(demo, parsed(callOffTemplate(demo, MONDAY)), MONDAY);
     const applied = applyCallOff(demo, m.schedule);
-    expect(applied.inbound?.callOff).toBe('fixed');
+    expect(applied.inbound?.callOff).toBe(demo.inbound?.callOff);
     const ok = scenarioSchema.safeParse(applied);
     expect(ok.success ? [] : ok.error.issues.map((i) => i.message)).toEqual([]);
-    const contradicting = {
-      ...applied,
-      inbound: {
-        ...applied.inbound,
-        windows: applied.inbound?.windows ?? [],
-        callOff: 'consumption' as const,
-      },
-    };
-    const bad = scenarioSchema.safeParse(contradicting);
-    expect(bad.success ? '' : bad.error.issues.map((i) => i.message).join()).toMatch(
-      /Lieferabruf erfordert callOff/,
-    );
+    expect(removeCallOff(applied)).toEqual(demo);
   });
 });

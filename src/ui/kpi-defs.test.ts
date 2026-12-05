@@ -13,11 +13,12 @@ describe('Kennzahldefinitionen', () => {
     }
   });
 
-  it('Pufferprüfungen (H-39) ohne Warnschwelle, Linienprüfung mit 5 %', () => {
+  it('Pufferprüfungen (H-39) nur in ganzen Wochen bewertet, alle mit 5 % Warnschwelle', () => {
     const byKey = new Map(VALIDATION_DEFS.map((d) => [d.key, d]));
     expect(byKey.get('littleDeviation')?.warnAbsAbove).toBe(0.05);
     for (const k of ['lineSide.littleDeviation', 'supermarket.littleDeviation']) {
-      expect(byKey.get(k)?.warnAbsAbove, k).toBeUndefined();
+      expect(byKey.get(k)?.warnAbsAbove, k).toBe(0.05);
+      expect(byKey.get(k)?.weeksOnly, k).toBe(true);
       expect(byKey.get(k)?.optional, k).toBe(true);
     }
   });

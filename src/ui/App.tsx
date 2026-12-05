@@ -229,6 +229,9 @@ export function App() {
             disabled={!scenario}
           >
             {t('menu.callOff')}
+            {scenario?.inbound?.callOffSchedule && (
+              <span className="badge menu-badge">{t('menu.callOffActive')}</span>
+            )}
           </button>
           {callOffOpen && (
             <CallOffDialog

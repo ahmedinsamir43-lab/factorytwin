@@ -6,6 +6,14 @@ import { FactoryModel } from './factory-model';
 
 const demo = scenarioSchema.parse(demoJson);
 const windows = demo.inbound?.windows ?? [];
+const PART = '81-3001';
+/** Zeitfenster nur mit 81-3001 (fest), um die Wirkung des Abrufs isoliert zu zählen. */
+const onlyPart = windows.map((w) => ({ ...w, load: w.load.filter((l) => l.partNo === PART) }));
+const schedule = (lines: { windowId: string; occurrence: number; units: number }[]) => ({
+  source: 'Test',
+  referenceMonday: '2026-12-07',
+  lines: lines.map((l) => ({ ...l, partNo: PART, containersPerUnit: 1 })),
+});
 
 /** Demo ohne Einschwingphase über 20 h: 20 Shuttle-Ankünfte (06:30 … 01:30). */
 function run(inbound: Scenario['inbound']) {
@@ -17,58 +25,47 @@ function run(inbound: Scenario['inbound']) {
   return new FactoryModel(s, new RngStreams(2026, 0)).run();
 }
 
-describe('Lieferabruf im Modell (US-405)', () => {
-  it('im Abrufhorizont fährt nur an, wer eine Abrufmenge hat; danach gilt die feste Ladung', () => {
-    const fixed = run({ windows, callOff: 'fixed' });
+describe('Lieferabruf im Modell (US-405, A-80)', () => {
+  it('bis zum letzten Abruftermin liefert nur der Abruf die abgerufene Sachnummer', () => {
+    expect(onlyPart.every((w) => w.load.length === 1)).toBe(true);
+    const fixed = run({ windows: onlyPart, callOff: 'fixed' });
     expect(fixed.kpis['inbound.trucks']).toBe(20);
-    // Horizont: erste Wiederholung aller Fenster; Menge nur für LKW-02 (08:30) und LKW-10 (16:30)
-    const lines = windows.map((w) => ({
-      windowId: w.id,
-      occurrence: 1,
-      partNo: '81-3001',
-      units: w.id === 'LKW-02' || w.id === 'LKW-10' ? 4 : 0,
-      containersPerUnit: 1,
-    }));
+    // Abruf: LKW-02 (08:30) und LKW-10 (16:30), je Wiederholung 1 → bis 16:30 nur diese beiden,
+    // danach (17:30 … 01:30, 9 Ankünfte) wieder die feste Ladung
     const r = run({
-      windows,
+      windows: onlyPart,
       callOff: 'fixed',
-      callOffSchedule: { source: 'Test', referenceMonday: '2026-12-07', lines },
+      callOffSchedule: schedule([
+        { windowId: 'LKW-02', occurrence: 1, units: 4 },
+        { windowId: 'LKW-10', occurrence: 1, units: 4 },
+      ]),
     });
-    expect(r.kpis['inbound.trucks']).toBe(2);
-    expect(r.eventLogHash).not.toBe(fixed.eventLogHash);
+    expect(r.kpis['inbound.trucks']).toBe(2 + 9);
   });
 
-  it('Horizont je Fenster: nach der letzten belegten Wiederholung wieder feste Ladung', () => {
-    // Nur LKW-00 im Abruf (Wiederholung 1 ohne Menge) → 19 statt 20 Ankünfte
-    const r = run({
-      windows,
-      callOff: 'fixed',
-      callOffSchedule: {
-        source: 'Test',
-        referenceMonday: '2026-12-07',
-        lines: [
-          { windowId: 'LKW-00', occurrence: 1, partNo: '81-3001', units: 0, containersPerUnit: 1 },
-        ],
-      },
-    });
-    expect(r.kpis['inbound.trucks']).toBe(19);
+  it('nicht abgerufene Sachnummern werden unverändert angeliefert', () => {
+    // Abruf mit Menge 0 für 81-3001 in allen Fenstern: Die übrigen Sachnummern kommen weiter.
+    const zero = schedule(windows.map((w) => ({ windowId: w.id, occurrence: 1, units: 0 })));
+    const base = run({ windows, callOff: 'fixed' });
+    const r = run({ windows, callOff: 'fixed', callOffSchedule: zero });
+    expect(r.kpis['inbound.trucks']).toBe(base.kpis['inbound.trucks']);
+    expect(r.eventLogHash).not.toBe(base.eventLogHash);
+  });
+
+  it('Abruf nach Verbrauch: Übrige Sachnummern kommen weiter, die abgerufene nur per Abruf', () => {
+    const lines = windows.map((w) => ({ windowId: w.id, occurrence: 1, units: 0 }));
+    const base = run({ windows, callOff: 'consumption' });
+    const r = run({ windows, callOff: 'consumption', callOffSchedule: schedule(lines) });
+    expect(r.kpis['inbound.trucks']).toBeGreaterThan(0);
+    expect(r.kpis['inbound.trucks']).toBeLessThanOrEqual(base.kpis['inbound.trucks'] ?? 0);
+    expect(r.eventLogHash).not.toBe(base.eventLogHash);
   });
 
   it('ohne Lieferabruf unverändert (gleicher Ereignis-Hash)', () => {
-    const a = run({ windows, callOff: 'fixed' });
-    const b = run({ windows, callOff: 'fixed', callOffSchedule: undefined });
-    expect(b.eventLogHash).toBe(a.eventLogHash);
-  });
-
-  it('bei Abruf nach Verbrauch wird kein Lieferabruf angewandt (Schemaregel verhindert die Kombination)', () => {
-    const r = scenarioSchema.safeParse({
-      ...demo,
-      inbound: {
-        windows,
-        callOff: 'consumption',
-        callOffSchedule: { source: 'Test', referenceMonday: '2026-12-07', lines: [] },
-      },
-    });
-    expect(r.success).toBe(false);
+    for (const callOff of ['fixed', 'consumption'] as const) {
+      const a = run({ windows, callOff });
+      const b = run({ windows, callOff, callOffSchedule: undefined });
+      expect(b.eventLogHash, callOff).toBe(a.eventLogHash);
+    }
   });
 });

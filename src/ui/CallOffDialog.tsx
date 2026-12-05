@@ -1,39 +1,69 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { calendarOffsetS } from '../domain/calendar/calendar';
+import type { Scenario } from '../domain/schema/scenario';
 import { decodeText } from '../io/master-data';
 import {
   applyCallOff,
   callOffTemplate,
+  dayNumber,
   defaultReferenceMonday,
   mapCallOff,
   parseCallOff,
   type CallOffParseResult,
+  type CallOffWarning,
 } from '../io/vda4905';
 import { useMissionStore } from '../store/mission-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
+import { useUiStore } from '../store/ui-store';
 import { downloadText } from './download';
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
 const MAX_ROWS = 50;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const WARN_ORDER: readonly CallOffWarning['code'][] = [
+  'unknownPart',
+  'noWindow',
+  'beforeStart',
+  'shifted',
+];
+
+/** Montag der aktuellen Woche (lokales Datum) als Vorbelegung ohne Datei. */
+function currentMonday(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** 1970-01-01 war ein Donnerstag: Tag 4 ≙ Montag. */
+const isMonday = (iso: string) => {
+  const n = dayNumber(iso);
+  return n !== undefined && (((n - 4) % 7) + 7) % 7 === 0;
+};
+
+type Status = { kind: 'done' | 'undone' | 'removed'; text: string } | undefined;
 
 /**
  * Lieferabruf einlesen (US-405, ADR-0019): vereinfachtes Format in Anlehnung an VDA 4905, Abbildung
- * der Abrufmengen auf die Anlieferzeitfenster, Vorschau mit Mengen je Sachnummer und Warnungen.
- * Die Übernahme ist ein gewöhnlicher Bearbeitungsschritt und damit rückgängig zu machen.
+ * der Abrufmengen auf die Anlieferzeitfenster, Vorschau mit Mengen je Sachnummer und Hinweisen.
+ * Übernahme und Entfernen sind gewöhnliche Bearbeitungsschritte und damit rückgängig zu machen.
  */
 export function CallOffDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const fmt = useNumberFormat();
   const when = useFormatWhen();
+  const locale = useUiStore((s) => s.locale);
   const scenario = useScenarioStore((s) => s.scenario);
   const runIdle = useRunStore((s) => s.status === 'idle');
   const inMission = useMissionStore((s) => s.mission !== undefined);
   const ref = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const id = useId();
   const [file, setFile] = useState<{ name: string; parsed: CallOffParseResult }>();
   const [monday, setMonday] = useState('');
-  const [done, setDone] = useState<string>();
+  const [status, setStatus] = useState<Status>();
   const [rejected, setRejected] = useState(false);
 
   useEffect(() => {
@@ -46,8 +76,12 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (status) statusRef.current?.focus();
+  }, [status]);
+
   const readFile = async (f: File) => {
-    setDone(undefined);
+    setStatus(undefined);
     setRejected(false);
     const { text } = decodeText(await f.arrayBuffer());
     const parsed = parseCallOff(text);
@@ -57,40 +91,102 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
 
   const callOff = file?.parsed.ok ? file.parsed.callOff : undefined;
   const hasWindows = (scenario?.inbound?.windows.length ?? 0) > 0;
+  const mondayValid = ISO.test(monday) && isMonday(monday);
+  const mondayInvalid = monday !== '' && !mondayValid;
   const mapping = useMemo(
     () =>
-      scenario && callOff && hasWindows && /^\d{4}-\d{2}-\d{2}$/.test(monday)
+      scenario && callOff && hasWindows && mondayValid
         ? mapCallOff(scenario, callOff, monday)
         : undefined,
-    [scenario, callOff, hasWindows, monday],
+    [scenario, callOff, hasWindows, mondayValid, monday],
   );
   const total = mapping?.schedule.lines.reduce((a, l) => a + l.units, 0) ?? 0;
-  const canApply = runIdle && !inMission && !!scenario && !!mapping && total > 0 && !done;
+  const editable = runIdle && !inMission && !!scenario;
+  const canApply = editable && !!mapping && total > 0 && status?.kind !== 'done';
+  const active = scenario?.inbound?.callOffSchedule;
+  const activeDeliveries = active?.lines.filter((l) => l.units > 0).length ?? 0;
+
+  const simStart = useMemo(() => {
+    const n = mondayValid ? dayNumber(monday) : undefined;
+    if (n === undefined) return '–';
+    const offset = scenario?.calendar ? calendarOffsetS(scenario.calendar) : 0;
+    return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    }).format(new Date((n * 86_400 + offset) * 1000));
+  }, [monday, mondayValid, scenario, locale]);
+
+  const groups = useMemo(() => {
+    const by = new Map<CallOffWarning['code'], CallOffWarning[]>();
+    for (const w of mapping?.warnings ?? []) by.set(w.code, [...(by.get(w.code) ?? []), w]);
+    return WARN_ORDER.flatMap((code) => {
+      const list = by.get(code);
+      return list ? [{ code, list }] : [];
+    });
+  }, [mapping]);
+  const warnCount = mapping?.warnings.length ?? 0;
 
   const take = () => {
     if (!scenario || !mapping || !canApply) return;
     const applied = applyCallOff(scenario, mapping.schedule);
-    const accepted = useScenarioStore
-      .getState()
-      .apply({ text: t('callOff.undoLabel'), action: { kind: 'import' } }, (d) => {
+    if (
+      !applyEdit(t('callOff.undoLabel'), (d) => {
         d.inbound = applied.inbound;
-      });
-    if (!accepted) {
+      })
+    ) {
       setRejected(true);
       return;
     }
-    setDone(t('callOff.done', { n: mapping.schedule.lines.filter((l) => l.units > 0).length }));
+    setRejected(false);
+    setStatus({
+      kind: 'done',
+      text: t('callOff.done', { n: mapping.schedule.lines.filter((l) => l.units > 0).length }),
+    });
+  };
+
+  const undo = () => {
+    useScenarioStore.getState().undo();
+    setStatus({ kind: 'undone', text: t('callOff.undone') });
+  };
+
+  const remove = () => {
+    if (!editable || !active) return;
+    if (
+      !applyEdit(t('callOff.removeLabel'), (d) => {
+        if (d.inbound) delete d.inbound.callOffSchedule;
+      })
+    ) {
+      setRejected(true);
+      return;
+    }
+    setRejected(false);
+    setStatus({ kind: 'removed', text: t('callOff.removed') });
   };
 
   const errors = file && !file.parsed.ok ? file.parsed.errors : [];
-  const warnings = mapping?.warnings ?? [];
+  const locks = [inMission ? `${id}-mission` : '', !runIdle ? `${id}-run` : '']
+    .filter(Boolean)
+    .join(' ');
+
+  const warnText = (w: CallOffWarning) =>
+    t(`callOff.warn.${w.code}`, {
+      part: w.partNo,
+      ref:
+        w.code === 'noWindow' ? (w.ref ? ` (${t('callOff.unloadingPoint')} ${w.ref})` : '') : w.ref,
+      qty: w.qty === undefined ? '' : fmt(w.qty, 0),
+    });
 
   return (
     <dialog
       ref={ref}
-      className="import-dialog"
+      className="import-dialog calloff-dialog"
       aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-intro`}
+      aria-describedby={`${id}-steps`}
       onClose={onClose}
     >
       <form method="dialog" className="import-head">
@@ -99,10 +195,14 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
           ×
         </button>
       </form>
-      <p className="muted small" id={`${id}-intro`}>
-        {t('callOff.intro')}
+      <p className="small calloff-steps" id={`${id}-steps`}>
+        {t('callOff.steps')}
       </p>
-      <p className="warn-note small">{t('callOff.simplified')}</p>
+      <details className="small calloff-method">
+        <summary>{t('callOff.method')}</summary>
+        <p className="muted">{t('callOff.intro')}</p>
+        <p className="warn-note">{t('callOff.simplified')}</p>
+      </details>
       {inMission && (
         <p className="warn-note small" id={`${id}-mission`}>
           {t('import.missionLocked')}
@@ -114,6 +214,21 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
         </p>
       )}
       {!hasWindows && <p className="error small">{t('callOff.noWindows')}</p>}
+      {active && (
+        <div className="calloff-active">
+          <p className="small">
+            {t('callOff.active', { source: active.source || '–', n: activeDeliveries })}
+          </p>
+          <button
+            type="button"
+            onClick={remove}
+            disabled={!editable}
+            aria-describedby={locks || undefined}
+          >
+            {t('callOff.remove')}
+          </button>
+        </div>
+      )}
 
       <div className="import-row">
         <label>
@@ -134,9 +249,10 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
           <input
             type="date"
             value={monday}
-            aria-describedby={`${id}-monday`}
+            aria-invalid={mondayInvalid || undefined}
+            aria-describedby={`${id}-monday${mondayInvalid ? ` ${id}-monday-err` : ''}`}
             onChange={(e) => {
-              setDone(undefined);
+              setStatus(undefined);
               setMonday(e.target.value);
             }}
           />
@@ -145,19 +261,28 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
           type="button"
           className="link"
           onClick={() => {
-            downloadText('lieferabruf-vorlage.csv', callOffTemplate(), 'text/csv;charset=utf-8');
+            downloadText(
+              'lieferabruf-vorlage.csv',
+              callOffTemplate(scenario, mondayValid ? monday : currentMonday()),
+              'text/csv;charset=utf-8',
+            );
           }}
         >
           {t('import.template')}
         </button>
       </div>
       <p className="muted small" id={`${id}-monday`}>
-        {t('callOff.mondayHint')}
+        {t('callOff.mondayHint', { start: simStart })}
       </p>
+      {mondayInvalid && (
+        <p className="error small" id={`${id}-monday-err`}>
+          {t('callOff.mondayInvalid')}
+        </p>
+      )}
 
       {errors.length > 0 && (
         <div className="import-report">
-          <p className="error" aria-live="polite">
+          <p className="error">
             {t('callOff.parseFailed', { name: file?.name ?? '', n: errors.length })}
           </p>
           <div className="table-scroll">
@@ -179,13 +304,17 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
               </tbody>
             </table>
           </div>
+          {errors.length > MAX_ROWS && (
+            <p className="muted small">{t('import.moreErrors', { n: errors.length - MAX_ROWS })}</p>
+          )}
         </div>
       )}
 
       {callOff && mapping && (
         <div className="import-preview">
-          <p className="small" aria-live="polite">
+          <p className="small">
             {t('callOff.summary', {
+              file: file?.name ?? '',
               no: callOff.callOffNo || '–',
               supplier: callOff.supplier || '–',
               parts: mapping.parts.length,
@@ -193,6 +322,7 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
               until: when(mapping.horizonEndS),
             })}
           </p>
+          <p className="warn-note small">{t('callOff.impact')}</p>
           <div className="table-scroll">
             <table>
               <caption>{t('callOff.tableCaption')}</caption>
@@ -218,64 +348,58 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
               </tbody>
             </table>
           </div>
-          {warnings.length > 0 && (
-            <>
-              <h3>{t('callOff.warnings', { n: warnings.length })}</h3>
-              <ul className="small">
-                {warnings.slice(0, MAX_ROWS).map((w, i) => (
-                  <li key={i}>
-                    {t(`callOff.warn.${w.code}`, {
-                      part: w.partNo,
-                      ref:
-                        w.code === 'noWindow'
-                          ? w.ref
-                            ? ` (${t('callOff.unloadingPoint')} ${w.ref})`
-                            : ''
-                          : w.ref,
-                      qty: w.qty === undefined ? '' : fmt(w.qty, 0),
-                    })}
-                  </li>
+          {warnCount > 0 && (
+            <section aria-labelledby={`${id}-warn`}>
+              <h3 id={`${id}-warn`}>{t('callOff.warnings', { n: warnCount })}</h3>
+              <div className="table-scroll calloff-warnings">
+                {groups.map((g) => (
+                  <details key={g.code} open={groups.length === 1}>
+                    <summary>{t(`callOff.warnGroup.${g.code}`, { n: g.list.length })}</summary>
+                    <ul className="small">
+                      {g.list.slice(0, MAX_ROWS).map((w, i) => (
+                        <li key={i}>{warnText(w)}</li>
+                      ))}
+                    </ul>
+                    {g.list.length > MAX_ROWS && (
+                      <p className="muted small">
+                        {t('callOff.moreWarnings', { n: g.list.length - MAX_ROWS })}
+                      </p>
+                    )}
+                  </details>
                 ))}
-              </ul>
-              {warnings.length > MAX_ROWS && (
-                <p className="muted small">
-                  {t('import.moreErrors', { n: warnings.length - MAX_ROWS })}
-                </p>
-              )}
-            </>
+              </div>
+            </section>
           )}
-          <p className="warn-note small" aria-live="polite">
-            {scenario?.inbound?.callOff === 'consumption'
-              ? t('callOff.impactConsumption')
-              : t('callOff.impactFixed')}
-          </p>
         </div>
       )}
 
-      <div className="import-actions">
-        <button
-          type="button"
-          onClick={take}
-          disabled={!canApply}
-          aria-describedby={
-            [inMission ? `${id}-mission` : '', !runIdle ? `${id}-run` : '']
-              .filter(Boolean)
-              .join(' ') || undefined
-          }
-        >
-          {t('callOff.apply')}
-        </button>
-        {done && (
-          <p className="ok small" role="status">
-            {done}
-          </p>
-        )}
+      <div className="import-actions calloff-actions">
+        <p ref={statusRef} className={status ? 'ok small' : 'small'} role="status" tabIndex={-1}>
+          {status?.text ?? ''}
+        </p>
         {rejected && (
           <p className="error small" role="alert">
             {t('import.rejected')}
           </p>
         )}
+        {status?.kind === 'done' && (
+          <button type="button" onClick={undo}>
+            {t('callOff.undo')}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={take}
+          disabled={!canApply}
+          aria-describedby={locks || undefined}
+        >
+          {t('callOff.apply')}
+        </button>
       </div>
     </dialog>
   );
+}
+
+function applyEdit(label: string, recipe: (draft: Scenario) => void): boolean {
+  return useScenarioStore.getState().apply({ text: label, action: { kind: 'import' } }, recipe);
 }

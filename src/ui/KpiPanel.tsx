@@ -11,12 +11,15 @@ function KpiTile({
   def,
   value,
   unrated = false,
+  noWarn = false,
   describedBy,
 }: {
   def: KpiDef;
   value: number | undefined;
   /** Wert nur zur Information, ohne Bewertung (H-39). */
   unrated?: boolean;
+  /** Warnung unterdrücken, z. B. Little-Prüfung während des Laufs (Randterm noch groß). */
+  noWarn?: boolean;
   describedBy?: string;
 }) {
   const t = useT();
@@ -34,6 +37,7 @@ function KpiTile({
   const unit = def.unit === '' || def.unit === '%' ? def.unit : t(def.unit);
   const warn =
     !unrated &&
+    !noWarn &&
     value !== undefined &&
     ((def.warnAbove !== undefined && value > def.warnAbove) ||
       (def.warnAbsAbove !== undefined && Math.abs(value) > def.warnAbsAbove));
@@ -61,7 +65,13 @@ function KpiTile({
             <span className="sr-only">{t('panel.warnOutOfRange')}: </span>
           </>
         )}
-        {shown} <span className="unit">{unit}</span>
+        {shown}
+        {shown !== '–' && unit !== '' && (
+          <>
+            {' '}
+            <span className="unit">{unit}</span>
+          </>
+        )}
         {unrated && (
           <>
             {' '}
@@ -87,6 +97,7 @@ export function KpiPanel() {
   const kpis = inWarmUp ? undefined : (result?.kpis ?? snapshot?.kpis);
   const when = useFormatWhen();
   const noteId = useId();
+  const groupId = useId();
   // Pufferprüfungen: während des Laufs ohne Wert, danach nur bei ganzen Wochen bewertet (H-39)
   const weeksRated = result !== undefined && isFullWeeks(time - warmUp);
   const shownWeeksOnly = (d: KpiDef) => !d.weeksOnly || result !== undefined;
@@ -122,14 +133,17 @@ export function KpiPanel() {
             ))}
           </dl>
           <h3 className="small">{t('panel.validation')}</h3>
-          <p className="small kpi-group-title">{t('panel.littleGroup')}</p>
-          <dl className="kpis">
+          <h4 id={groupId} className="small kpi-group-title">
+            {t('panel.littleGroup')}
+          </h4>
+          <dl className="kpis" aria-labelledby={groupId}>
             {VALIDATION_DEFS.filter((d) => !d.optional || kpis[d.key] !== undefined).map((d) => (
               <KpiTile
                 key={d.key}
                 def={d}
                 value={shownWeeksOnly(d) ? kpis[d.key] : undefined}
                 unrated={d.weeksOnly === true && !weeksRated}
+                noWarn={result === undefined}
                 describedBy={d.weeksOnly ? noteId : undefined}
               />
             ))}

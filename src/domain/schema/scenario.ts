@@ -488,8 +488,9 @@ const scenarioObject = z.object({
        */
       callOff: z.enum(['fixed', 'consumption']).optional(),
       /**
-       * Lieferabruf (US-405): bis zur letzten belegten Wiederholung eines Zeitfensters ersetzt er
-       * dessen `load`; danach gilt wieder `load`. Nur zusammen mit `callOff` fixed zulässig.
+       * Lieferabruf (US-405, A-80): Für jede abgerufene Sachnummer ersetzt er bis zu ihrem letzten
+       * Abruftermin die Anlieferung nach `callOff` (feste Ladung oder Abruf nach Verbrauch); alle
+       * übrigen Sachnummern bleiben unverändert.
        */
       callOffSchedule: callOffScheduleSchema.optional(),
     })
@@ -806,11 +807,6 @@ export const scenarioSchema = scenarioObject.superRefine((s, ctx) => {
   });
   const sched = s.inbound?.callOffSchedule;
   if (sched) {
-    if (s.inbound?.callOff === 'consumption')
-      issue(
-        ['inbound', 'callOffSchedule'],
-        'Lieferabruf erfordert callOff „fixed“ (Abruf nach Verbrauch ersetzt die Abrufmengen)',
-      );
     const windows = new Map((s.inbound?.windows ?? []).map((w) => [w.id, w]));
     const seen = new Set<string>();
     sched.lines.forEach((l, i) => {

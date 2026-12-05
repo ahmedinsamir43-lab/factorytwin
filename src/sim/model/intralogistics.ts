@@ -222,13 +222,13 @@ export class Intralogistics {
   private readonly linePriority: boolean;
   private readonly callOffConsumption: boolean;
   /**
-   * Lieferabruf je Zeitfenster-Index (US-405): Ladung je Wiederholung (1-basiert) bis zum
-   * Horizont, d. h. der letzten im Abruf belegten Wiederholung; danach gilt wieder `load`.
+   * Lieferabruf (US-405, A-80), je Sachnummer wirksam: Ende des Abrufs als geplanter Zeitpunkt der
+   * letzten belegten Zeitfensterwiederholung über alle Zeitfenster. Bis dahin liefert für diese
+   * Sachnummer nur der Abruf; alle anderen Sachnummern bleiben bei ihrer Anlieferung.
    */
-  private readonly callOffSchedule = new Map<
-    number,
-    { readonly horizon: number; readonly byOccurrence: Map<number, TruckLoad[]> }
-  >();
+  private readonly callOffUntil = new Map<string, number>();
+  /** Abrufmengen je „Zeitfenster-Index|Wiederholung“ (1-basiert). */
+  private readonly callOffLoads = new Map<string, TruckLoad[]>();
   /** Teillieferungen mit Rückstandsauftrag (V-11). */
   private backorders = 0;
   /** Wareneingangspersonal als Pool (US-211); ohne Besetzungsregel je Tor eine Kraft. */
@@ -349,20 +349,19 @@ export class Intralogistics {
     this.linePriority = (s.control?.forkliftDispatch ?? 'linePriority') === 'linePriority';
     this.callOffConsumption = s.inbound?.callOff === 'consumption';
     const sched = s.inbound?.callOffSchedule;
-    if (sched && !this.callOffConsumption) {
-      const index = new Map((s.inbound?.windows ?? []).map((w, i) => [w.id, i]));
+    if (sched) {
+      const windows = s.inbound?.windows ?? [];
+      const index = new Map(windows.map((w, i) => [w.id, i]));
       for (const l of sched.lines) {
         const wi = index.get(l.windowId);
-        if (wi === undefined) continue;
-        const prev = this.callOffSchedule.get(wi);
-        const e = {
-          horizon: Math.max(prev?.horizon ?? 0, l.occurrence),
-          byOccurrence: prev?.byOccurrence ?? new Map<number, TruckLoad[]>(),
-        };
-        this.callOffSchedule.set(wi, e);
-        const list = e.byOccurrence.get(l.occurrence) ?? [];
+        const w = wi === undefined ? undefined : windows[wi];
+        if (wi === undefined || !w) continue;
+        const planned = w.startS + (l.occurrence - 1) * w.periodS;
+        this.callOffUntil.set(l.partNo, Math.max(this.callOffUntil.get(l.partNo) ?? 0, planned));
+        const key = `${String(wi)}|${String(l.occurrence)}`;
+        const list = this.callOffLoads.get(key) ?? [];
         list.push({ partNo: l.partNo, units: l.units, containersPerUnit: l.containersPerUnit });
-        e.byOccurrence.set(l.occurrence, list);
+        this.callOffLoads.set(key, list);
       }
     }
     for (const f of this.forklifts) {
@@ -432,9 +431,7 @@ export class Intralogistics {
           for (const l of w.load)
             if (!perLE.has(l.partNo)) perLE.set(l.partNo, l.containersPerUnit);
         }
-        for (const l of s.inbound?.callOff === 'consumption'
-          ? []
-          : (s.inbound?.callOffSchedule?.lines ?? [])) {
+        for (const l of s.inbound?.callOffSchedule?.lines ?? []) {
           const w = s.inbound?.windows.find((x) => x.id === l.windowId);
           if (w?.storageId === o.id && !perLE.has(l.partNo))
             perLE.set(l.partNo, l.containersPerUnit);
@@ -578,15 +575,29 @@ export class Intralogistics {
       this.trucksSkipped++;
       return;
     }
-    const sched = this.callOffSchedule.get(wi);
-    const scheduled = sched !== undefined && occurrence <= sched.horizon;
-    const load = this.callOffConsumption
-      ? this.callOff(w)
-      : scheduled
-        ? (sched.byOccurrence.get(occurrence) ?? []).filter((l) => l.units > 0)
-        : w.load;
-    // Wiederholung ohne Abrufmenge: Der Lieferant fährt nicht an (US-405).
-    if (scheduled && load.length === 0) return;
+    const base = this.callOffConsumption ? this.callOff(w) : w.load;
+    let load = base;
+    if (this.callOffUntil.size > 0) {
+      // Lieferabruf je Sachnummer (US-405, A-80): bis zum letzten Abruftermin ersetzt er für die
+      // abgerufenen Sachnummern die bisherige Anlieferung; beim Abruf nach Verbrauch gilt deren
+      // Verbrauch damit als abgerufen. Alle übrigen Sachnummern bleiben unverändert.
+      const planned = w.startS + (occurrence - 1) * w.periodS;
+      const active = (partNo: string) => planned <= (this.callOffUntil.get(partNo) ?? -1);
+      if (
+        base.some((l) => active(l.partNo)) ||
+        this.callOffLoads.has(`${String(wi)}|${String(occurrence)}`)
+      ) {
+        load = [
+          ...base.filter((l) => !active(l.partNo)),
+          ...(this.callOffLoads.get(`${String(wi)}|${String(occurrence)}`) ?? []).filter(
+            (l) => l.units > 0 && active(l.partNo),
+          ),
+        ];
+        // Erst durch den Abruf leer: Die Wiederholung fährt nicht an. Eine schon ohne Abruf leere
+        // Ladung (Abruf nach Verbrauch ohne Verbrauch) behält das bisherige Verhalten.
+        if (load.every((l) => l.units === 0) && base.some((l) => l.units > 0)) return;
+      }
+    }
     this.trucksArrived++;
     const units = load.reduce((a, l) => a + l.units, 0);
     const truck: Truck = {

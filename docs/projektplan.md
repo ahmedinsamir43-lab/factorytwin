@@ -123,8 +123,8 @@ Das Demo-Szenario bleibt unverändert das finale Szenario (keine Neukalibrierung
 weil die Missionen an seine Kennzahlen kalibriert sind (A-75). Das GIF entsteht reproduzierbar aus
 `e2e/demo-recording.spec.ts`.
 
-Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. `[Quelle erforderlich]` in
-`docs/` am Original verifizieren; GitHub Pages aktivieren; FPS auf realer Hardware messen.
+Zusätzlich vor der Veröffentlichung: die Angaben der Arbeitsliste „Offene Quellenprüfung“ am Ende von
+`docs/modellannahmen.md` am Original verifizieren; GitHub Pages aktivieren; FPS auf realer Hardware messen.
 
 Offene Punkte aus der Validierung: keine. V-9 ist seit Prüflauf 22 behoben (A-79), V-30 seit Prüflauf 23; die Hinweise H-39 bis H-42 sind erledigt (H-40 und H-41 in Prüflauf 24: Übertrag von Abrufmengen aus schichtfreier Zeit, Kennzahlen zum Lieferabruf).
 

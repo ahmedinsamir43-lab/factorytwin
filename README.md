@@ -1,12 +1,12 @@
 # FactoryTwin
 
-[English version](README.en.md)
+[English version](README.en.md) · **[Live-Demo im Browser](https://ahmedinsamir43-lab.github.io/factorytwin/)** (GitHub Pages, keine Installation nötig)
 
 ## Kurzbeschreibung
 
 FactoryTwin ist eine browserbasierte Anwendung zur Layoutplanung und zur ereignisdiskreten Materialflusssimulation einer automobilen Vormontage (Demo: Cockpit-Vormontage aus Sicht eines OEM). Ein Hallenlayout wird im 1-m-Raster editiert, die Versorgung der Montagelinie per Kanban und Routenzug läuft reproduzierbar im Zeitraffer, und Kennzahlen wie Ausbringung, Durchlaufzeit und Bandstillstand durch Fehlteile werden live angezeigt. Das Projekt ist ein **digitales Modell** (keine Kopplung an reale Daten, siehe Abschnitt „Einordnung“), alle Szenariodaten sind synthetisch.
 
-**Stand:** Meilensteine M1 bis M5 umgesetzt: Simulationskern und Editor (M1), Fördermittel, Lager, Störungen, Schichten und Personal (M2), Auswertung mit Replikationen und Variantenvergleich (M3), Missionen und Stammdatenimport (M4), Dokumentation, Demo und Smoke-Test (M5). Die Pull Requests je Meilenstein stehen zur Abnahme durch den Autor aus.
+**Stand:** Meilensteine M1 bis M5 umgesetzt: Simulationskern und Editor (M1), Fördermittel, Lager, Störungen, Schichten und Personal (M2), Auswertung mit Replikationen und Variantenvergleich (M3), Missionen und Stammdatenimport (M4), Dokumentation, Demo und Smoke-Test (M5). Alle Meilensteine sind abgenommen und in `main` zusammengeführt; jeder Stand auf `main` wird automatisch als Live-Demo veröffentlicht.
 
 ## Vorführung
 

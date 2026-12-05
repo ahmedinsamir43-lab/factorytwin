@@ -1,12 +1,12 @@
 # FactoryTwin
 
-[Deutsche Version](README.md)
+[Deutsche Version](README.md) · **[Live demo in the browser](https://ahmedinsamir43-lab.github.io/factorytwin/)** (GitHub Pages, no installation required)
 
 ## Summary
 
 FactoryTwin is a browser-based application for layout planning and discrete-event material flow simulation of an automotive pre-assembly area (demo: cockpit pre-assembly from an OEM perspective). A hall layout is edited on a 1 m grid, the supply of the assembly line by kanban and tugger train runs reproducibly in accelerated time, and key figures such as output, lead time and line stoppage caused by missing parts are shown live. The project is a **digital model** (no coupling to real data, see section “Classification”); all scenario data is synthetic.
 
-**Status:** Milestones M1 to M5 implemented: simulation core and editor (M1), material handling equipment, warehouse, failures, shifts and staffing (M2), analysis with replications and variant comparison (M3), missions and master data import (M4), documentation, demo and smoke test (M5). The pull requests per milestone await approval by the author.
+**Status:** Milestones M1 to M5 implemented: simulation core and editor (M1), material handling equipment, warehouse, failures, shifts and staffing (M2), analysis with replications and variant comparison (M3), missions and master data import (M4), documentation, demo and smoke test (M5). All milestones have been approved and merged into `main`; every state on `main` is published automatically as the live demo.
 
 ## Demonstration
 

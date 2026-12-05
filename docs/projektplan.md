@@ -16,11 +16,12 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 | M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | abgeschlossen | 100 %       |
 | M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | abgeschlossen | 100 %       |
 | M5          | README, Validierungsbericht, finales Demo, Deployment                            | abgeschlossen | 100 %       |
+| M6          | Abschlussarbeiten: Live-Link, Anzeige zu H-39, Lieferabruf (US-405)              | PR offen      | 100 %       |
 | **Gesamt**  |                                                                                  |               | **≈ 100 %** |
 
-**Restaufwand:** Alle Must- und Should-Stories sind umgesetzt und zusammengeführt. Abschlussarbeiten auf `claude/m6-abschluss` (Abschnitt 5a); danach verbleiben nur Entscheidungen des Autors (Abschnitt 6).
+**Restaufwand:** Alle Must- und Should-Stories sind umgesetzt und zusammengeführt. Die Abschlussarbeiten M6 (Abschnitt 5a) sind umgesetzt, der Pull Request ist offen; danach verbleiben nur Entscheidungen des Autors (Abschnitt 6).
 
-**Nächster Schritt:** Abschlussarbeiten M6 (Live-Link, Anzeige zu H-39, Could-Story US-405), danach Pull Request zur Abnahme.
+**Nächster Schritt:** Review und Merge des Pull Requests M6 durch den Autor; danach nur noch die offenen Entscheidungen in Abschnitt 6 (Text zur Person im README).
 
 ## 2 M2 – Abschluss (100 %, zusammengeführt)
 
@@ -93,13 +94,13 @@ Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer`
 
 ## 4 M4 – Gamification, Missionen, Datenimport
 
-| Story  | Inhalt                                                              | Prio            | h   | Stand           |
-| ------ | ------------------------------------------------------------------- | --------------- | --- | --------------- |
-| US-402 | Missionen mit Zielen, Restriktionen, Budget und Score (3 Missionen) | Must            | 5   | erledigt        |
-| US-404 | Import von Teilestamm und Bedarfen (CSV/JSON)                       | Should (Rang 7) | 3   | erledigt        |
-| US-406 | Geführte Einführung in 5 Schritten                                  | Should (Rang 8) | 2   | erledigt        |
-| US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | erledigt        |
-| US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | in M6 umgesetzt |
+| Story  | Inhalt                                                              | Prio            | h   | Stand          |
+| ------ | ------------------------------------------------------------------- | --------------- | --- | -------------- |
+| US-402 | Missionen mit Zielen, Restriktionen, Budget und Score (3 Missionen) | Must            | 5   | erledigt       |
+| US-404 | Import von Teilestamm und Bedarfen (CSV/JSON)                       | Should (Rang 7) | 3   | erledigt       |
+| US-406 | Geführte Einführung in 5 Schritten                                  | Should (Rang 8) | 2   | erledigt       |
+| US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | erledigt       |
+| US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | in M6 erledigt |
 
 Planungshebel, Kostensätze für Investition und Betrieb sowie die Zielprüfung sind als Annahmen
 A-71 bis A-73 hinterlegt und vom `logistik-reviewer` geprüft (Score A-74, Missionen A-75 und A-78,
@@ -125,16 +126,16 @@ weil die Missionen an seine Kennzahlen kalibriert sind (A-75). Das GIF entsteht 
 Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. `[Quelle erforderlich]` in
 `docs/` am Original verifizieren; GitHub Pages aktivieren; FPS auf realer Hardware messen.
 
-Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little für Verbauort und Supermarkt, A-79). Offen bleiben nur Hinweise ohne Einfluss auf die Richtigkeit, darunter H-39 (`littleDeviation` im kurzen Fenster vom Randterm bestimmt; Anzeige in der Oberfläche steht aus).
+Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little für Verbauort und Supermarkt, A-79). Offen bleiben nur Hinweise ohne Einfluss auf die Richtigkeit, darunter H-39 (`littleDeviation` im kurzen Fenster vom Randterm bestimmt; die Oberfläche bewertet seit M6 nur volle Kalenderwochen), H-40 und H-41 (Lieferabruf, Prüflauf 23).
 
 ## 5a M6 – Abschlussarbeiten
 
-| Punkt                                                     | Prio  | Stand                                                                             |
-| --------------------------------------------------------- | ----- | --------------------------------------------------------------------------------- |
-| Live-Demo-Link in README (DE/EN), Projektplan nachgeführt | –     | erledigt                                                                          |
-| H-39: Little-Abweichung der Puffer in der Oberfläche      | –     | erledigt (`358013b`, `f0f8856`); UI-Review H1/H2/M1–M6 behoben, Nachprüfung läuft |
-| US-405 Vereinfachter Lieferabruf (VDA 4905)               | Could | umgesetzt (`11e0675`, `b36c054`, ADR-0019, A-80); Reviews laufen                  |
-| `docs-writer` und Pull Request                            | –     | offen                                                                             |
+| Punkt                                                     | Prio  | Stand                                                                                                   |
+| --------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------- |
+| Live-Demo-Link in README (DE/EN), Projektplan nachgeführt | –     | erledigt                                                                                                |
+| H-39: Little-Abweichung der Puffer in der Oberfläche      | –     | erledigt (`358013b`, `f0f8856`); UI-Review H1/H2/M1–M6 behoben                                          |
+| US-405 Vereinfachter Lieferabruf (VDA 4905)               | Could | erledigt (`11e0675`, `b36c054`, ADR-0019, A-80); Prüflauf 23 bestanden (V-30 behoben), offen H-40, H-41 |
+| `docs-writer` und Pull Request                            | –     | erledigt (Dokumentation nachgeführt); Pull Request offen, Merge durch den Autor                         |
 
 ## 6 Entscheidungen und Mitwirkung des Auftraggebers
 
@@ -142,6 +143,7 @@ Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little fü
 | ------------------------------------------------------------------- | ------------ | ------------------------------------ |
 | Text zur Person im README (Standardtext, eigener Text, Platzhalter) | M5           | offen, derzeit Platzhalter           |
 | Review und Merge der Pull Requests #2 bis #8                        | vor M6       | erledigt (2026-12-05)                |
+| Review und Merge des Pull Requests M6                               | Projektende  | offen                                |
 | GitHub Pages im Repository aktivieren                               | M5           | erledigt, Deployment aus `main` grün |
 | Kürzung von Should-Stories bei Zeitknappheit                        | laufend      | keine Vorgabe, Backlog-Reihenfolge   |
 
@@ -170,3 +172,4 @@ Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little fü
 | 2026-12-04 | M4 abgeschlossen, PR #5 erstellt; M5 umgesetzt (US-501 bis US-505), Prüflauf 21 bestanden, PR M5 offen, Gesamtstand ≈ 100 %                                                     |
 | 2026-12-04 | Nachtrag nach M5 (`claude/m6-feinschliff`): offene UI-Befunde aus M4 behoben; V-9 behoben (Prüflauf 22 bestanden, A-79); offen nur Hinweis H-39                                 |
 | 2026-12-05 | PRs #2 bis #7 zusammengeführt, GitHub Pages aktiv; zwei instabile Tests (Leistungsschranke unter Coverage, ±0 im Welford-Test) mit PR #8 behoben; M6-Abschlussarbeiten begonnen |
+| 2026-12-05 | M6 abgeschlossen: Live-Link, Anzeige zu H-39, US-405 (ADR-0019, A-80); Prüflauf 23 bestanden nach V-30, offen H-40, H-41; Pull Request M6 offen                                 |

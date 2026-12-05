@@ -17,6 +17,7 @@
   --error: #b3261e;
   --badge: #fff4d6;
   --shadow: rgb(0 0 0 / 25%);
+  --backdrop: rgb(0 0 0 / 45%);
   --hatch: rgb(84 110 122 / 35%);
   --hatch-strong: rgb(84 110 122 / 55%);
   --banner-pause-bg: #eceff1;
@@ -79,6 +80,7 @@
     --error: #ff8a80;
     --badge: #3a3220;
     --shadow: rgb(0 0 0 / 60%);
+    --backdrop: rgb(0 0 0 / 45%);
     --hatch: rgb(144 164 174 / 35%);
     --hatch-strong: rgb(144 164 174 / 55%);
     --banner-pause-bg: #263039;
@@ -120,6 +122,7 @@
   --error: #ff8a80;
   --badge: #3a3220;
   --shadow: rgb(0 0 0 / 60%);
+  --backdrop: rgb(0 0 0 / 45%);
   --hatch: rgb(144 164 174 / 35%);
   --hatch-strong: rgb(144 164 174 / 55%);
   --banner-pause-bg: #263039;
@@ -1402,4 +1405,374 @@ button.primary[aria-disabled='true'] {
 
 .sankey-mixed {
   background: var(--text-muted);
+}
+
+/* Missionen und Planungsparameter (US-402) */
+.mission h2 {
+  font-size: 1rem;
+}
+
+.mission-h {
+  font-size: 0.9rem;
+  margin: 0.6rem 0 0.2rem;
+}
+
+.mission-list ul,
+.mission-goals,
+.mission-constraints,
+.mission-invest {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0;
+}
+
+.mission-list li {
+  border-top: 1px solid var(--border);
+  padding: 0.4rem 0;
+}
+
+.mission-list p {
+  margin: 0.2rem 0;
+}
+
+.mission-start {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.mission-goals li,
+.mission-constraints li {
+  padding: 0.15rem 0;
+}
+
+.mission-mark {
+  font-weight: 700;
+}
+
+.is-ok > .mission-mark {
+  color: var(--ok);
+}
+
+.is-bad > .mission-mark {
+  color: var(--error);
+}
+
+.mission-value {
+  display: block;
+  padding-left: 1.1rem;
+}
+
+.mission-meter {
+  width: 100%;
+  height: 0.8rem;
+}
+
+.mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.mission-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.mission-actions progress {
+  flex: 1;
+}
+
+.mission-result {
+  border-top: 1px solid var(--border);
+  padding-top: 0.3rem;
+}
+
+.mission-verdict {
+  font-weight: 600;
+  margin: 0.3rem 0;
+}
+
+.mission-abort {
+  margin-top: 0.4rem;
+}
+
+.lever > summary {
+  cursor: pointer;
+}
+
+.lever > summary h2 {
+  display: inline;
+}
+
+.lever-group {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.5rem 0;
+  padding: 0.3rem 0.5rem 0.5rem;
+}
+
+.lever-group legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.lever-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.2rem 0;
+}
+
+.lever-field input,
+.lever-table input {
+  width: 4.5rem;
+}
+
+.lever-table-wrap {
+  /* keine zweite Scrollebene (UI-Review US-402 H3) */
+  overflow-x: auto;
+}
+
+.lever-table {
+  width: 100%;
+}
+
+.lever-stepper {
+  display: grid;
+  grid-template-columns: 1fr 2.75rem 2.5rem 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.2rem 0;
+}
+
+.lever-stepper button {
+  min-height: 2.75rem;
+}
+
+.lever-stepper output {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mission-rejected {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.5rem;
+  box-shadow: 0 2px 4px var(--shadow);
+}
+
+/* Stammdatenimport (US-404) */
+.import-dialog {
+  width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.import-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.import-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.import-head button {
+  min-width: 2rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.import-dialog h3 {
+  font-size: 0.95rem;
+  margin: 0.8rem 0 0.3rem;
+}
+
+.import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+  margin: 0.6rem 0;
+}
+
+.import-row label,
+.import-mapping label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.import-mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.6rem 0;
+}
+
+.import-mapping select[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.import-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.6rem 0;
+  font-size: 0.9rem;
+}
+
+.import-dialog table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.import-dialog caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.2rem;
+}
+
+.import-dialog th,
+.import-dialog td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.import-dialog td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-dialog .table-scroll {
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.6rem;
+}
+
+/* Planungsparameter: Benennung, Abweichung zur Ausgangslage (UI-Review US-402 H3, M3, N7) */
+.lever-desc {
+  display: block;
+  font-weight: normal;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.lever-table tr.is-changed th,
+.lever-table tr.is-changed td {
+  background: var(--badge);
+}
+
+.lever-table input {
+  min-height: 2rem;
+}
+
+.mission-result.is-stale .mission-verdict {
+  opacity: 0.6;
+}
+
+.mission-abort {
+  margin-top: 0.6rem;
+}
+
+/* Geführte Einführung (US-406) */
+.tour-card {
+  position: fixed;
+  left: 1rem;
+  bottom: 4.5rem;
+  z-index: 40;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: calc(100vh - 8rem);
+  overflow-y: auto;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.tour-card h2 {
+  font-size: 1.05rem;
+  margin: 0.2rem 0 0.4rem;
+}
+
+.tour-progress {
+  margin: 0;
+}
+
+.tour-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.tour-steps {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.tour-target {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-target {
+    transition: outline-color 0.2s;
+  }
+}
+
+/* Schmale Ansicht: Karte über die volle Breite, flach, damit die Bühne sichtbar bleibt (UI-Review US-406 N3) */
+@media (max-width: 900px) {
+  .tour-card {
+    left: 0.5rem;
+    right: 0.5rem;
+    width: auto;
+    max-height: 35vh;
+    padding: 0.6rem 0.8rem;
+  }
+}
+
+/* Navigation der Einführung bleibt bei begrenzter Kartenhöhe sichtbar (Nachprüfung N7) */
+.tour-nav {
+  position: sticky;
+  bottom: -0.8rem;
+  padding-bottom: 0.2rem;
+  background: var(--surface);
 }

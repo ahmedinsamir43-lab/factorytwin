@@ -5,13 +5,19 @@ import { parseScenarioJson, serializeScenario, validateScenario } from '../io/sc
 import { autosave, exportFileName, restoreAutosave } from '../store/persistence';
 import { useComparisonStore } from '../store/comparison-store';
 import { useExperimentStore } from '../store/experiment-store';
+import { useMissionStore } from '../store/mission-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore, type MainView, type ThemePref } from '../store/ui-store';
 import { CanvasView } from './CanvasView';
 import { downloadText } from './download';
+import { GuidedTour } from './GuidedTour';
+import { ImportDialog } from './ImportDialog';
+import { markTourSeen, tourSeen } from './tour';
 import { Inspector } from './Inspector';
 import { KpiPanel } from './KpiPanel';
+import { LeverPanel } from './LeverPanel';
+import { MissionPanel, RejectionNotice } from './MissionPanel';
 import { RunControls } from './RunControls';
 import { StopBanner } from './StopBanner';
 import { TrafficPanel } from './TrafficPanel';
@@ -53,6 +59,18 @@ export function App() {
   const revision = useScenarioStore((s) => s.revision);
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadError, setLoadError] = useState<string>();
+  const [importOpen, setImportOpen] = useState(false);
+  // Geführte Einführung (US-406): beim ersten Besuch automatisch, sonst über den Kopf
+  const [tourStep, setTourStep] = useState<number | undefined>(() => (tourSeen() ? undefined : 0));
+  const tourButton = useRef<HTMLButtonElement>(null);
+  const closeTour = () => {
+    markTourSeen();
+    setTourStep(undefined);
+    // Fokus nicht auf body fallen lassen (UI-Review US-406 M1)
+    tourButton.current?.focus();
+  };
+  // Bei aktiver Mission stehen die Stellhebel direkt unter dem Auftrag (UI-Review US-402 H2)
+  const missionActive = useMissionStore((s) => s.mission !== undefined);
 
   useEffect(() => {
     const r = restoreAutosave(storage());
@@ -79,6 +97,9 @@ export function App() {
       // Von Bedienelementen bereits verarbeitete Tasten (z. B. Reiter) nicht erneut auswerten (K1)
       if (e.defaultPrevented) return;
       const target = e.target;
+      // Hinter einem modalen Dialog und in der Einführung keine Layoutkürzel (UI-Review US-404 H1)
+      if (document.querySelector('dialog[open]')) return;
+      if (target instanceof Element && target.closest('.tour-card')) return;
       if (
         target instanceof HTMLInputElement ||
         target instanceof HTMLSelectElement ||
@@ -135,6 +156,7 @@ export function App() {
     useRunStore.getState().reset();
     useExperimentStore.getState().reset();
     useComparisonStore.getState().reset();
+    useMissionStore.getState().abort();
     loadDemo();
     useUiStore.getState().setRestoredNotice(false);
   };
@@ -148,6 +170,7 @@ export function App() {
       useRunStore.getState().reset();
       useExperimentStore.getState().reset();
       useComparisonStore.getState().reset();
+      useMissionStore.getState().abort();
       useScenarioStore.getState().load(r.scenario);
       useUiStore.getState().select(undefined);
       setLoadError(undefined);
@@ -181,6 +204,29 @@ export function App() {
           />
           <button onClick={save} disabled={!scenario}>
             {t('menu.save')}
+          </button>
+          <button
+            onClick={() => {
+              setImportOpen(true);
+            }}
+            disabled={!scenario}
+          >
+            {t('menu.import')}
+          </button>
+          {importOpen && (
+            <ImportDialog
+              onClose={() => {
+                setImportOpen(false);
+              }}
+            />
+          )}
+          <button
+            ref={tourButton}
+            onClick={() => {
+              setTourStep(0);
+            }}
+          >
+            {t('menu.tour')}
           </button>
           <div className="view-settings" role="group" aria-label={t('app.view')}>
             <label className="theme">
@@ -295,13 +341,20 @@ export function App() {
           )}
         </div>
         <aside className="sidebar">
+          <RejectionNotice />
+          <MissionPanel />
+          {missionActive && <LeverPanel open />}
           <KpiPanel />
           <Inspector />
+          {!missionActive && <LeverPanel />}
           <p className="muted small">
             {scenario?.meta.name} – {t('app.dataNote')}
           </p>
         </aside>
       </main>
+      {tourStep !== undefined && (
+        <GuidedTour step={tourStep} onStep={setTourStep} onClose={closeTour} onLoadDemo={demo} />
+      )}
       <footer className="app-footer">
         <RunControls />
       </footer>

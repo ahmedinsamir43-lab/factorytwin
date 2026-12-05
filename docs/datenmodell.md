@@ -584,6 +584,14 @@ Die Kennzahlen stehen als `kpis: Record<string, number>` im Laufergebnis. Bei me
 | `personnel.paidH`, `personnel.outputPerPersonH`                                                                                                               | bezahlte Personalstunden gesamt; fertige Einheiten je Personalstunde                                                                        | h, Stk/Ph              | Auswertungszeitraum                                                         |
 | `personnel.costEur`, `personnel.costEurPerUnit`, `personnel.logisticsCostEurPerUnit`                                                                          | Personalkosten mit Schichtzuschlägen (A-43); je Einheit; nur Logistikrollen je Einheit                                                      | EUR, EUR/Stk           | Auswertungszeitraum                                                         |
 
+**Flusskennzahlen je Bereich (V-9, Prüflauf 22).** Für den Verbauort (`lineSide.*`) und den Supermarkt (`supermarket.*`) liefert das Laufergebnis fünf Kennzahlen aus einer stückgenauen FIFO-Buchung (A-79). Bezug ist der Auswertungszeitraum; Bestand und Stück zählen Einzelteile, nicht Ladungsträger.
+
+- `stockPcsMean` (Stk): zeitgewichteter Mittelwert des Bestands im Bereich, L.
+- `departedPcsPerH` (Stk/h): abgegangene Stücke je Kalenderstunde, λ.
+- `sojournMeanMin` (min): mittlere Verweildauer der im Zeitraum abgegangenen Stücke, W.
+- `littleDeviation` (Anteil): (L − λ·W) / L. **Hinweis H-39:** Der Wert wird vom Randterm (R_E − R_A) / T bestimmt, solange das Fenster nicht viele W lang ist und nicht in derselben Wochenphase beginnt und endet. Im 24-h-Fenster des Demos (W ≈ 6,5–8 h im Supermarkt) ergibt sich so −2,1 % für den Supermarkt, ohne Rechenfehler. Aussagekräftig ist die Kennzahl erst über volle Kalenderwochen (T ≥ 20 · W). Die Warnschwelle von 5 % der Linienkennzahl `littleDeviation` ist nicht ohne diesen Hinweis zu übertragen.
+- `flowIdentityError` (Anteil): relative Abweichung der exakten Identität ∫N dt = Σ Verweildauern im Fenster (abgegangene und am Ende vorhandene Stücke); soll rechnerisch bei 0 liegen (Prüfung mit 10⁻⁹).
+
 `forklift.queueLength` ist ein Momentwert und kein Zeitmittel (Hinweis `sim-validator`, Prüflauf 6); eine Umstellung auf ein Zeitmittel ist nicht erfolgt. Zusätzlich liefert das Laufergebnis `edgeWaitS` (Wartezeit je Kante), `deadlocks` (Protokoll mit Agenten, Kanten und `resolvedBy`), `conservation` (Erhaltungsbilanz je Platz), `stockMean`, `stationStates` und `tuggerStates` (Zustandszeiten; enthält auch Stapler und FTS) sowie `missingPartEvents` je Sachnummer. Der tatsächliche Aufbau von `RunResult` steht in `src/sim/model/factory-model.ts`; die folgende Darstellung ist der ursprüngliche Entwurf.
 
 ```ts
@@ -623,31 +631,49 @@ interface Comparison {
 }
 ```
 
-## 4 Missionen (M4, Vorschau)
+## 4 Missionen (M4)
+
+Missionen sind Programmbestandteil (`src/game/mission.ts`, ADR-0017) und nicht Teil der Szenariodatei; das Szenarioschema bleibt bei `schemaVersion` 1.
 
 ```ts
 interface Mission {
-  id: string;
-  titleKey: string;
-  baselineScenarioId: string;
-  goals: Array<{ kpi: KpiId; op: '>=' | '<='; target: number; relativeToBaseline: boolean }>;
+  id: string; // i18n-Schlüssel mission.<id>.title / .brief
+  baselineScenarioId: string; // Ausgangslage, z. B. 'demo-cockpit'
+  vehicleCosts?: Partial<Record<VehicleKind, { investEur: number; operatingEurPerH: number }>>;
+  goals: Array<{
+    kpi: KpiId | GameKpiId;
+    op: '>=' | '<=';
+    target: number;
+    relativeToBaseline: boolean;
+  }>;
   constraints: Array<
     | { kind: 'maxVehicles'; vehicleKind: VehicleKind; count: number }
-    | { kind: 'maxBudget'; eur: number }
+    | { kind: 'maxBudget'; eur: number } // Investitionen gegenüber der Ausgangslage (A-72)
     | { kind: 'maxHeadcount'; role: PersonnelRoleId; shiftTypeId?: string; count: number }
-    | { kind: 'shiftPlanFixed' } // Schichtmodell darf nicht verändert werden
-    | { kind: 'fixedObjects'; objectIds: string[] }
+    | { kind: 'shiftPlanFixed' } // Schichtkalender darf nicht verändert werden
+    | { kind: 'fixedObjects'; objectIds: string[] } // weder verschieben, drehen noch löschen
   >;
-  disruptions?: Disruption[];
-  scoring: { weights: Partial<Record<KpiId, number>>; costWeight: number };
+  disruptions?: Disruption[]; // US-403; ersetzen die Störereignisse der Ausgangslage (prepareBaseline, ADR-0017)
+  scoring: { goalPoints: number; costPoints: number; costSpan: number; budgetPoints: number };
 }
+// abgeleitete Kostenkennzahlen je Replikation (A-72)
+type GameKpiId =
+  | 'game.costEurPerUnit'
+  | 'game.logisticsCostEurPerUnit'
+  | 'game.personnelCostEur'
+  | 'game.vehicleCostEur'
+  | 'game.capitalCostEur';
 ```
 
-Beispiel: „Steigere die Ausbringung um 15 % ohne zusätzlichen Stapler“ entspricht `goals: [{ kpi: 'throughput', op: '>=', target: 1.15, relativeToBaseline: true }]` mit `constraints: [{ kind: 'maxVehicles', vehicleKind: 'forklift', count: <Baseline> }]`. Eine Mission gilt erst als erfüllt, wenn die **untere Grenze** des Konfidenzintervalls das Ziel erreicht. Ein günstiger Einzellauf genügt nicht.
+Implizit gilt in jeder Mission ein fester Versuchsrahmen (Startwert, Replikationen, Einschwingphase, Auswertungszeitraum), weil die Zielprüfung gemeinsame Zufallszahlen mit der Ausgangslage voraussetzt.
 
-## 5 Importformate (M4, Vorschau)
+Beispiel: „Steigere die Ausbringung um 5 % ohne zweiten Routenzug“ entspricht `goals: [{ kpi: 'throughputPerH', op: '>=', target: 1.05, relativeToBaseline: true }]` mit `constraints: [{ kind: 'maxVehicles', vehicleKind: 'tugger', count: 1 }]`. Eine Mission gilt erst als erfüllt, wenn die **untere Grenze** des Konfidenzintervalls das Ziel erreicht (bei relativen Zielen das gepaarte Intervall der Differenz zur Ausgangslage, A-73). Ein günstiger Einzellauf genügt nicht.
+
+## 5 Importformate (M4)
+
+Teilestamm und Stückliste sind mit US-404 umgesetzt (A-76, ADR-0018); der Lieferabruf (US-405) ist zurückgestellt und hier nur als Entwurf beschrieben. CSV nach RFC 4180 mit „;“, „,“ oder Tabulator (aus der Kopfzeile erkannt), UTF-8 oder Windows-1252; JSON als Feld von Objekten mit den Feldnamen des Szenarios (`partNo`, `description`, `containerTypeId`, `qtyPerContainer`, `variantSpecific` bzw. `productVariantId`, `stationId`, `partNo`, `qtyPerUnit`). Spaltenüberschriften werden über Synonyme zugeordnet, die Kopfzeilen unten sind die Standardnamen.
 
 - **Teilestamm (CSV):** `Sachnummer;Bezeichnung;Ladungsträger;Füllmenge;variantenabhängig`
 - **Stückliste/Bedarfe (CSV):** `Variante;Station;Sachnummer;Menge_je_Einheit`
-- **Vereinfachter Lieferabruf:** ein JSON- oder Festlängenformat, _angelehnt an_ die Struktur des VDA-4905-Lieferabrufs (Kopf: Lieferant, Werk, Abrufnummer; Positionen: Sachnummer, Abrufmengen je Termin). Es ist **keine** normkonforme Implementierung. VDA 4905 gilt als durch EDIFACT-basierte Empfehlungen (VDA 4984 / Global DELFOR) abgelöst `[Quelle prüfen]`. Die Bedarfe werden aus den Abrufmengen und Terminen in Anlieferzeitfenster überführt.
-- Alle Importe werden mit Zod validiert. Der Fehlerbericht nennt Zeile, Feld und Ursache.
+- **Vereinfachter Lieferabruf (zurückgestellt, US-405):** ein JSON- oder Festlängenformat, _angelehnt an_ die Struktur des VDA-4905-Lieferabrufs (Kopf: Lieferant, Werk, Abrufnummer; Positionen: Sachnummer, Abrufmengen je Termin). Es ist **keine** normkonforme Implementierung. VDA 4905 gilt als durch EDIFACT-basierte Empfehlungen (VDA 4984 / Global DELFOR) abgelöst `[Quelle prüfen]`. Die Bedarfe werden aus den Abrufmengen und Terminen in Anlieferzeitfenster überführt.
+- Alle Importe werden mit Zod validiert. Der Fehlerbericht nennt Zeile, Feld und Ursache als Fehlercode (`RowErrorCode`), den die Oberfläche übersetzt.

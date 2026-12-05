@@ -93,19 +93,19 @@ Je Story: Tests, `sim-validator` bei Änderungen unter `src/sim/`, `ui-reviewer`
 
 ## 4 M4 – Gamification, Missionen, Datenimport
 
-| Story  | Inhalt                                                              | Prio            | h   | Stand          |
-| ------ | ------------------------------------------------------------------- | --------------- | --- | -------------- |
-| US-402 | Missionen mit Zielen, Restriktionen, Budget und Score (3 Missionen) | Must            | 5   | erledigt       |
-| US-404 | Import von Teilestamm und Bedarfen (CSV/JSON)                       | Should (Rang 7) | 3   | erledigt       |
-| US-406 | Geführte Einführung in 5 Schritten                                  | Should (Rang 8) | 2   | erledigt       |
-| US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | erledigt       |
-| US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | zurückgestellt |
+| Story  | Inhalt                                                              | Prio            | h   | Stand           |
+| ------ | ------------------------------------------------------------------- | --------------- | --- | --------------- |
+| US-402 | Missionen mit Zielen, Restriktionen, Budget und Score (3 Missionen) | Must            | 5   | erledigt        |
+| US-404 | Import von Teilestamm und Bedarfen (CSV/JSON)                       | Should (Rang 7) | 3   | erledigt        |
+| US-406 | Geführte Einführung in 5 Schritten                                  | Should (Rang 8) | 2   | erledigt        |
+| US-403 | Störereignisse in Missionen                                         | Should (Rang 9) | 1   | erledigt        |
+| US-405 | Vereinfachter Lieferabruf (VDA 4905)                                | Could           | 3   | in M6 umgesetzt |
 
 Planungshebel, Kostensätze für Investition und Betrieb sowie die Zielprüfung sind als Annahmen
 A-71 bis A-73 hinterlegt und vom `logistik-reviewer` geprüft (Score A-74, Missionen A-75 und A-78,
 Import A-76, Einführung A-77). Vier Missionen (Fehlteile, Logistikkosten, Bestand am Verbauort,
-Routenzugausfall) mit gepaartem Zielnachweis über CRN. US-405 (Could) ist zugunsten von M5
-zurückgestellt: Der Lieferabruf nach VDA 4905 setzt ein Lieferantenmodell mit Abrufhorizont voraus,
+Routenzugausfall) mit gepaartem Zielnachweis über CRN. US-405 (Could) war zugunsten von M5
+zurückgestellt und ist in M6 ohne Lieferantenmodell umgesetzt (ADR-0019, A-80); ursprüngliche Begründung: Der Lieferabruf nach VDA 4905 setzt ein Lieferantenmodell mit Abrufhorizont voraus,
 das über den Wareneingang hinaus bisher fehlt; der Aufwand steht in keinem Verhältnis zum Restumfang.
 
 ## 5 M5 – Dokumentation, Demo, Portfolio

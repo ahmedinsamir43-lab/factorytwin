@@ -10,9 +10,10 @@ US-405 (Could) verlangt, einen vereinfachten Lieferabruf einzulesen und daraus A
 
 - **Kein Lieferantenmodell:** Der Lieferabruf wird beim Einlesen auf die vorhandenen Zeitfenster abgebildet. Das Ergebnis sind Abrufmengen je Zeitfensterwiederholung in einem neuen, optionalen Feld `inbound.callOffSchedule`. Bestehende Szenarien und Dateien bleiben gültig (`schemaVersion` 1).
 - **Format:** Satzstruktur der VDA-Empfehlung (511 Vorsatz, 512 Sachnummer mit optionaler Abladestelle, 513/514 bis zu fünf Paare aus Termin und Menge, 519 Nachsatz) als Textdatei mit Trennzeichen statt fester Feldlängen; Termine als ISO-Datum, VDA-Kurzdatum JJMMTT oder mit Uhrzeit (`src/io/vda4905.ts`).
-- **Bezug auf den Kalender:** Der Nutzer gibt das Datum des Montags der Kalenderwoche 1 an (vorbelegt mit dem Montag der Woche des frühesten Termins); daraus und aus `calendar.startWeekday`/`startTime` ergibt sich die Simulationszeit eines Termins.
+- **Bezug auf den Kalender:** Der Nutzer gibt als Bezugsdatum den Montag der Simulationswoche 1 an; andere Wochentage werden abgewiesen, der Dialog zeigt den daraus folgenden Simulationsbeginn (vorbelegt mit dem Montag der Woche des frühesten Termins); daraus und aus `calendar.startWeekday`/`startTime` ergibt sich die Simulationszeit eines Termins.
 - **Abbildung (A-80):** Tagesmengen gleichmäßig auf die Wiederholungen innerhalb der Schichten am selben Tag, Termine mit Uhrzeit auf die späteste Wiederholung davor; kumulierte Rundung auf volle LE. Abweichungen erscheinen als Hinweise mit Menge.
-- **Wirkung im Modell:** Bis zur letzten belegten Wiederholung eines Zeitfensters ersetzt der Abruf dessen Ladung; Wiederholungen ohne Menge fahren nicht an. Danach gilt die feste Ladung. Abruf nach Verbrauch und Lieferabruf schließen sich aus (Schemaregel); die Übernahme stellt `callOff` auf `fixed`.
+- **Wirkung im Modell (je Sachnummer):** Für jede abgerufene Sachnummer ersetzt der Abruf deren Anlieferung bis zu ihrem letzten Abruftermin (geplante Zeit der letzten Abrufzeile über alle Zeitfenster); alle übrigen Sachnummern werden unverändert angeliefert, nach fester Ladung oder nach Verbrauch. Eine Zeitfensterwiederholung fährt nur dann nicht an, wenn ihre Ladung erst durch den Abruf leer wird. Die Anlieferart `callOff` bleibt bei der Übernahme unverändert; beim Abruf nach Verbrauch gilt eine abgerufene Sachnummer im Abrufzeitraum als angeliefert, sodass sie nicht doppelt bestellt wird. Diese Festlegung ersetzt den ersten Entwurf (Ersetzung der gesamten Fensterladung), den der `logistik-reviewer` als unrealistisch bewertet hatte, weil nicht abgerufene Sachnummern ausgeblieben wären.
+- **Entfernen:** Ein aktiver Abruf wird im Menü gekennzeichnet und lässt sich im Dialog als eigener Bearbeitungsschritt entfernen.
 - **Übernahme als Bearbeitungsschritt** mit `EditAction` `import`, rückgängig zu machen; in Missionen gesperrt wie der Stammdatenimport (ADR-0018).
 
 ## Alternativen
@@ -24,4 +25,5 @@ US-405 (Could) verlangt, einen vereinfachten Lieferabruf einzulesen und daraus A
 ## Folgen
 
 - Die Satzstruktur ist am Original der VDA-Empfehlung 4905 zu prüfen **[Quelle prüfen]**.
-- Ohne Lieferantenmodell gelten Termine als Ankunftstermine; Transportzeiten, Fortschrittszahlen und Rückstände werden nicht abgebildet.
+- Ohne Lieferantenmodell gelten Termine als Ankunftstermine; Transportzeiten, Fortschrittszahlen, Rückstände und Freigaben (Satzart 515) werden nicht abgebildet. Termine vor dem Simulationsbeginn entsprächen in der Praxis einem sofort zu liefernden Rückstand; das Modell verwirft sie mit Hinweis.
+- Die Uhrzeit im Termin ist eine Erweiterung in Anlehnung an den Feinabruf nach VDA 4915 **[Quelle prüfen]**; der Lieferabruf selbst kennt nur Tages-, Wochen- und Monatstermine.

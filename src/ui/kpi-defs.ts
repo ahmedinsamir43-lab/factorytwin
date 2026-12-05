@@ -132,8 +132,8 @@ export const KPI_DEFS: readonly KpiDef[] = [
 /** Validierungsgrößen getrennt von den Fachkennzahlen (Befund M3). */
 export const VALIDATION_DEFS: readonly KpiDef[] = [
   { key: 'littleDeviation', unit: '%', format: 'pct', digits: 2, warnAbsAbove: 0.05, short: true },
-  // Pufferbestände (V-9, A-79): ohne Warnschwelle, weil die Abweichung im kurzen Fenster vom
-  // Randterm (R_E − R_A)/T bestimmt wird und erst über volle Kalenderwochen gegen 0 geht (H-39).
+  // Pufferbestände (V-9, A-79): Warnschwelle 5 % nur bei Bewertung über volle Kalenderwochen, weil
+  // die Abweichung im kurzen Fenster vom Randterm (R_E − R_A)/T bestimmt wird (H-39).
   {
     key: 'lineSide.littleDeviation',
     unit: '%',

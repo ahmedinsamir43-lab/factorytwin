@@ -4,6 +4,7 @@ import type { Scenario } from '../domain/schema/scenario';
 import { decodeText } from '../io/master-data';
 import {
   applyCallOff,
+  callOffLineS,
   callOffTemplate,
   dayNumber,
   defaultReferenceMonday,
@@ -63,6 +64,8 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
   const id = useId();
   const [file, setFile] = useState<{ name: string; parsed: CallOffParseResult }>();
   const [monday, setMonday] = useState('');
+  // von Hand gesetztes Bezugsdatum bleibt beim Laden einer weiteren Datei erhalten (N-N10)
+  const [mondayTouched, setMondayTouched] = useState(false);
   const [status, setStatus] = useState<Status>();
   const [rejected, setRejected] = useState(false);
 
@@ -86,7 +89,7 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
     const { text } = decodeText(await f.arrayBuffer());
     const parsed = parseCallOff(text);
     setFile({ name: f.name, parsed });
-    if (parsed.ok) setMonday(defaultReferenceMonday(parsed.callOff));
+    if (parsed.ok && !mondayTouched) setMonday(defaultReferenceMonday(parsed.callOff));
   };
 
   const callOff = file?.parsed.ok ? file.parsed.callOff : undefined;
@@ -130,6 +133,23 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
     });
   }, [mapping]);
   const warnCount = mapping?.warnings.length ?? 0;
+  // abbildbare Sachnummern zuerst, nach LE absteigend (N-M3)
+  const parts = useMemo(
+    () =>
+      [...(mapping?.parts ?? [])].sort(
+        (a, b) => b.units - a.units || a.partNo.localeCompare(b.partNo),
+      ),
+    [mapping],
+  );
+  const mappable = parts.filter((p) => p.units > 0).length;
+  // Abrufzeitraum gegen Laufende (N-H1): nur Lieferpositionen bis zum Laufende wirken
+  const coverage = useMemo(() => {
+    if (!scenario || !mapping) return undefined;
+    const end = scenario.experiment.warmUpS + scenario.experiment.runLengthS;
+    const positive = mapping.schedule.lines.filter((l) => l.units > 0);
+    const k = positive.filter((l) => (callOffLineS(scenario, l) ?? Infinity) <= end).length;
+    return k < positive.length ? { end, k, n: positive.length } : undefined;
+  }, [scenario, mapping]);
 
   const take = () => {
     if (!scenario || !mapping || !canApply) return;
@@ -150,6 +170,7 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
   };
 
   const undo = () => {
+    // nur den eigenen Schritt zurücknehmen (Übernahme oder Entfernen)
     useScenarioStore.getState().undo();
     setStatus({ kind: 'undone', text: t('callOff.undone') });
   };
@@ -253,6 +274,7 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
             aria-describedby={`${id}-monday${mondayInvalid ? ` ${id}-monday-err` : ''}`}
             onChange={(e) => {
               setStatus(undefined);
+              setMondayTouched(true);
               setMonday(e.target.value);
             }}
           />
@@ -262,7 +284,7 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
           className="link"
           onClick={() => {
             downloadText(
-              'lieferabruf-vorlage.csv',
+              t('callOff.templateFile'),
               callOffTemplate(scenario, mondayValid ? monday : currentMonday()),
               'text/csv;charset=utf-8',
             );
@@ -271,6 +293,11 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
           {t('import.template')}
         </button>
       </div>
+      {file && (
+        <p className="small" aria-live="polite">
+          {t('callOff.loaded', { name: file.name })}
+        </p>
+      )}
       <p className="muted small" id={`${id}-monday`}>
         {t('callOff.mondayHint', { start: simStart })}
       </p>
@@ -317,32 +344,46 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
               file: file?.name ?? '',
               no: callOff.callOffNo || '–',
               supplier: callOff.supplier || '–',
-              parts: mapping.parts.length,
+              ok: mappable,
+              parts: parts.length,
               lt: total,
               until: when(mapping.horizonEndS),
             })}
           </p>
           <p className="warn-note small">{t('callOff.impact')}</p>
+          {coverage && (
+            <p className="warn-note small">
+              {t('callOff.runShort', { end: when(coverage.end), k: coverage.k, n: coverage.n })}
+            </p>
+          )}
           <div className="table-scroll">
             <table>
               <caption>{t('callOff.tableCaption')}</caption>
               <thead>
                 <tr>
                   <th scope="col">{t('callOff.col.part')}</th>
-                  <th scope="col">{t('callOff.col.pcs')}</th>
-                  <th scope="col">{t('callOff.col.units')}</th>
-                  <th scope="col">{t('callOff.col.deliveries')}</th>
-                  <th scope="col">{t('callOff.col.dropped')}</th>
+                  <th scope="col" className="num">
+                    {t('callOff.col.pcs')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('callOff.col.units')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('callOff.col.deliveries')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('callOff.col.dropped')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {mapping.parts.map((p) => (
-                  <tr key={p.partNo}>
+                {parts.map((p) => (
+                  <tr key={p.partNo} className={p.units > 0 ? undefined : 'muted'}>
                     <th scope="row">{p.partNo}</th>
                     <td className="num">{fmt(p.pcs, 0)}</td>
                     <td className="num">{fmt(p.units, 0)}</td>
                     <td className="num">{fmt(p.deliveries, 0)}</td>
-                    <td className="num">{p.dropped > 0 ? fmt(p.dropped, 0) : '–'}</td>
+                    <td className="num">{fmt(p.dropped, 0)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -382,7 +423,7 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
             {t('import.rejected')}
           </p>
         )}
-        {status?.kind === 'done' && (
+        {(status?.kind === 'done' || status?.kind === 'removed') && (
           <button type="button" onClick={undo}>
             {t('callOff.undo')}
           </button>

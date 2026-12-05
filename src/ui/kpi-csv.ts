@@ -141,6 +141,7 @@ function baseMeta(
     ['exported_at', ctx.exportedAt],
     ['scenario_id', ctx.scenario.meta.id],
     ['scenario_name', ctx.scenario.meta.name],
+    ['call_off', ctx.scenario.inbound?.callOffSchedule?.source ?? ''],
     ['model_sha256', ctx.modelHash],
     ['scenario_sha256', ctx.scenarioHash],
     ['seed', frame.seed],

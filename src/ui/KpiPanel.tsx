@@ -4,6 +4,7 @@ import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { CsvExport } from './CsvExport';
 import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
+import { callOffEndS } from '../io/vda4905';
 import { isFullWeeks, KPI_DEFS, VALIDATION_DEFS, type KpiDef } from './kpi-defs';
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
@@ -101,6 +102,11 @@ export function KpiPanel() {
   // Pufferprüfungen: während des Laufs ohne Wert, danach nur bei ganzen Wochen bewertet (H-39)
   const weeksRated = result !== undefined && isFullWeeks(time - warmUp);
   const shownWeeksOnly = (d: KpiDef) => !d.weeksOnly || result !== undefined;
+  const bufferNote =
+    !weeksRated && VALIDATION_DEFS.some((d) => d.weeksOnly && kpis?.[d.key] !== undefined);
+  // Lauf mit Lieferabruf kenntlich machen (UI-Review N-M4)
+  const callOffRun = runScenario?.inbound?.callOffSchedule;
+  const callOffUntil = runScenario ? callOffEndS(runScenario) : undefined;
   const partName = (partNo: string) =>
     scenario?.parts.find((p) => p.partNo === partNo)?.description ?? '';
   const partStation = (partNo: string) =>
@@ -125,6 +131,14 @@ export function KpiPanel() {
           })}
         </p>
       )}
+      {snapshot && callOffRun && (
+        <p className="muted small">
+          {t('panel.callOffRun', {
+            source: callOffRun.source || '–',
+            until: callOffUntil === undefined ? '–' : when(callOffUntil),
+          })}
+        </p>
+      )}
       {kpis && (
         <>
           <dl className="kpis">
@@ -136,19 +150,21 @@ export function KpiPanel() {
           <h4 id={groupId} className="small kpi-group-title">
             {t('panel.littleGroup')}
           </h4>
-          <dl className="kpis" aria-labelledby={groupId}>
-            {VALIDATION_DEFS.filter((d) => !d.optional || kpis[d.key] !== undefined).map((d) => (
-              <KpiTile
-                key={d.key}
-                def={d}
-                value={shownWeeksOnly(d) ? kpis[d.key] : undefined}
-                unrated={d.weeksOnly === true && !weeksRated}
-                noWarn={result === undefined}
-                describedBy={d.weeksOnly ? noteId : undefined}
-              />
-            ))}
-          </dl>
-          {!weeksRated && VALIDATION_DEFS.some((d) => d.weeksOnly && kpis[d.key] !== undefined) && (
+          <div role="group" aria-labelledby={groupId}>
+            <dl className="kpis">
+              {VALIDATION_DEFS.filter((d) => !d.optional || kpis[d.key] !== undefined).map((d) => (
+                <KpiTile
+                  key={d.key}
+                  def={d}
+                  value={shownWeeksOnly(d) ? kpis[d.key] : undefined}
+                  unrated={d.weeksOnly === true && !weeksRated}
+                  noWarn={result === undefined}
+                  describedBy={d.weeksOnly && bufferNote ? noteId : undefined}
+                />
+              ))}
+            </dl>
+          </div>
+          {bufferNote && (
             <p id={noteId} className="muted small">
               {t('panel.bufferLittleNote')}
             </p>

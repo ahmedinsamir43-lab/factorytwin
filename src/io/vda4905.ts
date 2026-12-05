@@ -71,6 +71,7 @@ export type CallOffParseResult =
 
 const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/;
 const vdaDate = /^(\d{2})(\d{2})(\d{2})$/;
+const deDate = /^(\d{2})\.(\d{2})\.(\d{4})$/;
 const clock = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** Kalendertage seit 1970-01-01 (UTC), undefined bei ungültigem Datum. */
@@ -89,13 +90,22 @@ function isoOf(day: number): string {
   return new Date(day * DAY * 1000).toISOString().slice(0, 10);
 }
 
-/** Termin lesen: ISO- oder VDA-Datum (JJMMTT, Jahrhundert 20), optional mit Uhrzeit. */
+function vdaOf(day: number): string {
+  return isoOf(day).slice(2).replaceAll('-', '');
+}
+
+/**
+ * Termin lesen: ISO-, VDA- (JJMMTT, Jahrhundert 20) oder deutsches Datum (TT.MM.JJJJ, wie es eine
+ * deutsche Tabellenkalkulation beim Speichern schreibt), optional mit Uhrzeit.
+ */
 function parseTermin(raw: string): { date: string; timeS?: number } | undefined {
   const [d = '', t, ...rest] = raw.trim().split(/[ T]/);
   if (rest.length > 0) return undefined;
   let date = d;
   const v = vdaDate.exec(d);
   if (v) date = `20${v[1] ?? ''}-${v[2] ?? ''}-${v[3] ?? ''}`;
+  const g = deDate.exec(d);
+  if (g) date = `${g[3] ?? ''}-${g[2] ?? ''}-${g[1] ?? ''}`;
   if (dayNumber(date) === undefined) return undefined;
   if (t === undefined) return { date };
   const c = clock.exec(t);
@@ -234,7 +244,7 @@ export interface CallOffMapping {
   readonly schedule: CallOffSchedule;
   readonly warnings: readonly CallOffWarning[];
   readonly parts: readonly CallOffPartSummary[];
-  /** Ende des Abrufhorizonts in Simulationszeit (s); danach gilt wieder die feste Ladung. */
+  /** Letzter Abruftermin in Simulationszeit (s); danach gilt wieder die bisherige Anlieferart. */
   readonly horizonEndS: number;
 }
 
@@ -314,8 +324,9 @@ export function mapCallOff(
     const pcsAt = new Map<Occurrence, number>();
     const add = (o: Occurrence, q: number) => pcsAt.set(o, (pcsAt.get(o) ?? 0) + q);
     let dropped = 0;
+    // Menge 0 („an diesem Termin nicht liefern“) belegt die Wiederholungen mit 0 und verlängert so
+    // die Wirkung des Abrufs bis zu diesem Termin (Befund Logistik-Review, A-80).
     for (const d of item.dates) {
-      if (d.qty === 0) continue;
       const dayStart = simT(d.date, 0);
       const due = d.timeS === undefined ? dayStart + DAY : simT(d.date, d.timeS);
       const sameDay =
@@ -333,8 +344,9 @@ export function mapCallOff(
       const before = occs.filter((o) => o.t < dayStart).at(-1);
       if (before) {
         add(before, d.qty);
-        warnings.push({ code: 'shifted', partNo: item.partNo, ref: d.date, qty: d.qty });
-      } else {
+        if (d.qty > 0)
+          warnings.push({ code: 'shifted', partNo: item.partNo, ref: d.date, qty: d.qty });
+      } else if (d.qty > 0) {
         dropped += d.qty;
         warnings.push({ code: 'beforeStart', partNo: item.partNo, ref: d.date, qty: d.qty });
       }
@@ -406,6 +418,25 @@ export function applyCallOff(scenario: Scenario, schedule: CallOffSchedule): Sce
   };
 }
 
+/** Geplante Zeit einer Abrufzeile (Simulationszeit in s); `undefined` bei unbekanntem Zeitfenster. */
+export function callOffLineS(
+  scenario: Scenario,
+  line: { readonly windowId: string; readonly occurrence: number },
+): number | undefined {
+  const w = scenario.inbound?.windows.find((x) => x.id === line.windowId);
+  return w ? w.startS + (line.occurrence - 1) * w.periodS : undefined;
+}
+
+/** Letzter Abruftermin eines hinterlegten Lieferabrufs (s) oder `undefined` ohne Abruf. */
+export function callOffEndS(scenario: Scenario): number | undefined {
+  const lines = scenario.inbound?.callOffSchedule?.lines ?? [];
+  const times = lines.flatMap((l) => {
+    const t = callOffLineS(scenario, l);
+    return t === undefined ? [] : [t];
+  });
+  return times.length > 0 ? Math.max(...times) : undefined;
+}
+
 /** Lieferabruf entfernen (eigener Bearbeitungsschritt im Dialog). */
 export function removeCallOff(scenario: Scenario): Scenario {
   if (!scenario.inbound) return scenario;
@@ -415,27 +446,42 @@ export function removeCallOff(scenario: Scenario): Scenario {
 }
 
 /**
- * Musterdatei aus dem Szenario (synthetisch): die Sachnummer mit der größten geplanten Tagesmenge
- * der Zeitfenster, je Werktag der Woche ab `monday` die geplante Tagesmenge in Stück. Übernommen
- * entspricht sie im Mittel der bisherigen Planladung, sodass erst Änderungen eine Wirkung zeigen.
+ * Musterdatei aus dem Szenario (synthetisch): die Sachnummer mit der größten geplanten Menge der
+ * Zeitfenster, je Werktag der Woche ab `monday` die Planladung der Wiederholungen dieses Kalendertags,
+ * die nach dem Simulationsbeginn innerhalb einer Schicht liegen. Übernommen entspricht sie damit der
+ * bisherigen festen Planladung, sodass erst Änderungen eine Wirkung zeigen (Befund Logistik-Review).
  */
 export function callOffTemplate(scenario: Scenario | undefined, monday: string): string {
   const qty = new Map(scenario?.parts.map((p) => [p.partNo, p.qtyPerContainer]) ?? []);
-  const perDay = new Map<string, { pcs: number; dock: string }>();
-  for (const w of scenario?.inbound?.windows ?? []) {
-    for (const l of w.load) {
-      const pcs = (l.units * l.containersPerUnit * (qty.get(l.partNo) ?? 1) * DAY) / w.periodS;
-      const e = perDay.get(l.partNo);
-      perDay.set(l.partNo, { pcs: (e?.pcs ?? 0) + pcs, dock: e?.dock ?? w.dockId });
+  const windows = scenario?.inbound?.windows ?? [];
+  const cal = scenario?.calendar;
+  const offset = cal ? calendarOffsetS(cal) : 0;
+  const shifts = cal ? compileCalendar(cal, 6 * DAY) : undefined;
+  const onShift = (t: number) => !shifts || shifts.some((x) => t >= x.startS && t < x.endS);
+  // Stück je Sachnummer und Werktag (0 = Montag)
+  const perDay = new Map<string, { pcs: number[]; units: number; dock: string }>();
+  for (const w of windows) {
+    for (let k = 0; w.startS + k * w.periodS < 5 * DAY - offset; k++) {
+      const t = w.startS + k * w.periodS;
+      if (!onShift(t)) continue;
+      const day = Math.floor((t + offset) / DAY);
+      for (const l of w.load) {
+        const e = perDay.get(l.partNo) ?? { pcs: [0, 0, 0, 0, 0], units: 0, dock: w.dockId };
+        e.pcs[day] = (e.pcs[day] ?? 0) + l.units * l.containersPerUnit * (qty.get(l.partNo) ?? 1);
+        e.units += l.units;
+        perDay.set(l.partNo, e);
+      }
     }
   }
+  // die Sachnummer mit den meisten LE: Mengenänderungen zeigen dort sichtbar Wirkung (UI-Review N-M1)
   const [partNo, best] = [...perDay].sort(
-    (a, b) => b[1].pcs - a[1].pcs || a[0].localeCompare(b[0]),
-  )[0] ?? ['81-3001', { pcs: 1152, dock: 'DOCK-1' }];
+    (x, y) => y[1].units - x[1].units || x[0].localeCompare(y[0]),
+  )[0] ?? ['81-3001', { pcs: [1152, 1152, 1152, 1152, 1152], units: 0, dock: 'DOCK-1' }];
   const start = dayNumber(monday) ?? 0;
-  const days = [0, 1, 2, 3, 4].map((d) => `${isoOf(start + d)};${String(Math.round(best.pcs))}`);
+  // VDA-Kurzdatum JJMMTT: bleibt beim Bearbeiten in einer Tabellenkalkulation erhalten (N-M2)
+  const days = best.pcs.map((p, d) => `${vdaOf(start + d)};${String(Math.round(p))}`);
   return [
-    `511;LAB-0001;LIEF-4711;${isoOf(start - 3)}`,
+    `511;LAB-0001;LIEF-4711;${vdaOf(start - 3)}`,
     `512;${partNo};${best.dock}`,
     `513;${days.join(';')}`,
     '519',

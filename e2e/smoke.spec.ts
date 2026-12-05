@@ -68,7 +68,7 @@ test('Lieferabruf (US-405) einlesen, übernehmen und rechnen', async ({ page }) 
     '2026-12-07',
   );
   await expect(
-    dialog.getByText(/Abruf LAB-1 von Lieferant LIEF-4711: 1 Sachnummern, 100 LE/),
+    dialog.getByText(/Abruf LAB-1 von Lieferant LIEF-4711: Sachnummern 1 von 1 abbildbar, 100 LE/),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'Lieferabruf übernehmen' }).click();
   await expect(dialog.getByRole('status')).toContainText('Übernommen');
@@ -81,5 +81,6 @@ test('Lieferabruf (US-405) einlesen, übernehmen und rechnen', async ({ page }) 
   await expect(page.getByText('Laufende erreicht').first()).toBeVisible({
     timeout: 90_000,
   });
+  await expect(page.getByText(/Mit Lieferabruf LAB-1/)).toBeVisible();
   expect(errors).toEqual([]);
 });

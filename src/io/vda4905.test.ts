@@ -46,6 +46,13 @@ describe('parseCallOff', () => {
     ]);
   });
 
+  it('liest deutsches Datum TT.MM.JJJJ (Speicherformat einer Tabellenkalkulation)', () => {
+    const c = parsed('511;A;B;04.12.2026\n512;81-3001\n513;07.12.2026 14:00;6\n519');
+    expect(c.issueDate).toBe('2026-12-04');
+    expect(c.items[0]?.dates[0]).toMatchObject({ date: '2026-12-07', timeS: 14 * 3600 });
+    expect(parseCallOff('511;A;B;31.02.2026\n519').ok).toBe(false);
+  });
+
   it('erkennt Tabulator und Komma als Trennzeichen und ignoriert BOM und Leerzeilen', () => {
     const tab = parsed('﻿511\tA\tB\t2026-12-07\n\n512\t81-3001\n513\t2026-12-07\t6\n519\n');
     expect(tab.items[0]?.dates[0]?.qty).toBe(6);
@@ -92,18 +99,21 @@ describe('parseCallOff', () => {
       '2026-12-10',
       '2026-12-11',
     ]);
-    // geplante Tagesmenge aus den 24 Zeitfenstern
+    // Planladung je Kalendertag: Mo ab Simulationsbeginn 06:00 nur 18 Fenster, Di–Fr je 24
     const part = demo.parts.find((p) => p.partNo === item?.partNo);
-    const planned = (demo.inbound?.windows ?? []).reduce(
-      (a, w) =>
-        a +
-        w.load
-          .filter((l) => l.partNo === item?.partNo)
-          .reduce((b, l) => b + l.units * l.containersPerUnit * (part?.qtyPerContainer ?? 1), 0),
-      0,
+    const perWindow = (demo.inbound?.windows ?? []).map((w) =>
+      w.load
+        .filter((l) => l.partNo === item?.partNo)
+        .reduce((b, l) => b + l.units * l.containersPerUnit * (part?.qtyPerContainer ?? 1), 0),
     );
-    expect(item?.dates[0]?.qty).toBe(planned);
-    expect(planned).toBeGreaterThan(1000);
+    const allDay = perWindow.reduce((x, y) => x + y, 0);
+    const monday = perWindow.slice(0, 18).reduce((x, y) => x + y, 0);
+    expect(item?.dates.map((d) => d.qty)).toEqual([monday, allDay, allDay, allDay, allDay]);
+    expect(allDay).toBeGreaterThan(1000);
+    // übernommen entspricht sie der Planladung: jede Wiederholung bis Fr erhält ihre Planmenge
+    const m = mapCallOff(demo, r.callOff, MONDAY);
+    expect(m.warnings).toEqual([]);
+    expect(m.parts[0]?.pcs).toBe(monday + 4 * allDay);
     // ohne Szenario: Ersatzwerte
     expect(parseCallOff(callOffTemplate(undefined, MONDAY)).ok).toBe(true);
   });
@@ -179,6 +189,21 @@ describe('mapCallOff (A-80)', () => {
       qty: 6,
     });
     expect(m.parts[0]).toMatchObject({ pcs: 6, units: 1, dropped: 6 });
+  });
+
+  it('Menge 0 verlängert die Wirkung bis zu ihrem Termin, ohne Hinweis', () => {
+    const m = mapCallOff(
+      demo,
+      parsed(`511;A;B;${MONDAY}\n512;81-3001\n513;${MONDAY};60;2026-12-11;0\n519`),
+      MONDAY,
+    );
+    const lines = units(m, '81-3001');
+    expect(lines.reduce((a, l) => a + l.units, 0)).toBe(10);
+    // Fr 11.12.: 24 Wiederholungen mit 0 LE, letzte um 23:30 (t = 4 Tage + 17,5 h)
+    expect(lines.filter((l) => l.units === 0).length).toBeGreaterThanOrEqual(24);
+    expect(m.horizonEndS).toBe(4 * 86_400 + 17.5 * 3600);
+    expect(m.warnings).toEqual([]);
+    expect(m.parts[0]).toMatchObject({ pcs: 60, units: 10 });
   });
 
   it('warnt bei unbekannter Sachnummer, fehlendem Zeitfenster und nicht abgerufenen Teilen', () => {

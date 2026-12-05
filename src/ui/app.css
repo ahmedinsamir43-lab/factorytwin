@@ -1681,6 +1681,7 @@ button.primary[aria-disabled='true'] {
   vertical-align: top;
 }
 
+.import-dialog th.num,
 .import-dialog td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -1698,6 +1699,10 @@ button.primary[aria-disabled='true'] {
 }
 
 /* Lieferabruf (US-405, UI-Review H1–H4) */
+.import-dialog tr.muted {
+  color: var(--text-muted);
+}
+
 .calloff-steps {
   font-weight: 600;
   margin: 0.4rem 0;

@@ -45,7 +45,11 @@ interface Scenario {
   supply: SupplyPolicy[]; // Steuerungsprinzip je (Sachnummer, Verbauort)
   fleet: Vehicle[];
   tuggerRoutes: TuggerRoute[];
-  inbound?: { windows: InboundWindow[]; callOff?: 'fixed' | 'consumption' }; // Standard fixed (A-31)
+  inbound?: {
+    windows: InboundWindow[];
+    callOff?: 'fixed' | 'consumption'; // Standard fixed (A-31)
+    callOffSchedule?: CallOffSchedule; // Lieferabruf (US-405, A-80); nur mit callOff fixed
+  };
   calendar?: ShiftModel; // ohne Kalender: Dauerbetrieb
   personnel?: { roles: PersonnelRole[]; staffing: Staffing[] }; // ohne Personal: unbegrenzt besetzt
   disruptions?: Disruption[]; // geplante Störereignisse (US-209)
@@ -402,6 +406,21 @@ interface InboundWindow {
 }
 // inbound.callOff = 'fixed': Ladung wie in `load`; 'consumption': je Sachnummer die seit dem letzten Abruf
 // ausgelagerten Ladungsträger, aufgerundet auf volle LE; `load.units` ist dann nur Planwert (A-31).
+
+// Lieferabruf (US-405, ADR-0019, A-80): Anliefermengen je Zeitfensterwiederholung, erzeugt aus einem
+// vereinfachten Lieferabruf in Anlehnung an VDA 4905. Bis zur letzten belegten Wiederholung eines
+// Zeitfensters (Abrufhorizont) ersetzt er dessen `load`; Wiederholungen ohne Menge fahren nicht an.
+interface CallOffSchedule {
+  source: string; // Abrufnummer, Lieferant, Abrufdatum (nur Information)
+  referenceMonday: string; // ISO-Datum des Montags der Kalenderwoche 1
+  lines: Array<{
+    windowId: string;
+    occurrence: number; // 1 = erste Anlieferung, wie bei supplierDelay
+    partNo: string;
+    units: number; // LE, ≥ 0
+    containersPerUnit: number;
+  }>; // je (windowId, occurrence, partNo) höchstens eine Zeile
+}
 
 // Geplante Störereignisse (US-209, A-52)
 type Disruption =

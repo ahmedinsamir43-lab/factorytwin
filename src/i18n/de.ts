@@ -770,6 +770,55 @@ export const de = {
   'lever.staff.less': 'Eine Person weniger: {role}',
   'lever.staff.specific': 'weitere Regeln für einzelne Schichten',
   // Stammdatenimport (US-404)
+  'menu.callOff': 'Lieferabruf einlesen …',
+  'callOff.title': 'Lieferabruf einlesen (vereinfacht)',
+  'callOff.intro':
+    'Liest einen Lieferabruf mit den Satzarten 511 (Vorsatz), 512 (Sachnummer), 513/514 (Termin und Menge in Stück) und 519 (Nachsatz) und verteilt die Abrufmengen auf die Anlieferzeitfenster des Szenarios. Tagesmengen werden gleichmäßig auf die Zeitfenster des Tages innerhalb der Schichten verteilt, Termine mit Uhrzeit dem letzten Zeitfenster davor zugeordnet; Stück werden je Sachnummer fortlaufend auf volle Ladeeinheiten aufgerundet.',
+  'callOff.simplified':
+    'Vereinfachtes Format in Anlehnung an VDA 4905, kein normgerechter Lieferabruf: Fortschrittszahlen, Rückstände, Packmittel- und Textsätze sowie die Unterscheidung von Fix- und Vorschauhorizont werden nicht ausgewertet.',
+  'callOff.noWindows':
+    'Das Szenario hat keine Anlieferzeitfenster; ein Lieferabruf lässt sich nicht abbilden.',
+  'callOff.monday': 'Montag der Kalenderwoche 1',
+  'callOff.mondayHint':
+    'Kalenderdatum, auf das Woche 1 des Schichtkalenders fällt; vorbelegt mit dem Montag der Woche des frühesten Termins.',
+  'callOff.parseFailed': '{name}: {n} Fehler, nichts übernommen.',
+  'callOff.summary':
+    'Abruf {no} von Lieferant {supplier}: {parts} Sachnummern, {lt} LE; Abrufhorizont bis {until}.',
+  'callOff.tableCaption': 'Anliefermengen je Sachnummer',
+  'callOff.col.part': 'Sachnummer',
+  'callOff.col.pcs': 'Stück',
+  'callOff.col.units': 'LE',
+  'callOff.col.deliveries': 'Anlieferungen',
+  'callOff.col.dropped': 'verworfen (Stück)',
+  'callOff.warnings': 'Hinweise ({n})',
+  'callOff.unloadingPoint': 'Abladestelle',
+  'callOff.warn.unknownPart': '{part}: Sachnummer nicht im Teilestamm; {qty} Stück verworfen.',
+  'callOff.warn.noWindow':
+    '{part}: kein Zeitfenster liefert diese Sachnummer{ref}; {qty} Stück verworfen.',
+  'callOff.warn.beforeStart': '{part}, {ref}: Termin vor Simulationsbeginn; {qty} Stück verworfen.',
+  'callOff.warn.shifted':
+    '{part}, {ref}: kein Zeitfenster innerhalb der Schichten an diesem Tag; {qty} Stück mit dem letzten Zeitfenster davor angeliefert.',
+  'callOff.warn.partNotInCallOff':
+    '{part}: wird von Zeitfenster {ref} bisher geliefert, ist im Abruf aber nicht enthalten und wird im Abrufhorizont nicht angeliefert.',
+  'callOff.impactConsumption':
+    'Übernahme schaltet den Abruf nach Verbrauch ab. Zeitfenster ohne Abrufmenge fahren im Abrufhorizont nicht an; danach gilt die feste Ladung der Zeitfenster.',
+  'callOff.impactFixed':
+    'Zeitfenster ohne Abrufmenge fahren im Abrufhorizont nicht an; danach gilt wieder die feste Ladung der Zeitfenster.',
+  'callOff.apply': 'Lieferabruf übernehmen',
+  'callOff.undoLabel': 'Lieferabruf einlesen',
+  'callOff.done': 'Übernommen: {n} Anlieferungen. Rückgängig mit Strg+Z.',
+  'callOff.err.empty': 'Datei ist leer.',
+  'callOff.err.header': 'Satz {detail} vor dem Vorsatz 511 oder Vorsatz doppelt.',
+  'callOff.err.recordType': 'Unbekannte Satzart „{detail}“ (erwartet 511, 512, 513, 514, 519).',
+  'callOff.err.orphanPositions': 'Satz {detail} ohne vorangehenden Sachnummernsatz 512.',
+  'callOff.err.pairs':
+    'Abrufpositionen: 1 bis 5 Paare aus Termin und Menge erwartet ({detail} Felder).',
+  'callOff.err.date': 'Ungültiger Termin „{detail}“ (JJJJ-MM-TT, JJMMTT oder JJJJ-MM-TT HH:MM).',
+  'callOff.err.qty': 'Ungültige Menge „{detail}“ (ganze Stückzahl ≥ 0).',
+  'callOff.err.partNo': 'Sachnummernsatz 512 ohne Sachnummer.',
+  'callOff.err.duplicatePart': 'Sachnummer {detail} mehrfach; je Sachnummer ein Satz 512.',
+  'callOff.err.afterEnd': 'Satz {detail} nach dem Nachsatz 519.',
+  'callOff.err.missingEnd': 'Nachsatz 519 fehlt.',
   'menu.import': 'Stammdaten importieren …',
   'import.title': 'Teilestamm und Stückliste importieren',
   'import.intro':

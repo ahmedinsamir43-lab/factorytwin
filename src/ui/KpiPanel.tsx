@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import type { MessageKey } from '../i18n';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
+import { useUiStore } from '../store/ui-store';
+import { localizeCallOffSource } from './call-off-format';
 import { CsvExport } from './CsvExport';
 import { kpiCsvFileName, singleRunCsv } from './kpi-csv';
 import { callOffEndS } from '../io/vda4905';
@@ -98,6 +100,7 @@ export function KpiPanel() {
   const kpis = inWarmUp ? undefined : (result?.kpis ?? snapshot?.kpis);
   const when = useFormatWhen();
   const noteId = useId();
+  const locale = useUiStore((s) => s.locale);
   const groupId = useId();
   // Pufferprüfungen: während des Laufs ohne Wert, danach nur bei ganzen Wochen bewertet (H-39)
   const weeksRated = result !== undefined && isFullWeeks(time - warmUp);
@@ -134,7 +137,7 @@ export function KpiPanel() {
       {snapshot && callOffRun && (
         <p className="muted small">
           {t('panel.callOffRun', {
-            source: callOffRun.source || '–',
+            source: localizeCallOffSource(callOffRun.source, locale) || '–',
             until: callOffUntil === undefined ? '–' : when(callOffUntil),
           })}
         </p>
@@ -166,7 +169,7 @@ export function KpiPanel() {
           </div>
           {bufferNote && (
             <p id={noteId} className="muted small">
-              {t('panel.bufferLittleNote')}
+              {result === undefined ? t('panel.bufferLittleRunning') : t('panel.bufferLittleNote')}
             </p>
           )}
         </>

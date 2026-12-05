@@ -6,7 +6,7 @@
 
 FactoryTwin ist eine browserbasierte Anwendung zur Layoutplanung und zur ereignisdiskreten Materialflusssimulation einer automobilen Vormontage (Demo: Cockpit-Vormontage aus Sicht eines OEM). Ein Hallenlayout wird im 1-m-Raster editiert, die Versorgung der Montagelinie per Kanban und Routenzug läuft reproduzierbar im Zeitraffer, und Kennzahlen wie Ausbringung, Durchlaufzeit und Bandstillstand durch Fehlteile werden live angezeigt. Das Projekt ist ein **digitales Modell** (keine Kopplung an reale Daten, siehe Abschnitt „Einordnung“), alle Szenariodaten sind synthetisch.
 
-**Stand:** Meilensteine M1 bis M6 umgesetzt: Simulationskern und Editor (M1), Fördermittel, Lager, Störungen, Schichten und Personal (M2), Auswertung mit Replikationen und Variantenvergleich (M3), Missionen und Stammdatenimport (M4), Dokumentation, Demo und Smoke-Test (M5), Abschlussarbeiten mit vereinfachtem Lieferabruf (M6). M1 bis M5 sind abgenommen und in `main` zusammengeführt, M6 liegt als Pull Request zur Abnahme vor; jeder Stand auf `main` wird automatisch als Live-Demo veröffentlicht.
+**Stand:** Meilensteine M1 bis M6 umgesetzt: Simulationskern und Editor (M1), Fördermittel, Lager, Störungen, Schichten und Personal (M2), Auswertung mit Replikationen und Variantenvergleich (M3), Missionen und Stammdatenimport (M4), Dokumentation, Demo und Smoke-Test (M5), Abschlussarbeiten mit vereinfachtem Lieferabruf (M6). Alle sechs Meilensteine sind abgenommen und in `main` zusammengeführt, ebenso die Nacharbeiten zu M6 (Pull Requests #9 bis #12). Alle Stories oberhalb der Schnittlinie sind umgesetzt, der Validierungsstand ist „bestanden“ ohne offene Befunde (Prüflauf 24). Jeder Stand auf `main` wird automatisch als Live-Demo veröffentlicht.
 
 ## Vorführung
 
@@ -91,8 +91,26 @@ Die Auswertung liegt im Reiter „Auswertung“ (neben „Layout“). Alle Auswe
 
 ### Umgesetzt in M6 (Abschlussarbeiten, US-405)
 
-- **Vereinfachter Lieferabruf** (US-405, Could): Einlesen einer Textdatei mit Trennzeichen _in Anlehnung an_ die Satzarten des VDA-4905-Lieferabrufs (511, 512, 513/514, 519); das ist **kein normgerechter VDA-4905-Leser**. Die Abrufmengen werden auf die vorhandenen Anlieferzeitfenster abgebildet (kein Lieferantenmodell) und wirken je Sachnummer bis zu deren letztem Abruftermin; eine Menge 0 verlängert die Wirkung. Der Dialog zeigt Hinweise zur Abbildung und bietet eine wirkungsneutrale Musterdatei an; ein aktiver Abruf ist in den Kennzahlen und im CSV-Export (Metadatenfeld `call_off`) gekennzeichnet, die Übernahme ist rückgängig machbar und in Missionen gesperrt (A-80, [ADR-0019](docs/adr/0019-lieferabruf-vda4905-vereinfacht.md)).
-- **Little-Prüfung der Puffer** (H-39): Die Oberfläche bewertet die Little-Abweichung von Verbauort und Supermarkt nur über volle Kalenderwochen, sonst „nicht bewertet“; Schwelle 5 % (A-79).
+- **Vereinfachter Lieferabruf** (US-405, Could): Einlesen einer Textdatei mit Trennzeichen _in Anlehnung an_ die Satzarten des VDA-4905-Lieferabrufs (511, 512, 513/514, 519); das ist **kein normgerechter VDA-4905-Leser**. Die Abrufmengen werden auf die vorhandenen Anlieferzeitfenster abgebildet (kein Lieferantenmodell) und wirken je Sachnummer bis zu deren letztem Abruftermin; eine Menge 0 verlängert die Wirkung. Fällt eine Anlieferung mit Abrufmenge in schichtfreie Zeit, kommt die Menge mit der nächsten Anlieferung desselben Zeitfensters in der Schicht (Übertrag, H-40). Der Dialog zeigt Hinweise zur Abbildung und bietet eine wirkungsneutrale Musterdatei an; ein aktiver Abruf ist im Menü, in den Kennzahlen (mit Wirkungsende als Kalenderdatum) und im CSV-Export (Metadatenfeld `call_off`) gekennzeichnet, die Übernahme ist rückgängig machbar und in Missionen gesperrt (A-80, [ADR-0019](docs/adr/0019-lieferabruf-vda4905-vereinfacht.md)).
+- **Kennzahlen zum Lieferabruf** (H-41, nur bei aktivem Abruf): `inbound.trucksCancelledCallOff` zählt Zeitfensterwiederholungen in der Schicht, die nicht anfahren, weil ihre Ladung erst durch den Abruf leer wird; `inbound.callOffCarriedUnits` summiert die Ladeeinheiten, die aus schichtfreier Zeit übertragen werden.
+- **Little-Prüfung der Puffer** (V-9, H-39): Verbauort und Supermarkt geben stückgenau gebuchte Flusskennzahlen aus (mittlerer Bestand, Abgangsrate, Verweildauer, Little-Abweichung). Die Oberfläche bewertet die Little-Abweichung nur über volle Kalenderwochen und nach Laufende, sonst „nicht bewertet“; Schwelle 5 % (A-79).
+
+**Lieferabruf einlesen (Kurzanleitung).** Menüpunkt „Lieferabruf einlesen …“ in der Kopfzeile:
+
+1. Musterdatei herunterladen oder eigene Datei wählen. Trennzeichen ist Semikolon, Tabulator oder Komma; Mengen in Stück.
+
+   ```text
+   511;LAB-1;LIEF-4711;2026-12-04
+   512;81-3001
+   513;261207;8;261208;8;261209;0
+   519
+   ```
+
+   Satz 511 enthält Abrufnummer, Lieferantennummer und Abrufdatum, Satz 512 die Sachnummer (optional mit Abladestelle), Satz 513 bis zu fünf Paare aus Termin und Menge (514 setzt fort), Satz 519 schließt ab. Termine sind als `JJJJ-MM-TT`, VDA-Kurzdatum `JJMMTT` oder `TT.MM.JJJJ` (z. B. aus einer deutschen Tabellenkalkulation) zulässig, wahlweise mit Uhrzeit `HH:MM`.
+
+2. Bezugsdatum prüfen: den Montag der Simulationswoche 1. Vorbelegt ist der Montag der Woche des frühesten Termins.
+3. Abbildung prüfen: Der Dialog zeigt, wie viele Sachnummern abbildbar sind, die Ladeeinheiten je Sachnummer und das Wirkungsende des Abrufs. Abweichungen erscheinen als gruppierte Hinweise mit Menge (Sachnummer unbekannt, kein zuständiges Zeitfenster, Rückstand vor Simulationsbeginn, auf früheres Zeitfenster verschoben). Endet der Lauf vor dem letzten Abruftermin, nennt der Dialog, wie viele Lieferpositionen der Lauf erfasst.
+4. Übernehmen und Simulation starten. Die Übernahme ist ein Bearbeitungsschritt (Rückgängig) und lässt sich im Dialog wieder entfernen.
 
 Nicht umgesetzt sind die Could-Stories unterhalb der Schnittlinie. Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
 
@@ -110,12 +128,13 @@ Nicht umgesetzt sind die Could-Stories unterhalb der Schnittlinie. Einzelheiten 
 - _Bestellpunktverfahren (s, Q)_: Unterschreitet die Bestandsposition (volle Ladungsträger plus offene Bestellungen) den Bestellpunkt s, werden Q Ladungsträger aus dem Lager nachgefordert (A-53).
 - _JIS_ (Just-in-Sequence, Sequenzanlieferung): Der Lieferant liefert variantenspezifische Teile in der Reihenfolge der Montagelinie auf Sequenzgestellen; der Abruf erfolgt je Einheit mit einem festen Vorlauf (ADR-0012).
 - _Betriebszeit_: Kalenderzeit ohne Pausen und schichtfreie Zeit; Takt, Fahrplan, Ausfalluhren und Auslastung beziehen sich auf sie (ADR-0014).
+- _Lieferabruf_: Bedarfsmeldung des Abnehmers an den Lieferanten mit Sachnummern, Lieferterminen und Mengen über einen Planungshorizont; in der deutschen Automobilindustrie als Datenfernübertragung nach VDA 4905, verfeinert durch den Feinabruf nach VDA 4915. FactoryTwin bildet ihn vereinfacht auf die Anlieferzeitfenster ab (ADR-0019).
 
 **Kanban-Dimensionierung.** Die Kartenzahl im Demo-Szenario folgt K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) mit Bedarf D, Wiederbeschaffungszeit T_WBZ, Füllmenge C und streuungsbasiertem Sicherheitsbestand SB; der Summand +1 ist der Anbruchbehälter. Herleitung und Begründung: [ADR-0010](docs/adr/0010-kanban-dimensionierung.md).
 
 **Replikationen und Vergleich.** Stochastische Kennzahlen werden über unabhängige Replikationen mit verworfener Einschwingphase geschätzt und mit einem 95-%-Konfidenzintervall nach Student-t angegeben. Beim Variantenvergleich nutzt Replikation r beider Varianten dieselben Zufallszahlenströme (gemeinsame Zufallszahlen, CRN); das gepaarte Intervall der Differenz ist dadurch bei kleinen Änderungen schmaler. Die Einschwingphase lässt sich nach Welch grafisch prüfen (Law 2015, Abschn. 9.5.1).
 
-**Kennzahlen** (Definitionen in der Oberfläche): Ausbringung (Einheiten/h), Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Auslastung und Umlaufzeit des Routenzugs, Ladefaktor, Fahrweg; seit M2 zusätzlich Auslastung von Staplern und FTS (getrennt), Wareneingang (Wartezeit, Standzeit am Tor), Lagerfüllgrad, Leergutbestand, JIS-Sequenzfehler, Wartezeiten und Verklemmungen auf den Wegen, Stillstandsanteil, Personalauslastung, Ausbringung je Personalstunde und Personalkosten. Die Durchlaufzeit zählt ab dem Einsteuern in die Linie (A-54). Die Little-Prüfung vergleicht den gemessenen Bestand mit dem Produkt aus Ankunftsrate und Durchlaufzeit. Der Auswertungszeitraum ist halboffen: [Einschwingende, Laufende).
+**Kennzahlen** (Definitionen in der Oberfläche): Ausbringung (Einheiten/h), Durchlaufzeit, WIP, Bandstillstand je Ursache, Fehlteilereignisse, Auslastung und Umlaufzeit des Routenzugs, Ladefaktor, Fahrweg; seit M2 zusätzlich Auslastung von Staplern und FTS (getrennt), Wareneingang (Wartezeit, Standzeit am Tor), Lagerfüllgrad, Leergutbestand, JIS-Sequenzfehler, Wartezeiten und Verklemmungen auf den Wegen, Stillstandsanteil, Personalauslastung, Ausbringung je Personalstunde und Personalkosten; seit M6 stückgenaue Flusskennzahlen für Verbauort und Supermarkt sowie bei aktivem Lieferabruf die ausgefallenen Fahrten und die übertragenen Ladeeinheiten. Die Durchlaufzeit zählt ab dem Einsteuern in die Linie (A-54). Die Little-Prüfung vergleicht den gemessenen Bestand mit dem Produkt aus Ankunftsrate und Durchlaufzeit. Der Auswertungszeitraum ist halboffen: [Einschwingende, Laufende).
 
 ## Architektur
 
@@ -148,7 +167,8 @@ flowchart TB
 | `src/render`       | PixiJS-Szene, Projektion (Draufsicht/Isometrie), Farbpalette, Interpolation der Fahrzeugbewegung   |
 | `src/ui`           | React-Komponenten (Editor, Laufsteuerung, Kennzahlen, Dashboard, Auswertungskarten mit ECharts)    |
 | `src/i18n`         | Texte Deutsch und Englisch                                                                         |
-| `src/io`           | Szenario laden und speichern, CSV-Export, Szenario-Hash                                            |
+| `src/game`         | Missionen, Restriktionen, Budget und Score                                                         |
+| `src/io`           | Szenario laden und speichern, CSV-Export, Szenario-Hash, Stammdatenimport, Lieferabruf-Einleser    |
 | `tests/validation` | Validierungstests gegen analytische Referenzfälle                                                  |
 
 Abhängigkeitsregel: `src/sim` importiert weder React noch PixiJS noch DOM-APIs (per ESLint erzwungen). Der Kern ist deshalb ohne Browser testbar ([ADR-0001](docs/adr/0001-simulationskern-im-web-worker.md)).
@@ -161,16 +181,17 @@ Weitere Dokumente:
 | ------------------------------------------------ | --------------------------------------------------------------- |
 | [docs/architektur.md](docs/architektur.md)       | Bausteine, Laufzeitsicht, Simulationskern, Wegfindung, Risiken  |
 | [docs/datenmodell.md](docs/datenmodell.md)       | Szenario-Schema, Laufzeit-Entitäten, Kennzahlendefinitionen     |
-| [docs/backlog.md](docs/backlog.md)               | User Stories M1 bis M5, Zeitplan, Demo-Drehbuch                 |
+| [docs/backlog.md](docs/backlog.md)               | User Stories, Priorisierung, Zeitplan, Demo-Drehbuch            |
+| [docs/projektplan.md](docs/projektplan.md)       | Projektplan und Abschlussstand                                  |
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetischer Datensatz mit Planungsrechnung und Ergebnissen v0 |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Standardparameter und Annahmen mit Quelle und Status            |
 | [docs/validierung.md](docs/validierung.md)       | Validierungsbericht                                             |
-| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0018)               |
+| [docs/adr/](docs/adr/)                           | Architekturentscheidungen (ADR-0001 bis ADR-0019)               |
 | [docs/quellen.md](docs/quellen.md)               | Literatur, Normen, Richtlinien                                  |
 
 ## Validierung
 
-Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Mit M2 kamen Referenzfälle für Stapler- und FTS-Fahrzeiten, Torabläufe, Bestellpunktauslösung, Segmentreservierung, Deadlock-Auflösung, Störungen, Schichtkalender, Personalkosten, JIS-Sequenztreue und Leergut-Ladungsträgererhaltung hinzu (Prüfläufe 6 bis 12). Mit M3 kamen die Prüfläufe 13 bis 20a hinzu: Rückwirkungsfreiheit und Exaktheit der Zeitreihen, Stillstands-Pareto, Replikationsversuch im Worker-Pool, gepaartes Intervall unter gemeinsamen Zufallszahlen, Verkehrsauswertung, Transportjournal der Von-Nach-Matrix, Stationsauslastung sowie Welch-Reihen und Bestandssummen. Prüflauf 21 (Abschlussprüfung nach M4, geprüfter Code `a93bc82`) wiederholte alle Referenzfälle, da der Kern unter `src/sim/` in M4 unverändert blieb, und prüfte zusätzlich die Ersetzung der Störereignisse durch die Mission und die CRN-Paarung des Missionsvergleichs (`tests/validation/mission-disruptions-crn.test.ts`). Jeder Lauf mit Änderungen am Kern fand Befunde (V-10 bis V-29); alle sind behoben und in Folgeläufen bestätigt, Prüflauf 21 fand keine neuen Befunde. Prüflauf 22 (M6, geprüfter Code `4e8cf49`) behob V-9: Verbauort und Supermarkt geben nun stückgenau gebuchte Flusskennzahlen aus (`stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError`); Little's Law liegt für beide Bereiche im 95-%-Konfidenzintervall, wenn das Auswertungsfenster volle Kalenderwochen umfasst, und die Identität ∫N dt = Σ Verweildauern gilt auf 10⁻¹³. Der Stand nach Prüflauf 22 ist „bestanden“, es sind keine Befunde der Klasse V offen. Hinweise ohne Einfluss auf die Richtigkeit bleiben offen, darunter H-28, H-29, H-31 bis H-37 und H-39 (Liste in `docs/validierung.md`).
+Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Mit M2 kamen Referenzfälle für Stapler- und FTS-Fahrzeiten, Torabläufe, Bestellpunktauslösung, Segmentreservierung, Deadlock-Auflösung, Störungen, Schichtkalender, Personalkosten, JIS-Sequenztreue und Leergut-Ladungsträgererhaltung hinzu (Prüfläufe 6 bis 12). Mit M3 kamen die Prüfläufe 13 bis 20a hinzu: Rückwirkungsfreiheit und Exaktheit der Zeitreihen, Stillstands-Pareto, Replikationsversuch im Worker-Pool, gepaartes Intervall unter gemeinsamen Zufallszahlen, Verkehrsauswertung, Transportjournal der Von-Nach-Matrix, Stationsauslastung sowie Welch-Reihen und Bestandssummen. Prüflauf 21 (Abschlussprüfung nach M4, geprüfter Code `a93bc82`) wiederholte alle Referenzfälle, da der Kern unter `src/sim/` in M4 unverändert blieb, und prüfte zusätzlich die Ersetzung der Störereignisse durch die Mission und die CRN-Paarung des Missionsvergleichs (`tests/validation/mission-disruptions-crn.test.ts`). Jeder Lauf mit Änderungen am Kern fand Befunde (V-10 bis V-29); alle sind behoben und in Folgeläufen bestätigt, Prüflauf 21 fand keine neuen Befunde. Prüflauf 22 (M6, geprüfter Code `4e8cf49`) behob V-9: Verbauort und Supermarkt geben nun stückgenau gebuchte Flusskennzahlen aus (`stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError`); Little's Law liegt für beide Bereiche im 95-%-Konfidenzintervall, wenn das Auswertungsfenster volle Kalenderwochen umfasst, und die Identität ∫N dt = Σ Verweildauern gilt auf 10⁻¹³. Prüflauf 23 prüfte den Lieferabruf je Sachnummer (US-405): Rückwirkungsfreiheit ohne Abruf (gleicher Ereignis-Hash in 42 Vergleichsläufen), Abbildung auf die Zeitfensterwiederholungen und die Lagerbilanz je Sachnummer; der dabei gefundene Befund V-30 (Nachbestellung einer nur abgerufenen Sachnummer beim Abruf nach Verbrauch) ist behoben und nachgeprüft. Prüflauf 24 bestätigte den Übertrag aus schichtfreier Zeit (H-40) und die Kennzahlen zum Lieferabruf (H-41), einschließlich der Erhaltung der Abrufmengen (Σ Abrufzeilen = direkt angeliefert + mit Übertrag angeliefert + Übertrag am Laufende) über 1 824 Ankünfte. Der Stand nach Prüflauf 24 ist „bestanden“; alle Befunde der Klasse V (bis V-30) sind behoben und bestätigt. Offen sind nur Hinweise ohne Einfluss auf die Richtigkeit: H-28, H-29, H-31, H-33 und H-35 bis H-37 (Liste in `docs/validierung.md`). Die Testsuite umfasst 121 Testdateien mit 1 014 Tests sowie drei Browser-Tests (Playwright).
 
 Ergebnisse, Befunde und Commit-Stände: [docs/validierung.md](docs/validierung.md). Die Simulationsergebnisse des Demo-Szenarios stehen in [docs/demo-szenario.md](docs/demo-szenario.md), Abschnitt 10.
 
@@ -207,7 +228,8 @@ FactoryTwin ist ein **digitales Modell**: Alle Eingangsdaten werden manuell (Sze
 - Isometrische Ansicht: reine Anzeige mit pauschalen Höhen je Objektart (A-68); überlappende Grundrisse können falsch verdeckt dargestellt werden, Fahrzeuge werden nicht von Quadern verdeckt. Die Bildrate wurde nur im kopflosen Browser mit Software-Rendering gemessen, eine Messung auf Zielhardware steht aus (ADR-0016).
 - Das Demo-Szenario schwingt aus dem vollen Anfangsbestand der Supermarktfächer langsamer ein als die Linie; die Einschwingphase von 3,5 h liegt knapp vor dem abgelesenen Ende (≈ 4 h, A-69). Auf eine Neukalibrierung wurde verzichtet, weil die Missionen an die Kennzahlen des Demo-Szenarios kalibriert sind (A-75).
 - `littleDeviation` je Bereich (Verbauort, Supermarkt) ist im kurzen Auswertungsfenster vom Randterm der Ordnung W/T bestimmt (Demo, 24 h: Supermarkt −2,1 %, W ≈ 6,5–8 h) und erst über volle Kalenderwochen aussagekräftig (H-39, A-79); die Oberfläche bewertet deshalb nur volle Kalenderwochen.
-- Lieferabruf (US-405): vereinfachtes Format ohne feste Feldlängen, ohne Fortschrittszahlen, Rückstände und Freigaben; Wirkung je Sachnummer, nicht je Lieferant oder Abladestelle; Abrufmengen außerhalb der Schicht kommen mit der nächsten Anlieferung des Zeitfensters (H-40) (A-80, ADR-0019). Weitere offene Hinweise zur Auswertung siehe Abschnitt „Validierung“.
+- Lieferabruf (US-405): vereinfachtes Format ohne feste Feldlängen, ohne Fortschrittszahlen, Rückstände und Freigaben; Termine gelten als Ankunftstermine (kein Lieferantenmodell, keine Transportzeit). Die Wirkung gilt je Sachnummer, nicht je Lieferant oder Abladestelle. Abrufmengen außerhalb der Schicht kommen mit der nächsten Anlieferung desselben Zeitfensters in der Schicht, nicht zwingend zum nächsten Schichtbeginn (H-40); die feste Ladung einer Wiederholung außerhalb der Schicht entfällt dagegen weiterhin (A-44). Zusammengefasste Ladungen sind nicht durch eine LKW-Ladekapazität begrenzt, und nach dem Abrufende gibt es keinen Ausgleich zum Sollbestand (A-80, ADR-0019).
+- Hinweise ohne Einfluss auf die Richtigkeit (z. B. Stationsauslastung nur als Mittel über alle Stationen, H-28) sind im Abschnitt „Validierung“ aufgeführt.
 - Alle Standardparameter ohne Beleg haben den Status **Annahme**; Quellenangaben mit `[Quelle prüfen]` sind am Original noch zu verifizieren ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, Start, Tests
@@ -232,7 +254,7 @@ npm run check
 npm run test:e2e
 ```
 
-Der Smoke-Test (`e2e/smoke.spec.ts`) baut die Anwendung, startet `vite preview` und prüft im Browser: Demo laden, Lauf bis Laufende, Ausbringung größer null. Er benötigt einen Chromium-Browser für Playwright (`npx playwright install chromium`).
+Der Smoke-Test (`e2e/smoke.spec.ts`) baut die Anwendung, startet `vite preview` und prüft im Browser: Demo laden, Lauf bis Laufende, Ausbringung größer null; die Auswertung öffnet ohne Fehler; ein Lieferabruf wird eingelesen, übernommen und gerechnet. Er benötigt einen Chromium-Browser für Playwright (`npx playwright install chromium`).
 
 Hinweis: Neue Abhängigkeiten werden mit npm ≥ 11 installiert (`npx npm@11 install …`). Bei npm 10.9 tritt beim Auflösen der Peer-Abhängigkeiten von Vitest 5 ein interner Fehler auf; `npm ci` ist davon nicht betroffen.
 

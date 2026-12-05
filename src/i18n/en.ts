@@ -831,7 +831,8 @@ export const en: Record<MessageKey, string> = {
   'callOff.err.orphanPositions': 'Record {detail} without preceding part number record 512.',
   'callOff.err.pairs':
     'Call-off positions: 1 to 5 pairs of date and quantity expected ({detail} fields).',
-  'callOff.err.date': 'Invalid date “{detail}” (YYYY-MM-DD, YYMMDD or YYYY-MM-DD HH:MM).',
+  'callOff.err.date':
+    'Invalid date “{detail}” (YYYY-MM-DD, YYMMDD or DD.MM.YYYY, optionally with HH:MM).',
   'callOff.err.qty': 'Invalid quantity “{detail}” (whole number of pieces ≥ 0).',
   'callOff.err.partNo': 'Part number record 512 without part number.',
   'callOff.err.duplicatePart': 'Part number {detail} repeated; one record 512 per part number.',

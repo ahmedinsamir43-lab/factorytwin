@@ -6,15 +6,21 @@
 
 FactoryTwin ist eine browserbasierte Anwendung zur Layoutplanung und zur ereignisdiskreten Materialflusssimulation einer automobilen Vormontage (Demo: Cockpit-Vormontage aus Sicht eines OEM). Ein Hallenlayout wird im 1-m-Raster editiert, die Versorgung der Montagelinie per Kanban und Routenzug läuft reproduzierbar im Zeitraffer, und Kennzahlen wie Ausbringung, Durchlaufzeit und Bandstillstand durch Fehlteile werden live angezeigt. Das Projekt ist ein **digitales Modell** (keine Kopplung an reale Daten, siehe Abschnitt „Einordnung“), alle Szenariodaten sind synthetisch.
 
-**Stand:** Meilenstein M1 (MVP) abgeschlossen; M2 (Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS) umgesetzt; M3 (Auswertung, Variantenvergleich, Isometrie, Farbschema) umgesetzt, Pull Request offen. Was erst in M4 und M5 folgt, ist im Abschnitt „Funktionsumfang“ gekennzeichnet.
+**Stand:** Meilensteine M1 bis M5 umgesetzt: Simulationskern und Editor (M1), Fördermittel, Lager, Störungen, Schichten und Personal (M2), Auswertung mit Replikationen und Variantenvergleich (M3), Missionen und Stammdatenimport (M4), Dokumentation, Demo und Smoke-Test (M5). Die Pull Requests je Meilenstein stehen zur Abnahme durch den Autor aus.
 
 ## Vorführung
 
-![Simulationslauf mit 1000-fachem Zeitraffer: Routenzug auf dem Rundkurs, Stationszustände, Stillstandsbanner und Kennzahlen](docs/img/simulation.png)
+![Vorführung in 29 s: Lauf im 1000-fachen Zeitraffer mit Fehlteilstillstand an ST-040, Verkehrsauswertung (Durchfahrten, Spaghetti-Diagramm), Auswertung des Laufs und Start der Mission „Fehlteile am Airbag beseitigen“](docs/img/demo.gif)
 
-Weitere Ansichten: [Layout-Editor](docs/img/editor.png), [Ergebnis am Laufende](docs/img/ergebnis.png).
+Weitere Ansichten: [Simulationslauf](docs/img/simulation.png), [Layout-Editor](docs/img/editor.png), [Ergebnis am Laufende](docs/img/ergebnis.png). Das GIF ist mit `RECORD_DEMO=1 npx playwright test demo-recording` reproduzierbar (`e2e/demo-recording.spec.ts`).
 
-> GIF der 5-Minuten-Vorführung: folgt in Meilenstein M5 (US-503).
+**Vorführung in fünf Minuten** (Drehbuch in [docs/backlog.md](docs/backlog.md)); die Schaltfläche „Einführung“ führt durch dieselben Schritte:
+
+1. Demo „Cockpit-Vormontage (OEM)“ laden; Wareneingang, Lager, Supermarkt, Linie mit sieben Taktstationen und Routenzugschleife erläutern.
+2. „Simulation starten“ im Zeitraffer; an ST-040 steht das Band regelmäßig wegen des Airbags LL (81-5001-L).
+3. Mission „Fehlteile am Airbag beseitigen“ starten; Kartenzahl des Kanban-Regelkreises in den Planungsparametern erhöhen und prüfen (10 Replikationen, gepaarter Vergleich mit der Ausgangslage).
+4. Reiter „Auswertung“: Replikationsversuch und Variantenvergleich A/B mit Konfidenzintervallen.
+5. Nach dem Lauf: Verkehrsauswertung (Durchfahrten, Spaghetti-Diagramm), Von-Nach-Matrix und Little-Prüfung; Validierungsbericht und Einordnung als digitales Modell.
 
 ## Problemstellung und Zielsetzung
 
@@ -75,17 +81,15 @@ Die Auswertung liegt im Reiter „Auswertung“ (neben „Layout“). Alle Auswe
 ### Umgesetzt in M4 (US-402, US-403, US-404, US-406)
 
 - **Missionen** (US-402, US-403): vier Aufgaben auf dem Demo-Szenario (Fehlteile, Logistikkosten, Bestand am Verbauort, Routenzugausfall) mit Zielen, Restriktionen (Fahrzeuge, Personal, Schichtplan, feste Objekte), Investitionsbudget und Score mit Aufschlüsselung (A-72, A-74, A-75, A-78). Eine Mission gilt erst als erfüllt, wenn die untere Grenze des gepaarten Konfidenzintervalls das Ziel erreicht (A-73). Planungshebel im Editor: Kartenzahl je Kanban-Kreis, Routenzugzyklus, Fahrzeuge und Grundbesetzung (A-71). Restriktionen sperren verletzende Änderungen im Editor ([ADR-0017](docs/adr/0017-missionsmodell.md)).
-- **Stammdatenimport** (US-404): Teilestamm und Stückliste aus CSV oder JSON mit Spaltenzuordnung, Fehlerbericht je Zeile und Übernahme als rückgängig machbarer Schritt; in Missionen gesperrt (A-76, [ADR-0018](docs/adr/0018-stammdatenimport.md)).
+- **Stammdatenimport** (US-404): Teilestamm und Stückliste aus CSV oder JSON mit Spaltenzuordnung, Fehlerbericht je Zeile und Übernahme als rückgängig machbarer Schritt; vor der Übernahme zeigt der Dialog die Wirkung (neu, geändert, unverändert, entfallend); ein nicht geschlossenes Anführungszeichen in der CSV wird mit Zeile gemeldet; in Missionen gesperrt (A-76, [ADR-0018](docs/adr/0018-stammdatenimport.md)).
 - **Geführte Einführung** (US-406): fünf Schritte entlang der Vorführung, nicht modal und überspringbar (A-77).
 - **Zurückgestellt:** vereinfachter Lieferabruf (US-405, Could); Begründung in [docs/projektplan.md](docs/projektplan.md). Die Missionswerte sind an das Demo-Szenario gebunden; Änderungen am Demo erfordern eine Neukalibrierung (Tests in `src/game/missions.test.ts`).
 
-### Geplant (noch nicht umgesetzt)
+### Umgesetzt in M5 (US-501 bis US-505)
 
-| Meilenstein | Inhalt                                                                        |
-| ----------- | ----------------------------------------------------------------------------- |
-| M5          | Finales Demo-Szenario, GIF, englische Oberfläche vervollständigen, Smoke-Test |
+- Zweisprachiges README, abschließender Validierungsbericht mit Datum und Commit-Hash, Demo-GIF entlang des Drehbuchs, englische Oberfläche mit einheitlicher Fachterminologie, Playwright-Smoke-Test (Demo laden, Lauf bis Laufende, Ausbringung > 0) in der CI.
 
-Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
+Nicht umgesetzt sind die Could-Stories unterhalb der Schnittlinie sowie US-405 (Lieferabruf). Einzelheiten und Priorisierung: [docs/backlog.md](docs/backlog.md).
 
 ## Fachliche Grundlagen
 
@@ -161,7 +165,7 @@ Weitere Dokumente:
 
 ## Validierung
 
-Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Mit M2 kamen Referenzfälle für Stapler- und FTS-Fahrzeiten, Torabläufe, Bestellpunktauslösung, Segmentreservierung, Deadlock-Auflösung, Störungen, Schichtkalender, Personalkosten, JIS-Sequenztreue und Leergut-Ladungsträgererhaltung hinzu (Prüfläufe 6 bis 12). Mit M3 kamen die Prüfläufe 13 bis 20a hinzu: Rückwirkungsfreiheit und Exaktheit der Zeitreihen, Stillstands-Pareto, Replikationsversuch im Worker-Pool, gepaartes Intervall unter gemeinsamen Zufallszahlen, Verkehrsauswertung, Transportjournal der Von-Nach-Matrix, Stationsauslastung sowie Welch-Reihen und Bestandssummen. Jeder Lauf mit Änderungen am Kern fand Befunde (V-10 bis V-29); alle sind behoben und in Folgeläufen bestätigt, der Stand nach Prüflauf 20a ist „bestanden“. Offen ist V-9 (Zähler für Karten- und Ladungsträgerzustände sowie Pufferkennzahlen werden nicht öffentlich ausgegeben, daher ist Little's Law für Puffer und Supermarkt weiterhin ungeprüft). Daneben stehen Hinweise ohne Einfluss auf die Richtigkeit offen, darunter H-28, H-29 und H-31 bis H-36 (Liste in `docs/validierung.md`).
+Der Simulationskern und das Fabrikmodell werden gegen analytische Referenzfälle geprüft: M/M/1, Little's Law, D/D/1, deterministische Fließlinie, Routenzug-Umlaufzeit, Kanban-Kartenformel, Erhaltungssätze je Sachnummer, Reproduzierbarkeit und Kausalität. Stochastische Fälle gelten als bestanden, wenn der analytische Wert im 95-%-Konfidenzintervall von mindestens 10 Replikationen liegt. Mit M2 kamen Referenzfälle für Stapler- und FTS-Fahrzeiten, Torabläufe, Bestellpunktauslösung, Segmentreservierung, Deadlock-Auflösung, Störungen, Schichtkalender, Personalkosten, JIS-Sequenztreue und Leergut-Ladungsträgererhaltung hinzu (Prüfläufe 6 bis 12). Mit M3 kamen die Prüfläufe 13 bis 20a hinzu: Rückwirkungsfreiheit und Exaktheit der Zeitreihen, Stillstands-Pareto, Replikationsversuch im Worker-Pool, gepaartes Intervall unter gemeinsamen Zufallszahlen, Verkehrsauswertung, Transportjournal der Von-Nach-Matrix, Stationsauslastung sowie Welch-Reihen und Bestandssummen. Prüflauf 21 (Abschlussprüfung nach M4, geprüfter Code `a93bc82`) wiederholte alle Referenzfälle, da der Kern unter `src/sim/` in M4 unverändert blieb, und prüfte zusätzlich die Ersetzung der Störereignisse durch die Mission und die CRN-Paarung des Missionsvergleichs (`tests/validation/mission-disruptions-crn.test.ts`). Jeder Lauf mit Änderungen am Kern fand Befunde (V-10 bis V-29); alle sind behoben und in Folgeläufen bestätigt, Prüflauf 21 fand keine neuen Befunde. Prüflauf 22 (M6, geprüfter Code `4e8cf49`) behob V-9: Verbauort und Supermarkt geben nun stückgenau gebuchte Flusskennzahlen aus (`stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError`); Little's Law liegt für beide Bereiche im 95-%-Konfidenzintervall, wenn das Auswertungsfenster volle Kalenderwochen umfasst, und die Identität ∫N dt = Σ Verweildauern gilt auf 10⁻¹³. Der Stand nach Prüflauf 22 ist „bestanden“, es sind keine Befunde der Klasse V offen. Hinweise ohne Einfluss auf die Richtigkeit bleiben offen, darunter H-28, H-29, H-31 bis H-37 und H-39 (Liste in `docs/validierung.md`).
 
 Ergebnisse, Befunde und Commit-Stände: [docs/validierung.md](docs/validierung.md). Die Simulationsergebnisse des Demo-Szenarios stehen in [docs/demo-szenario.md](docs/demo-szenario.md), Abschnitt 10.
 
@@ -196,8 +200,8 @@ FactoryTwin ist ein **digitales Modell**: Alle Eingangsdaten werden manuell (Sze
 - Synchrone Linie ohne Springer und ohne Arbeiten in die Folgestation (A-03).
 - Auswertung (M3): Konfidenzintervalle gelten je Kennzahl einzeln, ohne Korrektur für Mehrfachvergleiche; „kein Unterschied nachweisbar“ ist kein Nachweis der Gleichwertigkeit (A-62, A-63). Die Einschwingphase wird nicht automatisch bestimmt, die Welch-Karte ist eine Sichtprüfung (A-69). Variante A geht beim Neuladen der Seite verloren (A-63). Heatmap, Verkehrsfluss, Von-Nach-Matrix und Sankey-Diagramm werten einen einzelnen Lauf aus, nicht das Mittel über Replikationen (A-65, A-66). Die Von-Nach-Matrix rechnet mit dem kürzesten Weg, nicht mit der gefahrenen Strecke, und addiert KLT und GLT ungewichtet (A-66).
 - Isometrische Ansicht: reine Anzeige mit pauschalen Höhen je Objektart (A-68); überlappende Grundrisse können falsch verdeckt dargestellt werden, Fahrzeuge werden nicht von Quadern verdeckt. Die Bildrate wurde nur im kopflosen Browser mit Software-Rendering gemessen, eine Messung auf Zielhardware steht aus (ADR-0016).
-- Das Demo-Szenario schwingt aus dem vollen Anfangsbestand der Supermarktfächer langsamer ein als die Linie; die Einschwingphase von 3,5 h liegt knapp vor dem abgelesenen Ende (≈ 4 h, A-69). Eine Neukalibrierung ist für M5 vorgesehen.
-- Bekannter offener Befund V-9 sowie offene Hinweise zur Auswertung (siehe Abschnitt „Validierung“).
+- Das Demo-Szenario schwingt aus dem vollen Anfangsbestand der Supermarktfächer langsamer ein als die Linie; die Einschwingphase von 3,5 h liegt knapp vor dem abgelesenen Ende (≈ 4 h, A-69). Auf eine Neukalibrierung wurde verzichtet, weil die Missionen an die Kennzahlen des Demo-Szenarios kalibriert sind (A-75).
+- `littleDeviation` je Bereich (Verbauort, Supermarkt) ist im kurzen Auswertungsfenster vom Randterm der Ordnung W/T bestimmt (Demo, 24 h: Supermarkt −2,1 %, W ≈ 6,5–8 h) und erst über volle Kalenderwochen aussagekräftig (H-39, A-79). Weitere offene Hinweise zur Auswertung siehe Abschnitt „Validierung“.
 - Alle Standardparameter ohne Beleg haben den Status **Annahme**; Quellenangaben mit `[Quelle prüfen]` sind am Original noch zu verifizieren ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, Start, Tests
@@ -217,6 +221,12 @@ npm run check
 ```
 
 `npm run check` führt Formatierungsprüfung, Lint, Typprüfung und Tests mit Abdeckung aus. Die Tests umfassen Unit-, Property- und Validierungstests (`tests/validation/`). Den Produktions-Build erzeugt `npm run build`.
+
+```bash
+npm run test:e2e
+```
+
+Der Smoke-Test (`e2e/smoke.spec.ts`) baut die Anwendung, startet `vite preview` und prüft im Browser: Demo laden, Lauf bis Laufende, Ausbringung größer null. Er benötigt einen Chromium-Browser für Playwright (`npx playwright install chromium`).
 
 Hinweis: Neue Abhängigkeiten werden mit npm ≥ 11 installiert (`npx npm@11 install …`). Bei npm 10.9 tritt beim Auflösen der Peer-Abhängigkeiten von Vitest 5 ein interner Fehler auf; `npm ci` ist davon nicht betroffen.
 

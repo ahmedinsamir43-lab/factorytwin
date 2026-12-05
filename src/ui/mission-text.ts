@@ -177,14 +177,55 @@ export function deltaText(
 }
 
 /** Störereignis einer Mission als Satz mit Uhrzeit des Kalenders (US-403). */
+const clockOf = (t: T, s: Scenario) => (atS: number) =>
+  formatCalendarClock(
+    atS,
+    s.calendar?.startWeekday ?? 1,
+    s.calendar?.startTime ?? '00:00',
+    t('run.weekdays').split(','),
+  );
+
+/** Geplanter Zeitpunkt einer Anlieferung: Fensterbeginn plus Wiederholabstand je Wiederholung. */
+const deliveryAtS = (s: Scenario, windowId: string, occurrence: number) => {
+  const w = s.inbound?.windows.find((x) => x.id === windowId);
+  return w ? w.startS + (occurrence - 1) * w.periodS : undefined;
+};
+
+/**
+ * Platzhalter für Missionstexte aus den Missionsdaten – Zielwerte `{g1}`…, Budget `{budget}` und
+ * erstes Störereignis `{at}`, `{min}` –, damit Text und Daten nicht auseinanderlaufen
+ * (UI-Review US-403 N6, Nachprüfung M3).
+ */
+export function briefParams(
+  t: T,
+  num: Num,
+  mission: {
+    readonly goals: readonly MissionGoal[];
+    readonly constraints: readonly { readonly kind: string; readonly eur?: number }[];
+    readonly disruptions?: readonly Disruption[];
+  },
+  s: Scenario | undefined,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  // Zielwerte {g1}, {g2}, … : relative Ziele als Änderung in %, Anteile in %, sonst der Wert
+  mission.goals.forEach((g, i) => {
+    const pct = goalFormat(g.kpi).pct;
+    out[`g${String(i + 1)}`] = g.relativeToBaseline
+      ? num(Math.abs(g.target - 1) * 100, 0)
+      : num(pct ? g.target * 100 : g.target, 0);
+  });
+  const budget = mission.constraints.find((c) => c.kind === 'maxBudget');
+  if (budget?.eur !== undefined) out.budget = num(budget.eur, 0);
+  const d = mission.disruptions?.[0];
+  if (d && s && d.kind !== 'supplierDelay') {
+    out.at = clockOf(t, s)(d.atS);
+    out.min = num(d.durationS / 60, 0);
+  }
+  return out;
+}
+
 export function disruptionText(t: T, num: Num, d: Disruption, s: Scenario): string {
-  const clock = (atS: number) =>
-    formatCalendarClock(
-      atS,
-      s.calendar?.startWeekday ?? 1,
-      s.calendar?.startTime ?? '00:00',
-      t('run.weekdays').split(','),
-    );
+  const clock = clockOf(t, s);
   switch (d.kind) {
     case 'vehicleDown': {
       const typeId = s.fleet.find((v) => v.id === d.vehicleId)?.typeId ?? d.vehicleId;
@@ -201,11 +242,14 @@ export function disruptionText(t: T, num: Num, d: Disruption, s: Scenario): stri
         at: clock(d.atS),
         min: num(d.durationS / 60, 0),
       });
-    case 'supplierDelay':
+    case 'supplierDelay': {
+      // mit geplantem Zeitpunkt wie die übrigen Störarten (UI-Review US-403 N5)
+      const at = deliveryAtS(s, d.inboundWindowId, d.occurrence);
       return t('mission.disruption.supplierDelay', {
         id: d.inboundWindowId,
-        n: d.occurrence,
+        at: at === undefined ? t('mission.disruption.nth', { n: d.occurrence }) : clock(at),
         min: num(d.extraDelayS / 60, 0),
       });
+    }
   }
 }

@@ -13,6 +13,7 @@ import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
 import {
   actionText,
+  briefParams,
   constraintActual,
   constraintText,
   deltaText,
@@ -26,6 +27,12 @@ import {
 } from './mission-text';
 
 const KNOWN_KEYS = new Set(messageKeys('de'));
+
+/** Basisszenario aller Missionen (Demo-Szenario). */
+const DEMO_BASE = (() => {
+  const r = validateScenario(demoJson);
+  return r.ok ? r.scenario : undefined;
+})();
 
 /** Definition einer Zielkennzahl für den Tooltip (Kernkennzahl oder Kostenkennzahl). */
 function goalDefKey(kpi: string): MessageKey | undefined {
@@ -96,7 +103,13 @@ export function MissionPanel() {
               return (
                 <li key={ms.id}>
                   <strong>{title}</strong>
-                  <p className="small">{t(`mission.${ms.id}.brief` as MessageKey)}</p>
+                  <p className="small">
+                    {t(
+                      `mission.${ms.id}.brief` as MessageKey,
+                      // Basisszenario der Mission, nicht das geladene (UI-Review Nachprüfung H1)
+                      briefParams(t, num, ms, DEMO_BASE),
+                    )}
+                  </p>
                   <div className="mission-start">
                     <button
                       aria-label={t('mission.start.aria', { title })}
@@ -136,7 +149,9 @@ export function MissionPanel() {
       <h2 id="mission-title" ref={heading} tabIndex={-1}>
         {t('mission.title')}: {t(`mission.${mission.id}.title` as MessageKey)}
       </h2>
-      <p className="small">{t(`mission.${mission.id}.brief` as MessageKey)}</p>
+      <p className="small">
+        {t(`mission.${mission.id}.brief` as MessageKey, briefParams(t, num, mission, baseline))}
+      </p>
       <p className="small">
         <button type="button" className="link" onClick={focusLevers}>
           {t('mission.levers')}

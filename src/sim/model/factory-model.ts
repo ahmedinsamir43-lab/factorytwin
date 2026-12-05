@@ -368,6 +368,19 @@ export class FactoryModel {
   private readonly shifts: ShiftController;
   private readonly stockStats = new Map<string, TimeWeighted>();
   /**
+   * Stückgenaue FIFO-Flussbuchung je Platz für Little an Verbauort und Supermarkt (V-9): Zugänge
+   * als (Zeitpunkt, Stück), Abgänge entnehmen von vorn. Grundlage sind die kumulierten Zähler
+   * `receivedPcs` und `consumedPcs`, unabhängig von der Bestandsstatistik.
+   */
+  private readonly flows = new Map<
+    string,
+    { q: [number, number][]; head: number; received: number; consumed: number }
+  >();
+  private readonly flowAcc = {
+    line: { departedPcs: 0, sojournPcsS: 0, windowPcsS: 0 },
+    supermarket: { departedPcs: 0, sojournPcsS: 0, windowPcsS: 0 },
+  };
+  /**
    * Indikator „Platz nicht lieferfähig“ (0/1) je Regalplatz: Bestand kleiner als der größte Bedarf
    * je Einheit, denn `consume` entnimmt nicht teilweise (V-26). Integral = exakte Leerzeit (K2).
    */
@@ -598,6 +611,15 @@ export class FactoryModel {
           this.slotArea.set(key, 'line');
         if (!slot.unlimited && o.type === 'supermarket') this.slotArea.set(key, 'supermarket');
         this.stockStats.set(key, this.stats.register(new TimeWeighted(0, onHandPcs(slot))));
+        if (this.slotArea.has(key)) {
+          const pcs = onHandPcs(slot);
+          this.flows.set(key, {
+            q: pcs > 0 ? [[0, pcs]] : [],
+            head: 0,
+            received: slot.receivedPcs,
+            consumed: slot.consumedPcs,
+          });
+        }
         this.emptyStats.set(
           key,
           this.stats.register(new TimeWeighted(0, onHandPcs(slot) <= 0 ? 1 : 0)),
@@ -950,6 +972,11 @@ export class FactoryModel {
   private onWarmUpEnd(): void {
     const now = this.sim.now;
     this.stats.resetAll(now);
+    for (const acc of Object.values(this.flowAcc)) {
+      acc.departedPcs = 0;
+      acc.sojournPcsS = 0;
+      acc.windowPcsS = 0;
+    }
     for (const l of this.lines) {
       l.finished = 0;
       l.stops.missingPart = { count: 0, seconds: 0 };
@@ -1197,9 +1224,80 @@ export class FactoryModel {
 
   /** Bestandsstatistik und Leerzeit eines Platzes nach einer Bestandsänderung fortschreiben. */
   private recordStock(key: string, slot: SlotState): void {
+    this.recordFlow(key, slot);
     const pcs = onHandPcs(slot);
     this.stockStats.get(key)?.update(this.sim.now, pcs);
     this.emptyStats.get(key)?.update(this.sim.now, pcs < (this.slotMaxNeed.get(key) ?? 1) ? 1 : 0);
+  }
+
+  /** FIFO-Flussbuchung seit der letzten Bestandsänderung fortschreiben (V-9). */
+  private recordFlow(key: string, slot: SlotState): void {
+    const f = this.flows.get(key);
+    const area = this.slotArea.get(key);
+    if (!f || !area) return;
+    const now = this.sim.now;
+    const t0 = this.warmUpDone ? this.evalStart : 0;
+    const inPcs = slot.receivedPcs - f.received;
+    if (inPcs > 0) f.q.push([now, inPcs]);
+    f.received = slot.receivedPcs;
+    let out = slot.consumedPcs - f.consumed;
+    f.consumed = slot.consumedPcs;
+    const acc = this.flowAcc[area];
+    while (out > 0 && f.head < f.q.length) {
+      const e = f.q[f.head];
+      if (!e) break;
+      const take = Math.min(out, e[1]);
+      if (this.warmUpDone) {
+        acc.departedPcs += take;
+        acc.sojournPcsS += take * (now - e[0]);
+        acc.windowPcsS += take * (now - Math.max(e[0], t0));
+      }
+      e[1] -= take;
+      out -= take;
+      if (e[1] === 0) f.head++;
+    }
+    if (f.head > 64 && f.head * 2 > f.q.length) {
+      f.q.splice(0, f.head);
+      f.head = 0;
+    }
+  }
+
+  /**
+   * Little je Versorgungsbereich (V-9): L = mittlerer Bestand in Stück, λ = Abgänge je s,
+   * W = mittlere Verweildauer der abgegangenen Stücke (FIFO). `littleDeviation` ist die relative
+   * Abweichung (L − λW)/L mit Randeffekten des Auswertungsfensters; `flowIdentityError` prüft
+   * exakt ∫N dt = Σ Verweildauer im Fenster (abgegangene und am Ende vorhandene Stücke).
+   */
+  private flowKpis(now: number): Record<string, number> {
+    const out: Record<string, number> = {};
+    const duration = this.evalDuration();
+    const t0 = this.warmUpDone ? this.evalStart : 0;
+    for (const area of ['line', 'supermarket'] as const) {
+      let integral = 0;
+      let residual = 0;
+      for (const [key, a] of this.slotArea) {
+        if (a !== area) continue;
+        integral += this.stockStats.get(key)?.integral(now) ?? 0;
+        const f = this.flows.get(key);
+        if (!f) continue;
+        for (let i = f.head; i < f.q.length; i++) {
+          const e = f.q[i];
+          if (e) residual += e[1] * (now - Math.max(e[0], t0));
+        }
+      }
+      const acc = this.flowAcc[area];
+      const p = area === 'line' ? 'lineSide' : 'supermarket';
+      const L = duration > 0 ? integral / duration : Number.NaN;
+      const lambda = duration > 0 ? acc.departedPcs / duration : Number.NaN;
+      const W = acc.departedPcs > 0 ? acc.sojournPcsS / acc.departedPcs : Number.NaN;
+      out[`${p}.stockPcsMean`] = L;
+      out[`${p}.departedPcsPerH`] = lambda * 3600;
+      out[`${p}.sojournMeanMin`] = W / 60;
+      out[`${p}.littleDeviation`] = L > 0 && Number.isFinite(W) ? (L - lambda * W) / L : Number.NaN;
+      out[`${p}.flowIdentityError`] =
+        integral > 0 ? (integral - acc.windowPcsS - residual) / integral : Number.NaN;
+    }
+    return out;
   }
 
   private withdraw(slot: SlotState, qty: number): void {
@@ -1938,6 +2036,7 @@ export class FactoryModel {
       out['stationUtilization'] = shares.reduce((a, b) => a + b, 0) / shares.length;
     out['missingPartEvents'] = [...this.missingEvents.values()].reduce((a, b) => a + b, 0);
     Object.assign(out, this.stockKpis(now));
+    Object.assign(out, this.flowKpis(now));
     out['supermarket.shortageEvents'] = this.smShortages;
     out['disruptions.applied'] = this.disruptionsApplied;
     Object.assign(out, this.logistics.kpis(now, hours));

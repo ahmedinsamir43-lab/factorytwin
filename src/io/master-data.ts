@@ -131,9 +131,15 @@ export interface ImportResult<R> {
 export function readTable(
   text: string,
   fileName: string,
-): CsvTable | { error: 'jsonSyntax' | 'jsonShape'; detail?: string } {
+): CsvTable | { error: 'jsonSyntax' | 'jsonShape' | 'csvQuote'; detail?: string } {
   const json = /\.json$/i.test(fileName) || /^\s*[[{]/.test(text);
-  if (!json) return readCsv(text);
+  if (!json) {
+    const table = readCsv(text);
+    // Ein offenes Anführungszeichen verschluckt den Rest der Datei: nicht still übernehmen (N5)
+    if (table.unclosedQuoteLine !== undefined)
+      return { error: 'csvQuote', detail: String(table.unclosedQuoteLine) };
+    return table;
+  }
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -278,6 +284,49 @@ export function parseRecords(
  * neue, „replace“ ersetzt Teilestamm bzw. Stückliste vollständig. Das Ergebnis wird gegen das
  * Szenarioschema geprüft (z. B. Regelkreise auf entfernte Sachnummern).
  */
+const bomKey = (b: BomRecord) => `${b.productVariantId}|${b.stationId}|${b.partNo}`;
+
+/** Wirkung einer Übernahme auf den Bestand der Stammdaten (UI-Review US-404 M2/M3). */
+export interface ImportImpact {
+  /** Datensätze mit neuem Schlüssel. */
+  readonly added: number;
+  /** Vorhandene Schlüssel mit abweichendem Inhalt; werden überschrieben. */
+  readonly changed: number;
+  /** Vorhandene Schlüssel mit gleichem Inhalt. */
+  readonly unchanged: number;
+  /** Beim Ersetzen entfallende vorhandene Datensätze (Schlüssel nicht in der Datei). */
+  readonly removed: number;
+}
+
+export function importImpact(
+  scenario: Scenario,
+  kind: ImportKind,
+  records: readonly (PartRecord | BomRecord)[],
+): ImportImpact {
+  // Inhaltsvergleich unabhängig von der Feldreihenfolge; die Übernahme ersetzt den Datensatz ganz
+  const canon = (o: object) =>
+    JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b))));
+  const existing = new Map<string, string>(
+    kind === 'parts'
+      ? scenario.parts.map((p) => [p.partNo, canon(p)] as const)
+      : scenario.bom.map((b) => [bomKey(b), canon(b)] as const),
+  );
+  const keys = new Set<string>();
+  let added = 0;
+  let changed = 0;
+  let unchanged = 0;
+  for (const r of records) {
+    const key = kind === 'parts' ? (r as PartRecord).partNo : bomKey(r as BomRecord);
+    keys.add(key);
+    const old = existing.get(key);
+    if (old === undefined) added++;
+    else if (old === canon(r)) unchanged++;
+    else changed++;
+  }
+  const removed = [...existing.keys()].filter((k) => !keys.has(k)).length;
+  return { added, changed, unchanged, removed };
+}
+
 export function applyRecords(
   scenario: Scenario,
   kind: ImportKind,
@@ -295,7 +344,7 @@ export function applyRecords(
     }
   } else {
     const incoming = records as readonly BomRecord[];
-    const key = (b: BomRecord) => `${b.productVariantId}|${b.stationId}|${b.partNo}`;
+    const key = bomKey;
     if (mode === 'replace') next.bom = [...incoming];
     else {
       const map = new Map(next.bom.map((b) => [key(b), b] as const));

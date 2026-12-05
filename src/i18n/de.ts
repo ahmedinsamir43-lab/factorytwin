@@ -668,13 +668,13 @@ export const de = {
   'mission.best': 'Bester Score: {score}',
   'mission.missing-parts.title': 'Fehlteile am Airbag beseitigen',
   'mission.missing-parts.brief':
-    'An ST-040 fehlt regelmäßig der Airbag LL (81-5001-L): Der Kanban-Kreis ist knapp bemessen. Steigere die Ausbringung um 5 % und senke den Bandstillstand durch Fehlteile auf höchstens 30 min je Tag – ohne zweiten Routenzug und mit kleinem Budget für Ladungsträger.',
+    'An ST-040 fehlt regelmäßig der Airbag LL (81-5001-L): Der Kanban-Kreis ist knapp bemessen. Steigere die Ausbringung um {g1} % und senke den Bandstillstand durch Fehlteile auf höchstens {g2} min je Tag – ohne zweiten Routenzug und mit kleinem Budget für Ladungsträger ({budget} €).',
   'mission.logistics-cost.title': 'Logistikkosten je Einheit senken',
   'mission.logistics-cost.brief':
-    'Die Logistikkosten (Personal, Fahrzeugbetrieb und Kapitalkosten der Investitionen) je gefertigter Einheit sollen um 6 % sinken. Der Staplerpool darf dabei nicht überlastet werden (Auslastung ≤ 85 %, Verteilzeiten und Batteriewechsel sind nicht modelliert), und der Bandstillstand durch Fehlteile darf höchstens 30 min je Tag betragen.',
+    'Die Logistikkosten (Personal, Fahrzeugbetrieb und Kapitalkosten der Investitionen) je gefertigter Einheit sollen um {g1} % sinken. Der Staplerpool darf dabei nicht überlastet werden (Auslastung ≤ {g2} %, Verteilzeiten und Batteriewechsel sind nicht modelliert), und der Bandstillstand durch Fehlteile darf höchstens {g3} min je Tag betragen.',
   'mission.line-stock.title': 'Bestand am Band senken',
   'mission.line-stock.brief':
-    'Der Platz am Band ist knapp: Senke den Bestand am Verbauort (Ladungsträger in KLT und GLT, zeitgewichtet) um 10 %. Der Bandstillstand durch Fehlteile darf höchstens 30 min je Tag betragen, und der Routenzug darf nicht über 85 % ausgelastet sein. Investitionen sind nicht vorgesehen.',
+    'Der Platz am Band ist knapp: Senke den Bestand am Verbauort (Ladungsträger in KLT und GLT, zeitgewichtet) um {g1} %. Der Bandstillstand durch Fehlteile darf höchstens {g2} min je Tag betragen, und der Routenzug darf nicht über {g3} % ausgelastet sein. Investitionen sind nicht vorgesehen.',
   'mission.goals': 'Ziele',
   'mission.goal.abs': '{kpi} {op} {value} {unit}',
   'mission.goal.rel': '{kpi} {op} {pct} der Ausgangslage',
@@ -792,6 +792,10 @@ export const de = {
   'import.mode.merge': 'Ergänzen (gleiche Schlüssel werden überschrieben)',
   'import.mode.replace.parts': 'Teilestamm vollständig ersetzen',
   'import.mode.replace.bom': 'Stückliste vollständig ersetzen',
+  'import.impact.merge':
+    'Wirkung: {added} neu, {changed} geändert (werden überschrieben), {unchanged} unverändert.',
+  'import.impact.replace':
+    'Wirkung: {added} neu, {changed} geändert, {unchanged} unverändert; {removed} vorhandene Datensätze entfallen.',
   'import.replaceBlocked':
     'Vollständiges Ersetzen ist nur mit fehlerfreier Datei möglich; bitte Fehler beheben oder „Ergänzen“ wählen.',
   'import.schemaError':
@@ -863,11 +867,12 @@ export const de = {
   // Missionen mit Störereignissen (US-403)
   'mission.tugger-outage.title': 'Robust bei Routenzugausfall',
   'mission.tugger-outage.brief':
-    'Am Montag um 17:30 fällt der Routenzug für 60 min aus; ein Ersatzfahrzeug gibt es nicht. Halte den Bandstillstand durch Fehlteile trotzdem bei höchstens 25 min je Tag und steigere die Ausbringung um 10 %. Der Bestand am Verbauort darf höchstens um 50 % wachsen, das Investitionsbudget beträgt 800 €.',
-  'mission.disruptions': 'Störereignisse',
+    'Am {at} fällt der Routenzug für {min} min aus; ein Ersatzfahrzeug gibt es nicht. Halte den Bandstillstand durch Fehlteile trotzdem bei höchstens {g1} min je Tag und steigere die Ausbringung um {g2} %. Der Bestand am Verbauort darf höchstens um {g3} % wachsen, das Investitionsbudget beträgt {budget} €.',
+  'mission.disruptions': 'Geplante Störereignisse',
   'mission.disruption.vehicleDown': '{kind} {id} fällt am {at} für {min} min aus',
   'mission.disruption.stationDown': 'Station {id} fällt am {at} für {min} min aus',
-  'mission.disruption.supplierDelay': 'Anlieferung {id} (Nr. {n}) verspätet sich um {min} min',
+  'mission.disruption.nth': '{n}. Anlieferung',
+  'mission.disruption.supplierDelay': 'Anlieferung {id} am {at} verspätet sich um {min} min',
   'import.missionLocked':
     'Während einer Mission sind Teilestamm und Stückliste fest; Übernahme gesperrt.',
   'import.replaceOrder':
@@ -886,6 +891,8 @@ export const de = {
   'import.err.duplicate': 'doppelt (zuerst in Zeile {value})',
   'import.err.jsonSyntax': 'Datei ist kein gültiges JSON ({detail})',
   'import.err.jsonShape': 'JSON muss ein Feld von Objekten enthalten',
+  'import.err.csvQuote':
+    'Anführungszeichen ab Zeile {detail} wird nicht geschlossen; die Datei wäre ab dort unlesbar. Anführungszeichen schließen oder entfernen und die Datei erneut wählen.',
 } as const;
 
 export type MessageKey = keyof typeof de;

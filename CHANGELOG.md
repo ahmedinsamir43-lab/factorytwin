@@ -2,6 +2,22 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – Nachtrag nach M5 (Branch `claude/m6-feinschliff`)
+
+### Neu
+
+- Flusskennzahlen je Bereich `lineSide.*` und `supermarket.*`: `stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError` aus stückgenauer FIFO-Buchung (A-79). Little's Law für Verbauort und Supermarkt damit prüfbar; Prüflauf 22 bestanden. Hinweis H-39: `littleDeviation` ist im 24-h-Fenster vom Randterm bestimmt (Supermarkt −2,1 %), aussagekräftig erst über volle Kalenderwochen.
+- Importdialog zeigt vor der Übernahme die Wirkung (neu, geändert, unverändert, entfallend).
+
+### Geändert
+
+- Missionsaufträge füllen Zielwerte, Budget und Störzeitpunkt aus den Missionsdaten; die Meldung bei Lieferverzug nennt den geplanten Zeitpunkt; die Einführungskarte passt sich schmalen Ansichten an.
+
+### Behoben
+
+- V-9 (Pufferkennzahlen für Little's Law), im Test H-38 (Auswertungsfenster zwei volle Kalenderwochen statt 8 Tagen).
+- Ein nicht geschlossenes Anführungszeichen in der CSV wird mit Zeilenangabe gemeldet.
+
 ## [Unreleased] – M5
 
 ### Neu

@@ -125,6 +125,8 @@ weil die Missionen an seine Kennzahlen kalibriert sind (A-75). Das GIF entsteht 
 Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. `[Quelle erforderlich]` in
 `docs/` am Original verifizieren; GitHub Pages aktivieren; FPS auf realer Hardware messen.
 
+Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little für Verbauort und Supermarkt, A-79). Offen bleiben nur Hinweise ohne Einfluss auf die Richtigkeit, darunter H-39 (`littleDeviation` im kurzen Fenster vom Randterm bestimmt; Anzeige in der Oberfläche steht aus).
+
 ## 6 Entscheidungen und Mitwirkung des Auftraggebers
 
 | Punkt                                                                                                     | benötigt bis | Stand                              |
@@ -137,24 +139,25 @@ Zusätzlich vor der Veröffentlichung: alle Stellen mit `[Quelle prüfen]` bzw. 
 
 ## 7 Änderungsprotokoll
 
-| Datum      | Änderung                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen                                                             |
-| 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert                                      |
-| 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen                                                |
-| 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet                                             |
-| 2026-12-04 | Prüflauf 12 bestanden; Pull Request M2 erstellt                                                                                 |
-| 2026-12-04 | Wunsch Dark Mode als US-310 an den Anfang von M3 aufgenommen                                                                    |
-| 2026-12-04 | PR #3 (M2) erstellt; M3 auf Branch `claude/m3-dashboard` begonnen                                                               |
-| 2026-12-04 | US-310 Farbschema abgeschlossen (UI-Review: H-310-1 und M-310-1 bis M-310-6 behoben)                                            |
-| 2026-12-04 | US-301 Dashboard umgesetzt (Zeitreihen A-59, Pareto A-60); Prüflauf 13 und UI-Review laufen                                     |
-| 2026-12-04 | US-301 abgeschlossen: Reichweitenkarte je Sachnummer (A-61), V-25 und V-26 behoben, Prüfläufe 13/14 bestanden                   |
-| 2026-12-04 | US-302 Replikationsversuch: Worker-Pool, KI je Kennzahl, Versuchskarte (A-62); V-27 behoben; Reviews eingearbeitet              |
-| 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün                                                |
-| 2026-12-04 | US-303 Variantenvergleich abgeschlossen (A-63, A-64; Prüflauf 16 bestanden); US-304 Verkehrs-Heatmap umgesetzt (A-65)           |
-| 2026-12-04 | US-304 abgeschlossen (Prüflauf 17 bestanden, UI-Befunde H-1 bis H-3 behoben); US-305 Von-Nach-Matrix umgesetzt (A-66)           |
-| 2026-12-04 | US-305 nach Reviews überarbeitet (TE, Fahrten, gemeinsame Achse; Prüflauf 18 bestanden); US-306 CSV-Export (A-67)               |
-| 2026-12-04 | US-309 Isometrie abgeschlossen (ADR-0016, A-68); US-307 Welch-Verfahren mit Beständen der Kanban-Kreise (A-69, Prüflauf 20/20a) |
-| 2026-12-04 | US-308 Sankey-Diagramm umgesetzt (A-70); Einschwingphase Demo (3,5 h) liegt vor dem Einschwingen des Supermarktbestands (≈ 4 h) |
-| 2026-12-04 | M3 abgeschlossen: `docs-writer` (README, CHANGELOG, Modellannahmen, Validierung, ADR-Status), PR für M3 erstellt                |
-| 2026-12-04 | M4 abgeschlossen, PR #5 erstellt; M5 umgesetzt (US-501 bis US-505), Prüflauf 21 bestanden, PR M5 offen, Gesamtstand ≈ 100 %     |
+| Datum      | Änderung                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-29 | Plan angelegt; M2 alle Stories umgesetzt, Abschlussprüfungen laufen                                                                             |
+| 2026-11-29 | Prüflauf 9 ausgewertet: ein geringer Befund (V-23) offen; neue Validierungstests gesichert                                                      |
+| 2026-11-29 | UI-Nachprüfung ausgewertet: ein kritischer (K-neu-1) und drei hohe Befunde offen                                                                |
+| 2026-12-04 | V-23, K-neu-1, H-neu-1 bis H-neu-3 behoben; 550 Tests grün; Nachprüfungen gestartet                                                             |
+| 2026-12-04 | Prüflauf 12 bestanden; Pull Request M2 erstellt                                                                                                 |
+| 2026-12-04 | Wunsch Dark Mode als US-310 an den Anfang von M3 aufgenommen                                                                                    |
+| 2026-12-04 | PR #3 (M2) erstellt; M3 auf Branch `claude/m3-dashboard` begonnen                                                                               |
+| 2026-12-04 | US-310 Farbschema abgeschlossen (UI-Review: H-310-1 und M-310-1 bis M-310-6 behoben)                                                            |
+| 2026-12-04 | US-301 Dashboard umgesetzt (Zeitreihen A-59, Pareto A-60); Prüflauf 13 und UI-Review laufen                                                     |
+| 2026-12-04 | US-301 abgeschlossen: Reichweitenkarte je Sachnummer (A-61), V-25 und V-26 behoben, Prüfläufe 13/14 bestanden                                   |
+| 2026-12-04 | US-302 Replikationsversuch: Worker-Pool, KI je Kennzahl, Versuchskarte (A-62); V-27 behoben; Reviews eingearbeitet                              |
+| 2026-12-04 | Prüflauf 10 bestanden; Doku M2 nachgeführt; Leergut-Stapelfaktor; 572 Tests grün                                                                |
+| 2026-12-04 | US-303 Variantenvergleich abgeschlossen (A-63, A-64; Prüflauf 16 bestanden); US-304 Verkehrs-Heatmap umgesetzt (A-65)                           |
+| 2026-12-04 | US-304 abgeschlossen (Prüflauf 17 bestanden, UI-Befunde H-1 bis H-3 behoben); US-305 Von-Nach-Matrix umgesetzt (A-66)                           |
+| 2026-12-04 | US-305 nach Reviews überarbeitet (TE, Fahrten, gemeinsame Achse; Prüflauf 18 bestanden); US-306 CSV-Export (A-67)                               |
+| 2026-12-04 | US-309 Isometrie abgeschlossen (ADR-0016, A-68); US-307 Welch-Verfahren mit Beständen der Kanban-Kreise (A-69, Prüflauf 20/20a)                 |
+| 2026-12-04 | US-308 Sankey-Diagramm umgesetzt (A-70); Einschwingphase Demo (3,5 h) liegt vor dem Einschwingen des Supermarktbestands (≈ 4 h)                 |
+| 2026-12-04 | M3 abgeschlossen: `docs-writer` (README, CHANGELOG, Modellannahmen, Validierung, ADR-Status), PR für M3 erstellt                                |
+| 2026-12-04 | M4 abgeschlossen, PR #5 erstellt; M5 umgesetzt (US-501 bis US-505), Prüflauf 21 bestanden, PR M5 offen, Gesamtstand ≈ 100 %                     |
+| 2026-12-04 | Nachtrag nach M5 (`claude/m6-feinschliff`): offene UI-Befunde aus M4 behoben; V-9 behoben (Prüflauf 22 bestanden, A-79); offen nur Hinweis H-39 |

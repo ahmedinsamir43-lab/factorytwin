@@ -2,6 +2,23 @@
 
 Format in Anlehnung an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Gegliedert nach Meilensteinen.
 
+## [Unreleased] – Nacharbeiten zu M6 (Pull Requests #10 bis #12, Branch `claude/readme-abschluss`)
+
+### Neu
+
+- H-40: Abrufmengen einer Zeitfensterwiederholung in schichtfreier Zeit werden auf die nächste Wiederholung desselben Zeitfensters in der Schicht übertragen (A-80); Prüflauf 24 bestanden.
+- H-41: Kennzahlen `inbound.trucksCancelledCallOff` und `inbound.callOffCarriedUnits`, nur bei aktivem Lieferabruf.
+- README und README.en: Endstand aller Meilensteine, Kurzanleitung zum Lieferabruf mit Beispieldatei, Begriff „Lieferabruf“, Validierungsstand nach Prüflauf 24, aktualisierte Limitationen.
+
+### Geändert
+
+- Oberfläche: Abrufzeitpunkte, Abrufquelle und Auswertungszeitraum bei aktivem Lieferabruf mit Kalenderdatum im Format der Sprache; Hinweis, wenn der Abruf über das Laufende hinausreicht; Pufferhinweis während des Laufs.
+- Fehlermeldung zu ungültigen Abrufterminen nennt auch das Format `TT.MM.JJJJ`.
+
+### Behoben
+
+- H-42: Der Unit-Test zum Übertrag prüft die Wirkung auf die Ladung (Vergleich mit einem Abruf über 0 LE).
+
 ## [Unreleased] – M6 (Branch `claude/m6-abschluss`)
 
 ### Neu

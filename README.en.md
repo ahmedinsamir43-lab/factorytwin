@@ -6,7 +6,7 @@
 
 FactoryTwin is a browser-based application for layout planning and discrete-event material flow simulation of an automotive pre-assembly area (demo: cockpit pre-assembly from an OEM perspective). A hall layout is edited on a 1 m grid, the supply of the assembly line by kanban and tugger train runs reproducibly in accelerated time, and key figures such as output, lead time and line stoppage caused by missing parts are shown live. The project is a **digital model** (no coupling to real data, see section “Classification”); all scenario data is synthetic.
 
-**Status:** Milestones M1 to M6 implemented: simulation core and editor (M1), material handling equipment, warehouse, failures, shifts and staffing (M2), analysis with replications and variant comparison (M3), missions and master data import (M4), documentation, demo and smoke test (M5), final work with the simplified delivery call-off (M6). M1 to M5 have been approved and merged into `main`, M6 is open as a pull request for approval; every state on `main` is published automatically as the live demo.
+**Status:** Milestones M1 to M6 implemented: simulation core and editor (M1), material handling equipment, warehouse, failures, shifts and staffing (M2), analysis with replications and variant comparison (M3), missions and master data import (M4), documentation, demo and smoke test (M5), final work with the simplified delivery call-off (M6). All six milestones have been approved and merged into `main`, as have the follow-up changes to M6 (pull requests #9 to #12). All stories above the cut line are implemented; the validation status is “passed” with no open findings (run 24). Every state on `main` is published automatically as the live demo.
 
 ## Demonstration
 
@@ -91,8 +91,26 @@ The analysis is on the “Analysis” tab (next to “Layout”). All analyses r
 
 ### Implemented in M6 (final work, US-405)
 
-- **Simplified delivery call-off** (US-405, Could): reads a delimited text file _modelled on_ the record types of the VDA 4905 delivery call-off (511, 512, 513/514, 519); this is **not a standard-compliant VDA 4905 reader**. The call-off quantities are mapped onto the existing delivery time windows (no supplier model) and take effect per part number up to its last call-off date; a quantity of 0 extends the effect. The dialog shows notes on the mapping and offers an effect-neutral sample file; an active call-off is flagged in the KPIs and in the CSV export (metadata field `call_off`); adoption is undoable and blocked in missions (A-80, [ADR-0019](docs/adr/0019-lieferabruf-vda4905-vereinfacht.md), German).
-- **Little's law check for buffers** (H-39): the user interface rates the Little deviation of the point of use and the supermarket only over full calendar weeks and otherwise shows “not rated”; threshold 5 % (A-79).
+- **Simplified delivery call-off** (US-405, Could): reads a delimited text file _modelled on_ the record types of the VDA 4905 delivery call-off (511, 512, 513/514, 519); this is **not a standard-compliant VDA 4905 reader**. The call-off quantities are mapped onto the existing delivery time windows (no supplier model) and take effect per part number up to its last call-off date; a quantity of 0 extends the effect. If a delivery with a call-off quantity falls into off-shift time, the quantity arrives with the next delivery of the same time window within the shift (carry-over, H-40). The dialog shows notes on the mapping and offers an effect-neutral sample file; an active call-off is flagged in the menu, in the KPIs (with the end of its effect as a calendar date) and in the CSV export (metadata field `call_off`); adoption is undoable and blocked in missions (A-80, [ADR-0019](docs/adr/0019-lieferabruf-vda4905-vereinfacht.md), German).
+- **Call-off KPIs** (H-41, only with an active call-off): `inbound.trucksCancelledCallOff` counts time-window occurrences within the shift that do not run because the call-off empties their load; `inbound.callOffCarriedUnits` sums the load units carried over from off-shift time.
+- **Little's law check for buffers** (V-9, H-39): point of use and supermarket output piece-exact flow KPIs (mean stock, departure rate, sojourn time, Little deviation). The user interface rates the Little deviation only over full calendar weeks and after the end of the run, otherwise “not rated”; threshold 5 % (A-79).
+
+**Importing a delivery call-off (quick guide).** Menu item “Import delivery call-off …” in the header:
+
+1. Download the sample file or choose your own file. The delimiter is semicolon, tab or comma; quantities in pieces.
+
+   ```text
+   511;LAB-1;LIEF-4711;2026-12-04
+   512;81-3001
+   513;261207;8;261208;8;261209;0
+   519
+   ```
+
+   Record 511 holds the call-off number, supplier number and call-off date, record 512 the part number (optionally with unloading point), record 513 up to five pairs of date and quantity (514 continues), record 519 closes the file. Dates may be given as `YYYY-MM-DD`, VDA short date `YYMMDD` or `DD.MM.YYYY` (e.g. from a German spreadsheet), optionally with a time `HH:MM`.
+
+2. Check the reference date: the Monday of simulation week 1. It is preset to the Monday of the week of the earliest date.
+3. Check the mapping: the dialog shows how many part numbers can be mapped, the load units per part number and the end of the call-off's effect. Deviations appear as grouped notes with quantity (unknown part number, no responsible time window, backlog before simulation start, moved to an earlier time window). If the run ends before the last call-off date, the dialog states how many delivery lines the run covers.
+4. Apply and start the simulation. Adoption is an editing step (undo) and can be removed again in the dialog.
 
 Not implemented are the Could stories below the cut line. Details and prioritisation: [docs/backlog.md](docs/backlog.md) (German).
 
@@ -110,12 +128,13 @@ Not implemented are the Could stories below the cut line. Details and prioritisa
 - _Reorder-point control (s, Q)_: if the inventory position (full load carriers plus open orders) falls below the reorder point s, Q load carriers are requested from the warehouse (A-53).
 - _JIS_ (just-in-sequence delivery): the supplier delivers variant-specific parts in the sequence of the assembly line on sequence racks; the call-off is made per unit with a fixed lead time (ADR-0012).
 - _Operating time_: calendar time without breaks and off-shift time; takt, schedule, failure clocks and utilisation refer to it (ADR-0014).
+- _Delivery call-off_ (Lieferabruf): the customer's demand message to the supplier with part numbers, delivery dates and quantities over a planning horizon; in the German automotive industry transmitted as EDI according to VDA 4905 and refined by the just-in-time call-off according to VDA 4915. FactoryTwin maps it onto the delivery time windows in simplified form (ADR-0019).
 
 **Kanban sizing.** The number of cards in the demo scenario follows K = max(2; ⌈(D · T_WBZ + SB) / C⌉ + 1) with demand D, replenishment lead time T_WBZ, fill quantity C and a variance-based safety stock SB; the term +1 is the partly consumed container. Derivation and rationale: [ADR-0010](docs/adr/0010-kanban-dimensionierung.md) (German).
 
 **Replications and comparison.** Stochastic KPIs are estimated over independent replications with a discarded warm-up period and reported with a 95 % confidence interval based on Student's t. In the variant comparison, replication r of both variants uses the same random number streams (common random numbers, CRN); the paired interval of the difference is therefore narrower for small changes. The warm-up period can be checked graphically by the Welch procedure (Law 2015, section 9.5.1).
 
-**KPIs** (definitions in the user interface): output (units/h), lead time, WIP, line stoppage by cause, missing-part events, utilisation and tour time of the tugger train, load factor, distance; since M2 additionally utilisation of forklifts and AGV (separately), goods receipt (waiting time, dwell time at the dock), warehouse fill level, empties stock, JIS sequence errors, waiting times and deadlocks on the ways, stoppage share, staff utilisation, output per staff hour and staff costs. Lead time counts from release into the line (A-54). The Little's law check compares the measured inventory with the product of arrival rate and lead time. The evaluation period is half-open: [end of warm-up, end of run).
+**KPIs** (definitions in the user interface): output (units/h), lead time, WIP, line stoppage by cause, missing-part events, utilisation and tour time of the tugger train, load factor, distance; since M2 additionally utilisation of forklifts and AGV (separately), goods receipt (waiting time, dwell time at the dock), warehouse fill level, empties stock, JIS sequence errors, waiting times and deadlocks on the ways, stoppage share, staff utilisation, output per staff hour and staff costs; since M6 piece-exact flow KPIs for point of use and supermarket and, with an active delivery call-off, the cancelled trips and the carried-over load units. Lead time counts from release into the line (A-54). The Little's law check compares the measured inventory with the product of arrival rate and lead time. The evaluation period is half-open: [end of warm-up, end of run).
 
 ## Architecture
 
@@ -148,7 +167,8 @@ flowchart TB
 | `src/render`       | PixiJS scene, projection (plan/isometric), colour palette, interpolation of vehicle movement           |
 | `src/ui`           | React components (editor, run controls, KPIs, dashboard, analysis cards with ECharts)                  |
 | `src/i18n`         | German and English texts                                                                               |
-| `src/io`           | Load and save scenarios, CSV export, scenario hash                                                     |
+| `src/game`         | Missions, restrictions, budget and score                                                               |
+| `src/io`           | Load and save scenarios, CSV export, scenario hash, master data import, delivery call-off reader       |
 | `tests/validation` | Validation tests against analytical reference cases                                                    |
 
 Dependency rule: `src/sim` imports neither React nor PixiJS nor DOM APIs (enforced by ESLint). The core can therefore be tested without a browser ([ADR-0001](docs/adr/0001-simulationskern-im-web-worker.md)).
@@ -161,16 +181,17 @@ Further documents (all in German):
 | ------------------------------------------------ | -------------------------------------------------------------- |
 | [docs/architektur.md](docs/architektur.md)       | Building blocks, runtime view, simulation core, routing, risks |
 | [docs/datenmodell.md](docs/datenmodell.md)       | Scenario schema, runtime entities, KPI definitions             |
-| [docs/backlog.md](docs/backlog.md)               | User stories M1 to M5, schedule, demo script                   |
+| [docs/backlog.md](docs/backlog.md)               | User stories, prioritisation, schedule, demo script            |
+| [docs/projektplan.md](docs/projektplan.md)       | Project plan and final status                                  |
 | [docs/demo-szenario.md](docs/demo-szenario.md)   | Synthetic data set with planning calculation and results v0    |
 | [docs/modellannahmen.md](docs/modellannahmen.md) | Default parameters and assumptions with source and status      |
 | [docs/validierung.md](docs/validierung.md)       | Validation report                                              |
-| [docs/adr/](docs/adr/)                           | Architecture decisions (ADR-0001 to ADR-0018)                  |
+| [docs/adr/](docs/adr/)                           | Architecture decisions (ADR-0001 to ADR-0019)                  |
 | [docs/quellen.md](docs/quellen.md)               | Literature, standards, guidelines                              |
 
 ## Validation
 
-The simulation core and the factory model are checked against analytical reference cases: M/M/1, Little's law, D/D/1, deterministic flow line, tugger train tour time, kanban card formula, conservation laws per part number, reproducibility and causality. Stochastic cases pass if the analytical value lies within the 95 % confidence interval of at least 10 replications. M2 added reference cases for forklift and AGV travel times, dock processes, reorder-point triggering, segment reservation, deadlock resolution, failures, shift calendar, staff costs, JIS sequence fidelity and conservation of empty load carriers (runs 6 to 12). M3 added runs 13 to 20a: non-interference and exactness of the time series, stoppage Pareto chart, replication experiment in the worker pool, paired interval under common random numbers, traffic analysis, transport journal of the from-to matrix, station utilisation, and Welch series and stock sums. Run 21 (final check after M4, code `a93bc82`) repeated all reference cases, since the core under `src/sim/` remained unchanged in M4, and additionally checked the replacement of the disruption events by the mission and the CRN pairing of the mission comparison (`tests/validation/mission-disruptions-crn.test.ts`). Each run with changes to the core found findings (V-10 to V-29); all are fixed and confirmed in follow-up runs, and run 21 found no new findings. Run 22 (M6, code `4e8cf49`) fixed V-9: line side and supermarket now output piece-exact flow KPIs (`stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError`); Little's law lies within the 95 % confidence interval for both areas if the evaluation window covers full calendar weeks, and the identity ∫N dt = Σ sojourn times holds to 10⁻¹³. The status after run 22 is “passed”, no findings of class V are open. Notes without effect on correctness remain open, including H-28, H-29, H-31 to H-37 and H-39 (list in `docs/validierung.md`).
+The simulation core and the factory model are checked against analytical reference cases: M/M/1, Little's law, D/D/1, deterministic flow line, tugger train tour time, kanban card formula, conservation laws per part number, reproducibility and causality. Stochastic cases pass if the analytical value lies within the 95 % confidence interval of at least 10 replications. M2 added reference cases for forklift and AGV travel times, dock processes, reorder-point triggering, segment reservation, deadlock resolution, failures, shift calendar, staff costs, JIS sequence fidelity and conservation of empty load carriers (runs 6 to 12). M3 added runs 13 to 20a: non-interference and exactness of the time series, stoppage Pareto chart, replication experiment in the worker pool, paired interval under common random numbers, traffic analysis, transport journal of the from-to matrix, station utilisation, and Welch series and stock sums. Run 21 (final check after M4, code `a93bc82`) repeated all reference cases, since the core under `src/sim/` remained unchanged in M4, and additionally checked the replacement of the disruption events by the mission and the CRN pairing of the mission comparison (`tests/validation/mission-disruptions-crn.test.ts`). Each run with changes to the core found findings (V-10 to V-29); all are fixed and confirmed in follow-up runs, and run 21 found no new findings. Run 22 (M6, code `4e8cf49`) fixed V-9: line side and supermarket now output piece-exact flow KPIs (`stockPcsMean`, `departedPcsPerH`, `sojournMeanMin`, `littleDeviation`, `flowIdentityError`); Little's law lies within the 95 % confidence interval for both areas if the evaluation window covers full calendar weeks, and the identity ∫N dt = Σ sojourn times holds to 10⁻¹³. Run 23 checked the delivery call-off per part number (US-405): non-interference without a call-off (identical event hash in 42 comparison runs), mapping onto the time-window occurrences and the warehouse balance per part number; the finding V-30 (reordering of a part number that appears only in the call-off when calling off by consumption) is fixed and re-checked. Run 24 confirmed the carry-over from off-shift time (H-40) and the call-off KPIs (H-41), including conservation of call-off quantities (Σ call-off lines = delivered directly + delivered with carry-over + carry-over at end of run) over 1,824 arrivals. The status after run 24 is “passed”; all findings of class V (up to V-30) are fixed and confirmed. Only notes without effect on correctness remain open: H-28, H-29, H-31, H-33 and H-35 to H-37 (list in `docs/validierung.md`). The test suite comprises 121 test files with 1,014 tests plus three browser tests (Playwright).
 
 Results, findings and commit references: [docs/validierung.md](docs/validierung.md) (German). The simulation results of the demo scenario are in [docs/demo-szenario.md](docs/demo-szenario.md), section 10.
 
@@ -207,7 +228,8 @@ FactoryTwin is a **digital model**: all input data is entered manually (scenario
 - Isometric view: display only, with flat heights per object kind (A-68); overlapping footprints can be hidden incorrectly, and vehicles are not hidden by boxes. The frame rate was measured only in a headless browser with software rendering; a measurement on target hardware is outstanding (ADR-0016).
 - The demo scenario settles more slowly from the full initial stock of the supermarket bins than the line; the 3.5 h warm-up is just before the read-off end (≈ 4 h, A-69). Recalibration was dispensed with because the missions are calibrated to the KPIs of the demo scenario (A-75).
 - `littleDeviation` per area (line side, supermarket) is dominated by the boundary term of order W/T in a short evaluation window (demo, 24 h: supermarket −2.1 %, W ≈ 6.5–8 h) and is meaningful only over full calendar weeks (H-39, A-79); the user interface therefore rates only full calendar weeks.
-- Delivery call-off (US-405): simplified format without fixed field lengths, without cumulative quantities, backlogs and releases; effect per part number, not per supplier or unloading point; call-off quantities outside a shift arrive with the next delivery of the time window (H-40) (A-80, ADR-0019). Further open notes on the analysis: see section “Validation”.
+- Delivery call-off (US-405): simplified format without fixed field lengths, without cumulative quantities, backlogs and releases; dates are treated as arrival dates (no supplier model, no transport time). The effect applies per part number, not per supplier or unloading point. Call-off quantities outside a shift arrive with the next delivery of the same time window within the shift, not necessarily at the next shift start (H-40); the fixed load of an occurrence outside the shift, by contrast, still lapses (A-44). Combined loads are not limited by a truck load capacity, and there is no adjustment to the target stock after the end of the call-off (A-80, ADR-0019).
+- Notes without effect on correctness (e.g. station utilisation only as a mean over all stations, H-28) are listed in section “Validation”.
 - All default parameters without a source have the status **assumption** (“Annahme”); references marked `[Quelle prüfen]` (source to be verified) still have to be checked against the original ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, start, tests
@@ -232,7 +254,7 @@ npm run check
 npm run test:e2e
 ```
 
-The smoke test (`e2e/smoke.spec.ts`) builds the application, starts `vite preview` and checks in the browser: load demo, run to end, output greater than zero. It requires a Chromium browser for Playwright (`npx playwright install chromium`).
+The smoke test (`e2e/smoke.spec.ts`) builds the application, starts `vite preview` and checks in the browser: load demo, run to end, output greater than zero; the analysis opens without errors; a delivery call-off is imported, applied and simulated. It requires a Chromium browser for Playwright (`npx playwright install chromium`).
 
 Note: install new dependencies with npm ≥ 11 (`npx npm@11 install …`). With npm 10.9, resolving the peer dependencies of Vitest 5 fails with an internal error; `npm ci` is not affected.
 

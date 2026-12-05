@@ -834,7 +834,8 @@ export const de = {
   'callOff.err.orphanPositions': 'Satz {detail} ohne vorangehenden Sachnummernsatz 512.',
   'callOff.err.pairs':
     'Abrufpositionen: 1 bis 5 Paare aus Termin und Menge erwartet ({detail} Felder).',
-  'callOff.err.date': 'Ungültiger Termin „{detail}“ (JJJJ-MM-TT, JJMMTT oder JJJJ-MM-TT HH:MM).',
+  'callOff.err.date':
+    'Ungültiger Termin „{detail}“ (JJJJ-MM-TT, JJMMTT oder TT.MM.JJJJ, wahlweise mit HH:MM).',
   'callOff.err.qty': 'Ungültige Menge „{detail}“ (ganze Stückzahl ≥ 0).',
   'callOff.err.partNo': 'Sachnummernsatz 512 ohne Sachnummer.',
   'callOff.err.duplicatePart': 'Sachnummer {detail} mehrfach; je Sachnummer ein Satz 512.',

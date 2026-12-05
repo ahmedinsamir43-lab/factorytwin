@@ -230,7 +230,7 @@ FactoryTwin ist ein **digitales Modell**: Alle Eingangsdaten werden manuell (Sze
 - `littleDeviation` je Bereich (Verbauort, Supermarkt) ist im kurzen Auswertungsfenster vom Randterm der Ordnung W/T bestimmt (Demo, 24 h: Supermarkt −2,1 %, W ≈ 6,5–8 h) und erst über volle Kalenderwochen aussagekräftig (H-39, A-79); die Oberfläche bewertet deshalb nur volle Kalenderwochen.
 - Lieferabruf (US-405): vereinfachtes Format ohne feste Feldlängen, ohne Fortschrittszahlen, Rückstände und Freigaben; Termine gelten als Ankunftstermine (kein Lieferantenmodell, keine Transportzeit). Die Wirkung gilt je Sachnummer, nicht je Lieferant oder Abladestelle. Abrufmengen außerhalb der Schicht kommen mit der nächsten Anlieferung desselben Zeitfensters in der Schicht, nicht zwingend zum nächsten Schichtbeginn (H-40); die feste Ladung einer Wiederholung außerhalb der Schicht entfällt dagegen weiterhin (A-44). Zusammengefasste Ladungen sind nicht durch eine LKW-Ladekapazität begrenzt, und nach dem Abrufende gibt es keinen Ausgleich zum Sollbestand (A-80, ADR-0019).
 - Hinweise ohne Einfluss auf die Richtigkeit (z. B. Stationsauslastung nur als Mittel über alle Stationen, H-28) sind im Abschnitt „Validierung“ aufgeführt.
-- Alle Standardparameter ohne Beleg haben den Status **Annahme**; Quellenangaben mit `[Quelle prüfen]` sind am Original noch zu verifizieren ([docs/modellannahmen.md](docs/modellannahmen.md)).
+- Alle Standardparameter ohne Beleg haben den Status **Annahme** ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, Start, Tests
 
@@ -262,9 +262,9 @@ Der Projektstand ist im [CHANGELOG](CHANGELOG.md) dokumentiert. Lizenz: MIT.
 
 ## Rolle des Autors und Einsatz von KI-Agenten
 
-> [Abschnitt wird nach Freigabe durch den Autor ergänzt: Rolle des Autors (Anforderungen, fachliche Prüfung, Abnahme) und Einsatz von Claude Code und Subagenten]
+Der Autor hat Zielsetzung und fachliche Anforderungen vorgegeben, die Zwischenstände fachlich geprüft und jeden Meilenstein per Pull Request abgenommen. Code, Tests und Dokumentation wurden mit Claude Code (Anthropic) erstellt, gesteuert über die Arbeitsregeln in `CLAUDE.md` und geprüft durch die folgenden Subagenten.
 
-Sachliche Beschreibung der im Repository definierten Subagenten (`.claude/agents/`):
+Subagenten (`.claude/agents/`):
 
 | Subagent            | Prüfaufgabe                                                                                                                                                 |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

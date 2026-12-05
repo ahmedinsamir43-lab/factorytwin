@@ -28,7 +28,7 @@ Der Kabelsatz der Cockpit-Vormontage ist variantenspezifisch und wird aus Sicht 
 
 ## Konsequenzen
 
-- Die Werte für Abrufvorlauf (130 min), Gestellgröße (10), Transferzeit, Vertauschungs- und Falschteilquote sind Annahmen (A-47, Abschnitt 2 der Modellannahmen); Fehlerquoten sind mit `[Quelle prüfen]` gekennzeichnet.
+- Die Werte für Abrufvorlauf (130 min), Gestellgröße (10), Transferzeit, Vertauschungs- und Falschteilquote sind Annahmen (A-47, Abschnitt 2 der Modellannahmen); für die Fehlerquoten steht ein Beleg noch aus.
 - Die Sequenztreue und die Positionserhaltung sind durch Validierungstests belegt (Prüflauf 8, `tests/validation/jis-sequence.test.ts`).
 - Der Gestellbestand am Verbauort ist nicht durch eine Platzgrenze begrenzt, sondern ergibt sich aus Abruf und Entnahme (im Mittel ≈ 3, bei längerem Bandstillstand bis ≈ 10, A-47).
 - Eine Losbildung beim Transport (mehrere Gestelle je Fahrt) ist nicht abgebildet.

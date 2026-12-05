@@ -230,7 +230,7 @@ FactoryTwin is a **digital model**: all input data is entered manually (scenario
 - `littleDeviation` per area (line side, supermarket) is dominated by the boundary term of order W/T in a short evaluation window (demo, 24 h: supermarket −2.1 %, W ≈ 6.5–8 h) and is meaningful only over full calendar weeks (H-39, A-79); the user interface therefore rates only full calendar weeks.
 - Delivery call-off (US-405): simplified format without fixed field lengths, without cumulative quantities, backlogs and releases; dates are treated as arrival dates (no supplier model, no transport time). The effect applies per part number, not per supplier or unloading point. Call-off quantities outside a shift arrive with the next delivery of the same time window within the shift, not necessarily at the next shift start (H-40); the fixed load of an occurrence outside the shift, by contrast, still lapses (A-44). Combined loads are not limited by a truck load capacity, and there is no adjustment to the target stock after the end of the call-off (A-80, ADR-0019).
 - Notes without effect on correctness (e.g. station utilisation only as a mean over all stations, H-28) are listed in section “Validation”.
-- All default parameters without a source have the status **assumption** (“Annahme”); references marked `[Quelle prüfen]` (source to be verified) still have to be checked against the original ([docs/modellannahmen.md](docs/modellannahmen.md)).
+- All default parameters without a source have the status **assumption** (“Annahme”) ([docs/modellannahmen.md](docs/modellannahmen.md)).
 
 ## Installation, start, tests
 
@@ -262,9 +262,9 @@ The project history is documented in the [CHANGELOG](CHANGELOG.md) (German). Lic
 
 ## Role of the author and use of AI agents
 
-> [Section to be added after approval by the author: role of the author (requirements, technical review, acceptance) and use of Claude Code and subagents]
+The author specified the objectives and domain requirements, reviewed the interim results and accepted each milestone via pull request. Code, tests and documentation were created with Claude Code (Anthropic), steered by the working rules in `CLAUDE.md` and checked by the following subagents.
 
-Factual description of the subagents defined in the repository (`.claude/agents/`):
+Subagents (`.claude/agents/`):
 
 | Subagent            | Review task                                                                                                                                              |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

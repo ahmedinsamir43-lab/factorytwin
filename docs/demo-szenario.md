@@ -16,7 +16,7 @@ Im Szenario (`meta.assumptionsNote`) und in der Oberfläche wird der Datensatz a
 ## 2 Methodik der Datensynthese
 
 1. **Struktur aus Fachlogik:**
-   - Die Arbeitsinhalte der Stationen orientieren sich an branchenüblichen Umfängen einer Cockpitmontage: Querträger, Kabelsatz, Klimagerät, Lenksäule, Airbag, Instrumente, Infotainment. Konkrete Umfänge realer Werke sind nicht belegt `[Quelle erforderlich]`.
+   - Die Arbeitsinhalte der Stationen orientieren sich an branchenüblichen Umfängen einer Cockpitmontage: Querträger, Kabelsatz, Klimagerät, Lenksäule, Airbag, Instrumente, Infotainment. Konkrete Umfänge realer Werke sind nicht belegt.
    - Varianten entstehen aus zwei Merkmalen, nämlich Lenkung (Links- bzw. Rechtslenker) und Ausstattung (Basis, Komfort, Premium).
 2. **Mengen aus Planungsrechnung:** Bedarfe, Behälterzahlen, Kartenanzahlen und Fördermittelauslastung werden mit den Formeln in Abschnitt 6 hergeleitet. Abschnitt 6 dokumentiert diese Rechnung.
 3. **Freie Parameter** wie Füllmengen, Wegelängen und Verteilungsparameter erhalten eine kurze Begründung und gelten als Annahme mit Plausibilitätsspanne.
@@ -62,7 +62,7 @@ Die Linie ist synchron getaktet und hat 7 Stationen. Danach folgt ein Sequenzpuf
 
 **Erwartete Verfügbarkeit der Linie** (Plausibilitätsrechnung, Orientierungswert):
 
-- In einer starr verketteten Linie ohne Zwischenpuffer stehen bei einer Störung alle Stationen. Sind die Ausfälle betriebszeitbezogen, ergibt sich näherungsweise A_Linie ≈ 1 / (1 + Σ MTTR_i / MTBF_i) `[Quelle prüfen: Buzacott und Shanthikumar 1993]`.
+- In einer starr verketteten Linie ohne Zwischenpuffer stehen bei einer Störung alle Stationen. Sind die Ausfälle betriebszeitbezogen, ergibt sich näherungsweise A_Linie ≈ 1 / (1 + Σ MTTR_i / MTBF_i) (Buzacott und Shanthikumar 1993).
 - Mit den Werten oben: A_Linie = 1 / (1 + 7 · 3/240) ≈ 0,920. Das liegt im Bereich von 90–97 %, den der `logistik-reviewer` als Erfahrungswert für manuelle Montagelinien nennt.
 - Ohne Fehlteile und Taktüberschreitungen sind damit ≈ 46,0 Einheiten/h zu erwarten.
 - Der Wert dient zugleich als zusätzlicher Validierungsfall für `sim-validator`. Störungen sind seit US-205 wirksam (Abschnitt 11).
@@ -98,7 +98,7 @@ Die Linie ist synchron getaktet und hat 7 Stationen. Danach folgt ein Sequenzpuf
 - Großvolumige GLT-Teile versorgt der Stapler direkt aus dem Lager nach dem Zweibehälterprinzip. Das entspricht einem Bestellpunktverfahren mit s = 1 und Q = 1. Sie stehen auf **GLT-Bereitstellflächen** (Bodenstellplätzen) auf der Südseite der Linie, nicht im Linienregal.
 - Der variantenreiche, großvolumige Kabelsatz kommt per JIS.
 
-Diese Zuordnung folgt der üblichen Logik nach Volumen, Wert und Variantenvielfalt. Sie ist hier eine **Annahme** `[Quelle erforderlich]`.
+Diese Zuordnung folgt der üblichen Logik nach Volumen, Wert und Variantenvielfalt. Sie ist hier eine **Annahme**.
 
 **Begründung für JIS beim Kabelsatz:**
 
@@ -286,7 +286,7 @@ Mit M2 (US-201 bis US-203) ersetzt das Szenario die bisher unbegrenzten Quellen 
 | Wareneingang `DOCK-1`  | Nordwand, 2 Tore, Heckentladung mit 1 Stapler je Tor; Torzuschlag Dreieck(7; 10; 15) min; Entladen je LE Dreieck(45; 60; 90) s in die WE-Bereitstellzone, danach Einlagerung als eigener Auftrag (A-35)                                                                                                                                                                                      | Annahme                                   |
 | Anlieferung            | 24 Zeitfenster je Tag (stündlich, Beginn jeweils xx:30 ab Kalenderbeginn); Verspätung Dreieck(−10; 0; 30) min; je LKW der Bedarf einer Stunde bei 50 Einheiten/h (kumulativ gerundet), im Mittel ≈ 32 Ladeeinheiten (25–41) mit 2-fach-Stapelung; Shuttle aus einem werksnahen Versorgungszentrum                                                                                            | Annahme (A-31)                            |
 | Ladeeinheiten          | GLT einzeln; KLT 6147 als Palette mit 24 KLT, KLT 3147 als Gebinde mit 8 KLT                                                                                                                                                                                                                                                                                                                 | Annahme                                   |
-| Staplerring            | 4 m breit, beidseitig (F-N, F-E, F-S, F-W), getrennt vom Routenzug-Rundkurs; nach ASR-Rechnung 2 · 1,2 + 2 · 0,5 + 0,4 = 3,8 m für Begegnungsverkehr ausreichend `[Quelle prüfen: ASR A1.8]`                                                                                                                                                                                                 | Annahme                                   |
+| Staplerring            | 4 m breit, beidseitig (F-N, F-E, F-S, F-W), getrennt vom Routenzug-Rundkurs; nach ASR-Rechnung 2 · 1,2 + 2 · 0,5 + 0,4 = 3,8 m für Begegnungsverkehr ausreichend (ASR A1.8)                                                                                                                                                                                                                  | Annahme                                   |
 | Stapler                | 6 Fahrzeuge, 2,0 / 1,7 m/s, Lastaufnahme und -abgabe je 20 s, 1 LE je Fahrt; Pool mit Vorrang Linie vor Supermarkt vor Wareneingang, innerhalb der Klasse FCFS, an das nächstgelegene freie Fahrzeug (A-32); Segmentreservierung auf dem Ring (A-34)                                                                                                                                         | Annahme                                   |
 | GLT-Bereitstellung     | Bestellpunktverfahren mit Q = 1; s = 1, wenn die Reichweite je GLT ≥ 15 min ist, sonst s = 2 (Querträger LL, Klimagerät, Instrumententafel LL). Doppelspiel: Leergut zum Leergutplatz `EMP-1`                                                                                                                                                                                                | Annahme (Hinweis des `logistik-reviewer`) |
 | Supermarkt             | Bestand je Sachnummer; Nachschub (s, Q) aus dem Lager mit s = ⌈0,5 h Bedarf⌉ + 2 KLT; Q = 24 KLT (Bedarf ≥ 6 KLT/h), 12 KLT (übrige 6147) bzw. 8 KLT (3147)                                                                                                                                                                                                                                  | Annahme                                   |

@@ -66,6 +66,21 @@ describe('Lieferabruf im Modell (US-405, A-80)', () => {
     ).run();
     // Mo–Fr ohne Abruf bis Sa 06:30 keine Anlieferung von 81-3001 außer dem Übertrag am Mo 06:30
     expect(r.kpis['inbound.trucks']).toBe(1);
+    // Der Übertrag wirkt auf die Ladung: gleicher Abruf mit 0 LE ergibt einen anderen Ablauf (H-42)
+    const zero = new FactoryModel(
+      scenarioSchema.parse({
+        ...s,
+        inbound: {
+          windows: onlyPart,
+          callOff: 'fixed',
+          callOffSchedule: schedule([{ windowId: 'LKW-00', occurrence: 6, units: 0 }]),
+        },
+      }),
+      new RngStreams(2026, 0),
+    ).run();
+    expect(zero.kpis['inbound.trucks']).toBe(1);
+    expect(zero.kpis['inbound.callOffCarriedUnits']).toBe(0);
+    expect(r.eventLogHash).not.toBe(zero.eventLogHash);
     expect(base.kpis['inbound.trucks']).toBeGreaterThan(100);
   });
 

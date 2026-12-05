@@ -177,6 +177,8 @@ export const en: Record<MessageKey, string> = {
   'panel.validation': 'Validation',
   'panel.littleGroup': "Little's law check (L = λ·W)",
   'panel.unrated': 'not rated',
+  'panel.bufferLittleRunning':
+    'Point of use and supermarket: values follow at the end of the run; they are rated only if the evaluation period consists of whole weeks.',
   'panel.bufferLittleNote':
     'Point of use and supermarket: for information only. Unless the evaluation period consists of whole weeks (7 days or a multiple), the opening and closing stock dominate the deviation. It then does not indicate an error and is not rated.',
   'panel.objects': 'Objects in layout',

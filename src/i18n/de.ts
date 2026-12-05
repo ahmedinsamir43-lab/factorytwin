@@ -175,6 +175,8 @@ export const de = {
   'panel.validation': 'Validierung',
   'panel.littleGroup': 'Little-Prüfung (L = λ·W)',
   'panel.unrated': 'nicht bewertet',
+  'panel.bufferLittleRunning':
+    'Verbauort und Supermarkt: Werte folgen nach Laufende; bewertet werden sie nur, wenn der Auswertungszeitraum aus ganzen Wochen besteht.',
   'panel.bufferLittleNote':
     'Verbauort und Supermarkt: nur zur Information. Solange der Auswertungszeitraum nicht aus ganzen Wochen besteht (7 Tage oder ein Vielfaches), prägen Anfangs- und Endbestand die Abweichung. Sie weist dann nicht auf einen Fehler hin und wird nicht bewertet.',
   'panel.objects': 'Objekte im Layout',

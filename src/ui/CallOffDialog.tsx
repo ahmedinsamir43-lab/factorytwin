@@ -17,6 +17,7 @@ import { useMissionStore } from '../store/mission-store';
 import { useRunStore } from '../store/run-store';
 import { useScenarioStore } from '../store/scenario-store';
 import { useUiStore } from '../store/ui-store';
+import { localizeCallOffSource } from './call-off-format';
 import { downloadText } from './download';
 import { useFormatWhen, useNumberFormat, useT } from './useT';
 
@@ -238,7 +239,10 @@ export function CallOffDialog({ onClose }: { onClose: () => void }) {
       {active && (
         <div className="calloff-active">
           <p className="small">
-            {t('callOff.active', { source: active.source || '–', n: activeDeliveries })}
+            {t('callOff.active', {
+              source: localizeCallOffSource(active.source, locale) || '–',
+              n: activeDeliveries,
+            })}
           </p>
           <button
             type="button"

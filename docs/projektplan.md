@@ -8,20 +8,20 @@ ist. Grundlage sind `docs/backlog.md` (User Stories, Aufwände) und die Arbeitsr
 
 ## 1 Gesamtstand
 
-| Meilenstein | Inhalt                                                                           | Stand         | Fortschritt |
-| ----------- | -------------------------------------------------------------------------------- | ------------- | ----------- |
-| M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen | 100 %       |
-| M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | abgeschlossen | 100 %       |
-| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | abgeschlossen | 100 %       |
-| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | abgeschlossen | 100 %       |
-| M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | abgeschlossen | 100 %       |
-| M5          | README, Validierungsbericht, finales Demo, Deployment                            | abgeschlossen | 100 %       |
-| M6          | Abschlussarbeiten: Live-Link, Anzeige zu H-39, Lieferabruf (US-405)              | PR offen      | 100 %       |
-| **Gesamt**  |                                                                                  |               | **≈ 100 %** |
+| Meilenstein | Inhalt                                                                           | Stand                | Fortschritt |
+| ----------- | -------------------------------------------------------------------------------- | -------------------- | ----------- |
+| M0          | Architektur, Datenmodell, Backlog                                                | abgeschlossen        | 100 %       |
+| M1          | Simulationskern, Linie, Kanban/Routenzug, Editor, Kennzahlen                     | abgeschlossen        | 100 %       |
+| M2          | Fördermittel, Lager, Wareneingang, Störungen, Schichten, Personal, JIS, FTS      | abgeschlossen        | 100 %       |
+| M3          | Dashboard, Replikationen, Szenariovergleich, Heatmap, Von-Nach-Matrix, Isometrie | abgeschlossen        | 100 %       |
+| M4          | Missionen, Budget, Spielmechanik, Datenimport                                    | abgeschlossen        | 100 %       |
+| M5          | README, Validierungsbericht, finales Demo, Deployment                            | abgeschlossen        | 100 %       |
+| M6          | Abschlussarbeiten: Live-Link, Anzeige zu H-39, Lieferabruf (US-405)              | zusammengeführt (#9) | 100 %       |
+| **Gesamt**  |                                                                                  |                      | **≈ 100 %** |
 
-**Restaufwand:** Alle Must- und Should-Stories sind umgesetzt und zusammengeführt. Die Abschlussarbeiten M6 (Abschnitt 5a) sind umgesetzt, der Pull Request ist offen; danach verbleiben nur Entscheidungen des Autors (Abschnitt 6).
+**Restaufwand:** Alle Must- und Should-Stories sind umgesetzt und zusammengeführt. Die Abschlussarbeiten M6 (Abschnitt 5a) sind umgesetzt und zusammengeführt (#9); es verbleiben nur Entscheidungen des Autors (Abschnitt 6) und kleine Nacharbeiten aus den Reviews.
 
-**Nächster Schritt:** Review und Merge des Pull Requests M6 durch den Autor; danach nur noch die offenen Entscheidungen in Abschnitt 6 (Text zur Person im README).
+**Nächster Schritt:** Nacharbeiten aus den M6-Reviews (Branch `claude/m6-nacharbeiten`); danach nur noch die offenen Entscheidungen in Abschnitt 6 (Text zur Person im README).
 
 ## 2 M2 – Abschluss (100 %, zusammengeführt)
 
@@ -143,7 +143,7 @@ Offene Punkte aus der Validierung: V-9 ist seit Prüflauf 22 behoben (Little fü
 | ------------------------------------------------------------------- | ------------ | ------------------------------------ |
 | Text zur Person im README (Standardtext, eigener Text, Platzhalter) | M5           | offen, derzeit Platzhalter           |
 | Review und Merge der Pull Requests #2 bis #8                        | vor M6       | erledigt (2026-12-05)                |
-| Review und Merge des Pull Requests M6                               | Projektende  | offen                                |
+| Review und Merge des Pull Requests M6                               | Projektende  | erledigt (2026-12-05, #9)            |
 | GitHub Pages im Repository aktivieren                               | M5           | erledigt, Deployment aus `main` grün |
 | Kürzung von Should-Stories bei Zeitknappheit                        | laufend      | keine Vorgabe, Backlog-Reihenfolge   |
 

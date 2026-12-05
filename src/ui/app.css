@@ -707,6 +707,18 @@ table.small td {
   color: var(--text-muted);
 }
 
+.kpi.info dd {
+  color: var(--text-muted);
+}
+.kpi .badge.unrated {
+  font-size: 0.75em;
+  font-weight: normal;
+  vertical-align: middle;
+}
+.kpi-group-title {
+  margin: 0.25rem 0;
+  font-weight: 600;
+}
 .kpi.warn {
   outline: 2px solid var(--error);
   outline-offset: 2px;

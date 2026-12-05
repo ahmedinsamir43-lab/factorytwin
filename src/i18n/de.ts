@@ -71,15 +71,18 @@ export const de = {
     'Mittlerer Zeitanteil „arbeitet“ über alle Stationen an der verfügbaren Zeit im Auswertungszeitraum (ohne Pausen, schichtfreie Zeit und fehlende Besetzung; Störungen zählen als verfügbar).',
   'kpi.wipMean': 'Umlaufbestand (WIP)',
   'kpi.wipMean.def': 'Zeitgewichteter Mittelwert der Einheiten in der Linie.',
-  'kpi.littleDeviation': 'Little-Prüfung',
+  'kpi.littleDeviation': 'Little-Prüfung Linie',
+  'kpi.littleDeviation.short': 'Linie',
   'kpi.littleDeviation.def':
-    'Relative Abweichung (L − λ·W) / L; nahe 0 bedeutet konsistente Kennzahlen.',
+    'Prüft L = λ·W für die Linie: Umlaufbestand = Ausbringung × Durchlaufzeit; relative Abweichung (L − λ·W) / L, nahe 0 bedeutet konsistente Kennzahlen.',
   'kpi.lineSide.littleDeviation': 'Little-Prüfung Verbauort',
+  'kpi.lineSide.littleDeviation.short': 'Verbauort',
   'kpi.lineSide.littleDeviation.def':
-    'Relative Abweichung (L − λ·W) / L für den Stückbestand aller Regalplätze an der Linie: L zeitgewichteter Bestand, λ Abgangsrate, W mittlere Verweildauer der abgegangenen Stücke (FIFO). Im kurzen Fenster bestimmt der Bestand an Anfang und Ende die Abweichung (Randterm); gegen 0 geht sie erst über volle Kalenderwochen.',
+    'Prüft L = λ·W für den Stückbestand aller begrenzten Plätze an Linienregalen und GLT-Bereitstellflächen: L mittlerer Bestand, λ Entnahmen je Zeiteinheit, W mittlere Liegezeit eines Stücks. Nur über ganze Wochen aussagekräftig.',
   'kpi.supermarket.littleDeviation': 'Little-Prüfung Supermarkt',
+  'kpi.supermarket.littleDeviation.short': 'Supermarkt',
   'kpi.supermarket.littleDeviation.def':
-    'Relative Abweichung (L − λ·W) / L für den Stückbestand im Supermarkt, berechnet wie am Verbauort. Im kurzen Fenster vom Randterm bestimmt (Demo, 24 h: etwa −2 %), ohne dass ein Rechenfehler vorliegt; aussagekräftig über volle Kalenderwochen.',
+    'Prüft L = λ·W für den Stückbestand aller begrenzten Supermarktplätze: L mittlerer Bestand, λ Entnahmen je Zeiteinheit, W mittlere Liegezeit eines Stücks. Nur über ganze Wochen aussagekräftig.',
   'kpi.stopShare': 'Bandstillstand',
   'kpi.stopShare.def':
     'Anteil der Betriebszeit der Linie (ohne Pausen und schichtfreie Zeit), in der sie wegen Störung, Personalmangel, Fehlteil oder Taktüberschreitung stand; ein bei Laufende andauernder Stillstand zählt mit.',
@@ -169,8 +172,10 @@ export const de = {
   'run.stopBanner.failure': 'Band steht – Störung an {station}',
   'panel.period': 'Auswertung: {from} bis {to} ({h} h)',
   'panel.validation': 'Validierung',
+  'panel.littleGroup': 'Little-Prüfung (L = λ·W)',
+  'panel.unrated': 'nicht bewertet',
   'panel.bufferLittleNote':
-    'Die Little-Prüfungen für Verbauort und Supermarkt sind erst bei einem Auswertungsfenster aus vollen Kalenderwochen aussagekräftig; im kürzeren Fenster bestimmt der Bestand an Anfang und Ende die Abweichung.',
+    'Verbauort und Supermarkt: nur zur Information. Solange der Auswertungszeitraum nicht aus ganzen Wochen besteht (7 Tage oder ein Vielfaches), prägen Anfangs- und Endbestand die Abweichung. Sie weist dann nicht auf einen Fehler hin und wird nicht bewertet.',
   'panel.objects': 'Objekte im Layout',
   'panel.way': 'Verkehrsweg',
   'panel.width': 'Breite (m)',

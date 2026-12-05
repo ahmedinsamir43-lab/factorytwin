@@ -73,15 +73,18 @@ export const en: Record<MessageKey, string> = {
     'Mean share of available time in state "working" across all stations in the evaluation period (excluding breaks, off-shift time and missing staff; breakdowns count as available).',
   'kpi.wipMean': 'Work in process (WIP)',
   'kpi.wipMean.def': 'Time-weighted mean of units in the line.',
-  'kpi.littleDeviation': "Little's law check",
+  'kpi.littleDeviation': "Little's law check, line",
+  'kpi.littleDeviation.short': 'Line',
   'kpi.littleDeviation.def':
-    'Relative deviation (L − λ·W) / L; close to 0 means consistent key figures.',
+    'Checks L = λ·W for the line: work in process = output × lead time; relative deviation (L − λ·W) / L, close to 0 means consistent key figures.',
   'kpi.lineSide.littleDeviation': "Little's law check, point of use",
+  'kpi.lineSide.littleDeviation.short': 'Point of use',
   'kpi.lineSide.littleDeviation.def':
-    'Relative deviation (L − λ·W) / L for the piece stock of all rack slots at the line: L time-weighted stock, λ departure rate, W mean sojourn time of departed pieces (FIFO). In a short window the stock at the start and end determines the deviation (boundary term); it only tends to 0 over full calendar weeks.',
+    'Checks L = λ·W for the stock in pieces of all limited slots at line racks and GLT staging areas: L mean stock, λ withdrawals per unit of time, W mean time a piece stays in stock. Only meaningful over whole weeks.',
   'kpi.supermarket.littleDeviation': "Little's law check, supermarket",
+  'kpi.supermarket.littleDeviation.short': 'Supermarket',
   'kpi.supermarket.littleDeviation.def':
-    'Relative deviation (L − λ·W) / L for the piece stock in the supermarket, calculated as for the point of use. In a short window it is determined by the boundary term (demo, 24 h: about −2 %) without any calculation error; meaningful over full calendar weeks.',
+    'Checks L = λ·W for the stock in pieces of all limited supermarket slots: L mean stock, λ withdrawals per unit of time, W mean time a piece stays in stock. Only meaningful over whole weeks.',
   'kpi.stopShare': 'Line stoppage',
   'kpi.stopShare.def':
     'Share of the line’s operating time (excluding breaks and non-shift time) in which it stood due to breakdown, staff shortage, missing part or takt overrun; a stoppage ongoing at the end of the run is included.',
@@ -171,8 +174,10 @@ export const en: Record<MessageKey, string> = {
   'run.stopBanner.failure': 'Line stopped – breakdown at {station}',
   'panel.period': 'Evaluation: {from} to {to} ({h} h)',
   'panel.validation': 'Validation',
+  'panel.littleGroup': "Little's law check (L = λ·W)",
+  'panel.unrated': 'not rated',
   'panel.bufferLittleNote':
-    'The Little checks for point of use and supermarket are only meaningful for an evaluation window of full calendar weeks; in a shorter window the stock at the start and end determines the deviation.',
+    'Point of use and supermarket: for information only. Unless the evaluation period consists of whole weeks (7 days or a multiple), the opening and closing stock dominate the deviation. It then does not indicate an error and is not rated.',
   'panel.objects': 'Objects in layout',
   'panel.way': 'Traffic way',
   'panel.width': 'Width (m)',

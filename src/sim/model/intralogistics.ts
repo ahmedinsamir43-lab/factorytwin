@@ -231,6 +231,12 @@ export class Intralogistics {
   private readonly callOffUntil = new Map<string, number>();
   /** Abrufmengen je „Zeitfenster-Index|Wiederholung“ (1-basiert). */
   private readonly callOffLoads = new Map<string, TruckLoad[]>();
+  /** Abrufmengen ausgefallener Wiederholungen außerhalb der Schicht, je Zeitfenster-Index (H-40). */
+  private readonly callOffCarry = new Map<number, TruckLoad[]>();
+  /** Wiederholungen, die nicht anfahren, weil der Abruf ihre Ladung leert (H-41). */
+  private trucksCancelledCallOff = 0;
+  /** Aus schichtfreier Zeit auf die nächste Wiederholung übertragene Abrufmengen in LE (H-40). */
+  private callOffCarriedUnits = 0;
   /** Teillieferungen mit Rückstandsauftrag (V-11). */
   private backorders = 0;
   /** Wareneingangspersonal als Pool (US-211); ohne Besetzungsregel je Tor eine Kraft. */
@@ -580,6 +586,15 @@ export class Intralogistics {
     // geliefert (A-44).
     if (this.paused === 'offShift') {
       this.trucksSkipped++;
+      // Abrufmengen verfallen nicht, sondern kommen mit der nächsten Wiederholung des Fensters
+      // innerhalb der Schicht (H-40, A-80).
+      const due = (this.callOffLoads.get(`${String(wi)}|${String(occurrence)}`) ?? []).filter(
+        (l) => l.units > 0,
+      );
+      if (due.length > 0) {
+        this.callOffCarry.set(wi, [...(this.callOffCarry.get(wi) ?? []), ...due]);
+        this.callOffCarriedUnits += due.reduce((a, l) => a + l.units, 0);
+      }
       return;
     }
     const base = this.callOffConsumption ? this.callOff(w) : w.load;
@@ -600,9 +615,18 @@ export class Intralogistics {
             (l) => l.units > 0 && active(l.partNo),
           ),
         ];
-        // Erst durch den Abruf leer: Die Wiederholung fährt nicht an. Eine schon ohne Abruf leere
-        // Ladung (Abruf nach Verbrauch ohne Verbrauch) behält das bisherige Verhalten.
-        if (load.every((l) => l.units === 0) && base.some((l) => l.units > 0)) return;
+      }
+      // Übertrag aus schichtfreier Zeit (H-40)
+      const carry = this.callOffCarry.get(wi);
+      if (carry) {
+        load = [...load, ...carry];
+        this.callOffCarry.delete(wi);
+      }
+      // Erst durch den Abruf leer: Die Wiederholung fährt nicht an. Eine schon ohne Abruf leere
+      // Ladung (Abruf nach Verbrauch ohne Verbrauch) behält das bisherige Verhalten.
+      if (load.every((l) => l.units === 0) && base.some((l) => l.units > 0)) {
+        this.trucksCancelledCallOff++;
+        return;
       }
     }
     this.trucksArrived++;
@@ -1354,6 +1378,8 @@ export class Intralogistics {
     this.ordersDone = 0;
     this.backorders = 0;
     this.trucksSkipped = 0;
+    this.trucksCancelledCallOff = 0;
+    this.callOffCarriedUnits = 0;
     this.replacements = 0;
     this.jisArrived = 0;
     this.trucksArrived = 0;
@@ -1387,6 +1413,12 @@ export class Intralogistics {
       ...(manned.size > 0 ? { 'forklift.utilization': vehicleUtilization(manned) } : {}),
       ...(agv.size > 0 ? { 'agv.utilization': vehicleUtilization(agv) } : {}),
       'inbound.trucksSkipped': this.trucksSkipped,
+      ...(this.callOffUntil.size > 0
+        ? {
+            'inbound.trucksCancelledCallOff': this.trucksCancelledCallOff,
+            'inbound.callOffCarriedUnits': this.callOffCarriedUnits,
+          }
+        : {}),
       'forklift.replacementOrders': this.replacements,
       'jis.racksArrived': this.jisArrived,
       'forklift.ordersPerH': hours > 0 ? this.ordersDone / hours : 0,
